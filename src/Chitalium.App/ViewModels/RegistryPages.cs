@@ -60,6 +60,7 @@ public abstract partial class ListEditorViewModel<T>(IShell shell, ILogger logge
     [RelayCommand]
     public async Task ReloadAsync()
     {
+        IsBusy = true;
         try
         {
             var id = Selected?.Id;
@@ -75,6 +76,10 @@ public abstract partial class ListEditorViewModel<T>(IShell shell, ILogger logge
         {
             Log.LogError(ex, "Грешка при зареждане");
             Dialogs.Error(ErrorText.Describe(ex));
+        }
+        finally
+        {
+            IsBusy = false;
         }
     }
 
