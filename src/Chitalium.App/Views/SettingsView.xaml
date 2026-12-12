@@ -104,6 +104,7 @@
                             <Button ui:Ui.Icon="&#xE9F9;" Content="Дневник на грешките" Command="{Binding OpenLogsCommand}" />
                             <Button ui:Ui.Icon="&#xE777;" Content="Обновяване на програмата" Command="{Binding OpenUpdatesCommand}" />
                             <Button ui:Ui.Icon="&#xE8F7;" Content="Резервни копия" Command="{Binding OpenBackupsCommand}" />
+                            <Button ui:Ui.Icon="&#xE8D7;" Content="Лиценз и компоненти" Command="{Binding OpenLicenseCommand}" />
                         </WrapPanel>
                     </StackPanel>
                 </Border>

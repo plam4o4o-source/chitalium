@@ -92,6 +92,14 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
     private void OpenLogs() => Dialogs.OpenPath(paths.LogsDir);
 
     [RelayCommand]
+    private void OpenLicense()
+    {
+        var file = Path.Combine(AppContext.BaseDirectory, "LICENSE.txt");
+        if (File.Exists(file)) Dialogs.OpenPath(file);
+        else Dialogs.Warn("Файлът с лицензионното споразумение липсва в папката на програмата. Преинсталирайте програмата.");
+    }
+
+    [RelayCommand]
     private Task OpenUpdatesAsync() => Shell.NavigateAsync(typeof(UpdatesViewModel));
 
     [RelayCommand]

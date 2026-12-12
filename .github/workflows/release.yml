@@ -54,6 +54,13 @@ jobs:
           "channel=$channel" >> $env:GITHUB_OUTPUT
           Write-Host "Версия $version, канал $channel"
 
+      - name: Проверка на лиценза
+        shell: pwsh
+        run: |
+          if (Select-String -Path LICENSE -Pattern '\[ПОПЪЛНЕТЕ' -Encoding UTF8 -Quiet) {
+            throw "В LICENSE има непопълнени полета ([ПОПЪЛНЕТЕ: ...]). Попълнете притежателя и контакта преди публикуване."
+          }
+
       - name: Бележки към версията от CHANGELOG.md
         shell: pwsh
         run: |

@@ -5,6 +5,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Chitalium.Core\Chitalium.Core.csproj" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
   </ItemGroup>
 </Project>
