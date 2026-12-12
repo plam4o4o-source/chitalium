@@ -37,6 +37,11 @@ jobs:
       - name: Тестове на логиката (деловодство, номерация, архиви, обновяване)
         run: dotnet test tests/Chitalium.Tests -c Release --no-build --logger "trx;LogFileName=core.trx" --results-directory TestResults
 
+      - name: Разделителна способност на екрана 1920×1080
+        shell: pwsh
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+
       - name: Тестове на интерфейса (всички екрани в двете теми)
         env:
           CHITALIUM_SCREENSHOTS: ${{ github.workspace }}/TestResults/screens

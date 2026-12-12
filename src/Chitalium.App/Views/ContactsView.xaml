@@ -25,11 +25,15 @@
             <TextBlock Style="{StaticResource Spinner}" Margin="16,0,0,0" Foreground="{DynamicResource Brush.Accent}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
         </StackPanel>
         <Grid Grid.Row="1" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
             <WrapPanel>
                 <Button Style="{StaticResource Btn.Success}" ui:Ui.Icon="&#xE710;" Content="Нов контакт" Command="{Binding NewCommand}"
                         Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" />
             </WrapPanel>
-            <WrapPanel HorizontalAlignment="Right">
+            <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
                 <ComboBox Width="170" ItemsSource="{Binding TypeFilterOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding TypeFilter}" Margin="0,0,10,0" />
                 <TextBox Width="280" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" ui:Ui.Placeholder="Търсене по име, град, ЕИК, имейл…" Margin="0" />
             </WrapPanel>

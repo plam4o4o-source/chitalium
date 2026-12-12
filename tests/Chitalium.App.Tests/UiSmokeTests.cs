@@ -56,6 +56,10 @@ public class UiSmokeTests
         PresentationTraceSources.DataBindingSource.Listeners.Add(bindingErrors);
         PresentationTraceSources.DataBindingSource.Switch.Level = SourceLevels.Error;
 
+        var bg = System.Globalization.CultureInfo.GetCultureInfo("bg-BG");
+        Thread.CurrentThread.CurrentCulture = Thread.CurrentThread.CurrentUICulture = bg;
+        FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
+            new FrameworkPropertyMetadata(System.Windows.Markup.XmlLanguage.GetLanguage(bg.IetfLanguageTag)));
         App.SuppressStartup = true;
         var app = new App();
         app.InitializeComponent();
@@ -102,7 +106,7 @@ public class UiSmokeTests
                     Step($"{theme}: главен прозорец");
                     ThemeManager.Apply(theme);
                     var main = sp.GetRequiredService<MainViewModel>();
-                    var window = new MainWindow(main) { Left = -20000, Top = -20000, Width = 1440, Height = 900, ShowActivated = false, ShowInTaskbar = false };
+                    var window = new MainWindow(main) { Left = 0, Top = 0, Width = 1366, Height = 768, ShowActivated = false, ShowInTaskbar = false };
                     app.MainWindow = window;
                     window.Show();
                     foreach (var nav in main.NavItems.ToList())
@@ -203,8 +207,16 @@ public class UiSmokeTests
         var dir = Environment.GetEnvironmentVariable("CHITALIUM_SCREENSHOTS");
         if (string.IsNullOrWhiteSpace(dir) || window.Content is not FrameworkElement root) return;
         Directory.CreateDirectory(dir);
-        var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
-        bmp.Render(root);
+        var size = new Size(root.ActualWidth, root.ActualHeight);
+        var visual = new System.Windows.Media.DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            // Фонът е на самия прозорец, затова се рисува отделно (иначе снимката е с черен фон).
+            dc.DrawRectangle(window.Background, null, new Rect(size));
+            dc.DrawRectangle(new System.Windows.Media.VisualBrush(root), null, new Rect(size));
+        }
+        var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)size.Width, (int)size.Height, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+        bmp.Render(visual);
         var enc = new System.Windows.Media.Imaging.JpegBitmapEncoder { QualityLevel = 80 };
         enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
         using var f = File.Create(Path.Combine(dir, name + ".jpg"));
