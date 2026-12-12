@@ -37,8 +37,17 @@ public class InventoryService(IDbFactory dbFactory, ICurrentUser currentUser, Au
         else if (!filter.IncludeWrittenOff) q = q.Where(i => i.Status != InventoryStatus.WrittenOff);
         if (!string.IsNullOrWhiteSpace(filter.Category)) q = q.Where(i => i.Category == filter.Category);
         if (!string.IsNullOrWhiteSpace(filter.Location)) q = q.Where(i => i.Location == filter.Location);
-        foreach (var term in SearchNormalizer.Terms(filter.Text)) q = q.Where(i => i.SearchText.Contains(term));
+        var text = filter.Text?.Trim() ?? "";
+        // Сканиран баркод („INV-0001“) – търси се по транслитерирания инвентарен номер.
+        var scanned = text.Length > 0 && text.All(ch => ch is > ' ' and <= '~') && text.Any(char.IsLetter);
+        var baseQuery = q;
+        foreach (var term in SearchNormalizer.Terms(text)) q = q.Where(i => i.SearchText.Contains(term));
         var list = await q.ToListAsync();
+        if (list.Count == 0 && scanned)
+        {
+            var code = BarcodeText.ToAscii(text);
+            list = (await baseQuery.ToListAsync()).Where(i => BarcodeText.ToAscii(i.InventoryNumber) == code).ToList();
+        }
         return list.OrderBy(i => NumberKey(i.InventoryNumber)).ThenBy(i => i.InventoryNumber, StringComparer.Ordinal).ToList();
     }
 

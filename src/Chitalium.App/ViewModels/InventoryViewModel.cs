@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace Chitalium.App.ViewModels;
 
 /// <summary>Инвентарна книга на имуществото: техника, обзавеждане, инструменти, носии…</summary>
-public partial class InventoryViewModel(IShell shell, ILogger<InventoryViewModel> log, InventoryService inventory, ReportService reports, IClock clock)
+public partial class InventoryViewModel(IShell shell, ILogger<InventoryViewModel> log, InventoryService inventory, ReportService reports, SettingsService settings, IClock clock)
     : ListEditorViewModel<InventoryItem>(shell, log)
 {
     public override string Title => "Инвентарна книга";
@@ -161,6 +161,47 @@ public partial class InventoryViewModel(IShell shell, ILogger<InventoryViewModel
         await ReloadAsync();
         var fresh = Items.FirstOrDefault(i => i.Id == id) ?? await inventory.GetAsync(id);
         if (fresh is not null) BeginEdit(Clone(fresh));
+    }
+
+    // Етикети с инвентарни номера
+    public IReadOnlyList<LabelLayout> LabelLayouts => InventoryLabels.Layouts;
+    [ObservableProperty] private bool _isLabelsOpen;
+    [ObservableProperty] private LabelLayout _labelLayout = InventoryLabels.Layouts[0];
+    [ObservableProperty] private string _labelStart = "1";
+    [ObservableProperty] private bool _labelsForAll;
+    [ObservableProperty] private bool _labelPerUnit;
+
+    [RelayCommand]
+    private void ToggleLabels()
+    {
+        IsLabelsOpen = !IsLabelsOpen;
+        if (IsLabelsOpen) LabelsForAll = Selected is null;
+    }
+
+    [RelayCommand]
+    private async Task PrintLabelsAsync()
+    {
+        var items = LabelsForAll ? Items.ToList() : Selected is { } s ? [s] : [];
+        if (items.Count == 0)
+        {
+            Dialogs.Error(LabelsForAll ? "Списъкът е празен – променете филтъра." : "Изберете актив от списъка или отбележете „Всички в списъка“.");
+            return;
+        }
+        if (!int.TryParse(LabelStart, out var start) || start < 1 || start > LabelLayout.PerPage)
+        {
+            Dialogs.Error($"Началната позиция трябва да е число от 1 до {LabelLayout.PerPage} (броят се отляво надясно, отгоре надолу).");
+            return;
+        }
+        var count = InventoryLabels.Expand(items, LabelPerUnit).Count;
+        if (count > 500 && !Dialogs.Confirm($"Ще бъдат подготвени {count} етикета. Продължавате ли?", "Етикети")) return;
+        await RunAsync(async () =>
+        {
+            var org = await OrganizationInfo.LoadAsync(settings);
+            var html = InventoryLabels.BuildHtml(items, org.Name, LabelLayout, start, LabelPerUnit);
+            var file = Path.Combine(Path.GetTempPath(), $"chitalium-labels-{Guid.NewGuid():N}.html");
+            await File.WriteAllTextAsync(file, html);
+            Dialogs.OpenPath(file);
+        });
     }
 
     [RelayCommand]
