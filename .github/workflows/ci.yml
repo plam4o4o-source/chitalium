@@ -79,9 +79,19 @@ jobs:
           dotnet tool install -g vpk --version $env:VPK_VERSION
           "Пробна компилация от CI ($env:GITHUB_SHA)." | Set-Content notes.md -Encoding UTF8
           vpk pack --packId Chitalium --packVersion 1.0.0-ci.${{ github.run_number }} --packDir publish --mainExe Chitalium.exe `
-            --packTitle CHITALIUM --packAuthors CHITALIUM --icon src/Chitalium.App/Assets/chitalium.ico --channel beta --releaseNotes notes.md -o Releases
+            --packTitle CHITALIUM --packAuthors 'Пламен Христов' --icon src/Chitalium.App/Assets/chitalium.ico --channel beta --releaseNotes notes.md -o Releases
           if ($LASTEXITCODE -ne 0) { throw "vpk pack завърши с грешка." }
           Get-ChildItem Releases | Format-Table Name, Length
+
+      # Инструментът за издаване на ключове – САМО за издателя, отделно от инсталатора на програмата.
+      - name: CHITALIUM KeyGen
+        run: dotnet publish tools/Chitalium.KeyGen/Chitalium.KeyGen.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o keygen
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chitalium-keygen
+          path: keygen/Chitalium.KeyGen.exe
+          retention-days: 30
 
       - uses: actions/upload-artifact@v4
         with:

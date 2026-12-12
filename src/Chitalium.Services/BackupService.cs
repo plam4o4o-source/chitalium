@@ -57,7 +57,8 @@ public class BackupService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser c
     /// <summary>Създава резервно копие по заявка на потребителя.</summary>
     public async Task<BackupInfo> CreateAsync(bool includeAttachments)
     {
-        if (!currentUser.CanEdit) throw new AccessDeniedException("Нямате права за създаване на резервни копия.");
+        // Резервните копия са разрешени и без активен лиценз – данните винаги трябва да могат да се запазят.
+        if (currentUser.Role < UserRole.Clerk) throw new AccessDeniedException("Нямате права за създаване на резервни копия.");
         var info = await CreateInternalAsync(BackupReasons.Manual, includeAttachments);
         await audit.LogAsync("Създадено резервно копие", "Backup", null, info.FileName);
         return info;

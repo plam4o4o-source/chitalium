@@ -46,6 +46,10 @@ public partial class App : Application
                  })
             sc.AddSingleton(t);
         sc.AddSingleton<IUpdateBackend, VelopackUpdateBackend>();
+        sc.AddSingleton(new LicenseOptions(LicensingConfig.PublicKey));
+        sc.AddSingleton<ILicenseStore, WindowsLicenseStore>();
+        sc.AddSingleton<IMachineFingerprint, WindowsMachineFingerprint>();
+        sc.AddSingleton<LicenseService>();
         sc.AddSingleton(sp => new AppInfo(sp.GetRequiredService<IUpdateBackend>().CurrentVersion.ToString()));
 
         sc.AddSingleton<IDialogService, DialogService>();
@@ -127,6 +131,8 @@ public partial class App : Application
         }
 
         ThemeManager.Apply(await settings.GetAsync(SettingKeys.Theme, ThemeManager.Light));
+        var license = sp.GetRequiredService<LicenseService>().Refresh();
+        _log!.LogInformation("Лиценз: {State}", license.State);
 
         // 2. Резултат от обновяване, подготвено при предишното изпълнение.
         var pending = await updates.CompletePendingAsync(rolledBack);
@@ -146,6 +152,7 @@ public partial class App : Application
             sp.GetRequiredService<ToastHost>().Show($"CHITALIUM е обновен до версия {pending.ToVersion}.", ToastKind.Success);
         else if (pending is { Status: UpdateHistoryStatus.Failed })
             dialogs.Warn(pending.Message ?? "Обновяването не беше приложено.", "Обновяване");
+        ShowLicenseNotice(license);
 
         // 4. Фонови задачи: автоматично резервно копие и проверка за обновявания.
         _ = Task.Run(async () =>
@@ -161,6 +168,22 @@ public partial class App : Application
             }
         });
         updates.StartPeriodicChecks();
+    }
+
+    /// <summary>Напомняне за лиценза след вход: в последната седмица на пробния период и след изтичането му.</summary>
+    private void ShowLicenseNotice(LicenseStatus status)
+    {
+        var sp = _services!;
+        switch (status.State)
+        {
+            case LicenseState.Trial when status.TrialDaysLeft <= 7:
+                sp.GetRequiredService<ToastHost>().Show($"{status.Title}. Въведете лицензионен ключ от „Система → Лиценз“.", ToastKind.Warning);
+                break;
+            case LicenseState.TrialExpired or LicenseState.LicenseExpired:
+                sp.GetRequiredService<IDialogService>().Warn(status.Description + (status.Problem is { } p ? "\n\n" + p : "") +
+                                                             "\n\nОтворете „Система → Лиценз“, за да въведете ключ.", status.Title);
+                break;
+        }
     }
 
     /// <summary>Показва прозореца за вход и след успех – основния прозорец.</summary>

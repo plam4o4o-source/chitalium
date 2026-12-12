@@ -58,6 +58,15 @@ public interface ICurrentUser
 public sealed class CurrentUser : ICurrentUser
 {
     public User? User { get; set; }
+
+    /// <summary>
+    /// Дали лицензът позволява промени (активиран лиценз или пробен период).
+    /// След изтичане на пробния период програмата остава достъпна само за преглед, търсене, справки и резервни копия.
+    /// </summary>
+    public bool LicenseAllowsEditing { get; set; } = true;
+
+    public UserRole Role => User?.Role ?? UserRole.Reader;
+    public bool CanEdit => LicenseAllowsEditing && Role >= UserRole.Clerk;
 }
 
 /// <summary>Защита на чувствителни настройки (напр. токен за достъп) с ключ на операционната система.</summary>

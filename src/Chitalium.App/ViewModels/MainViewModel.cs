@@ -35,8 +35,9 @@ public partial class MainViewModel : ObservableObject, IShell
     private bool _updateWindowOpen;
 
     public MainViewModel(IServiceProvider sp, IDialogService dialogs, ICurrentUser user, ToastHost toasts, UpdateManager updates,
-        DashboardService dashboard, SettingsService settings, AppInfo appInfo, ILogger<MainViewModel> log)
+        DashboardService dashboard, SettingsService settings, AppInfo appInfo, LicenseService license, ILogger<MainViewModel> log)
     {
+        License = license;
         _sp = sp;
         _log = log;
         _dashboard = dashboard;
@@ -64,6 +65,7 @@ public partial class MainViewModel : ObservableObject, IShell
             new("Резервни копия", Icons.SaveCopy, typeof(BackupViewModel)),
             new("Обновявания", Icons.Sync, typeof(UpdatesViewModel)),
             new("Настройки", Icons.Settings, typeof(SettingsViewModel)),
+            new("Лиценз", Icons.Key, typeof(LicenseViewModel)),
         ];
         if (!user.IsAdmin) NavItems.Remove(NavItems.First(n => n.ViewModel == typeof(UsersViewModel)));
 
@@ -74,6 +76,7 @@ public partial class MainViewModel : ObservableObject, IShell
             await RunSearchAsync();
         };
 
+        License.Changed += _ => Application.Current?.Dispatcher.BeginInvoke(() => OnPropertyChanged(nameof(LicenseBadge)));
         Updates.Changed += () => Application.Current?.Dispatcher.BeginInvoke(() => OnPropertyChanged(nameof(UpdateBadge)));
         Updates.UpdateFound += r => Application.Current?.Dispatcher.BeginInvoke(() => ShowUpdateWindow(r));
     }
@@ -96,6 +99,27 @@ public partial class MainViewModel : ObservableObject, IShell
     public string UserName => User.User?.FullName ?? "";
     public string UserRole => User.Role.Text();
     public string UserInitials => string.Concat((User.User?.FullName ?? "?").Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(s => char.ToUpper(s[0])));
+    public LicenseService License { get; }
+
+    /// <summary>Надпис в страничната лента, когато програмата не е активирана.</summary>
+    public string? LicenseBadge => License.Status.State switch
+    {
+        LicenseState.Activated => null,
+        LicenseState.Trial => $"Пробен период: {License.Status.TrialDaysLeft} дни",
+        _ => "Само за преглед – въведете ключ",
+    };
+
+    public bool LicenseBadgeWarning => License.Status.State is not (LicenseState.Activated or LicenseState.Trial);
+
+    public void RefreshLicense()
+    {
+        OnPropertyChanged(nameof(LicenseBadge));
+        OnPropertyChanged(nameof(LicenseBadgeWarning));
+    }
+
+    [RelayCommand]
+    private Task OpenLicenseAsync() => NavigateAsync(typeof(LicenseViewModel));
+
     public string? UpdateBadge => Updates.Available is { } a ? $"Нова версия {a.Version}" : null;
 
     public async Task InitializeAsync()
@@ -125,6 +149,8 @@ public partial class MainViewModel : ObservableObject, IShell
         }
 
         foreach (var n in NavItems) n.IsSelected = n == item;
+        License.Refresh(); // напр. изтекъл пробен период при работеща програма
+        RefreshLicense();
         var vm = (ViewModelBase)_sp.GetRequiredService(viewModel);
         CurrentPage = vm;
         try

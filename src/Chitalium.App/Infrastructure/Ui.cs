@@ -38,7 +38,7 @@ public static class Icons
         Delete = "", Edit = "", Print = "", Search = "", Attach = "", Download = "",
         Upload = "", Warning = "", Error = "", Info = "", Check = "", Cancel = "",
         Lock = "", History = "", Shield = "", Clock = "", Folder = "", Open = "",
-        Refresh = "", Undo = "", Power = "", Color = "", Bank = "", Excel = "";
+        Refresh = "", Undo = "", Power = "", Color = "", Bank = "", Excel = "", Key = "";
 }
 
 public sealed class BoolToVisibilityConverter : IValueConverter

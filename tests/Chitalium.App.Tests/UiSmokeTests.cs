@@ -69,6 +69,8 @@ public class UiSmokeTests
             sc.AddSingleton<IDialogService>(dialogs);
             sc.AddSingleton<IUpdateBackend, OfflineBackend>();
             sc.AddSingleton<ISecretProtector, PlainProtector>();
+            sc.AddSingleton<ILicenseStore>(new FileLicenseStore(paths.Root));
+            sc.AddSingleton<IMachineFingerprint>(new TestMachine());
         });
         app.UseServices(sp);
 
@@ -306,4 +308,9 @@ public class UiSmokeTests
         public Task VerifyAsync(UpdateSettings settings, ReleaseInfo release, CancellationToken ct) => Task.CompletedTask;
         public void ApplyOnExitAndRestart(UpdateSettings settings, ReleaseInfo release) { }
     }
+}
+
+internal sealed class TestMachine : IMachineFingerprint
+{
+    public string Get() => "00000000-test-machine-0000-000000000001";
 }

@@ -26,6 +26,22 @@
                 </StackPanel>
 
                 <StackPanel DockPanel.Dock="Bottom" Margin="14,8,14,14">
+                    <Button Command="{Binding OpenLicenseCommand}" Visibility="{Binding LicenseBadge, Converter={StaticResource BoolToVis}}"
+                            HorizontalAlignment="Stretch" Margin="0,0,0,10" ui:Ui.Icon="&#xE8D7;" Content="{Binding LicenseBadge}"
+                            ToolTip="Отвори „Лиценз“">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource Btn.Primary}">
+                                <Setter Property="Background" Value="{DynamicResource Brush.Warning}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource Brush.Warning}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding LicenseBadgeWarning}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource Brush.Danger}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Danger}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
                     <Button Command="{Binding ShowUpdateCommand}" Visibility="{Binding UpdateBadge, Converter={StaticResource BoolToVis}}"
                             Style="{StaticResource Btn.Success}" HorizontalAlignment="Stretch" Margin="0,0,0,10" ui:Ui.Icon="&#xE896;"
                             Content="{Binding UpdateBadge}" />

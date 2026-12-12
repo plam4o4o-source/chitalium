@@ -61,6 +61,13 @@ jobs:
             throw "В LICENSE има непопълнени полета ([ПОПЪЛНЕТЕ: ...]). Попълнете притежателя и контакта преди публикуване."
           }
 
+      - name: Проверка на ключа за лицензиране
+        shell: pwsh
+        run: |
+          if (Select-String -Path src/Chitalium.App/Infrastructure/Licensing.cs -Pattern 'PublicKey = "";' -Quiet) {
+            throw "Не е вграден публичен ключ за лицензите (LicensingConfig.PublicKey). Изпълнете 'Chitalium.KeyGen init' и вградете публичния ключ преди публикуване."
+          }
+
       - name: Бележки към версията от CHANGELOG.md
         shell: pwsh
         run: |

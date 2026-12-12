@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Chitalium.KeyGen</AssemblyName>
+    <RootNamespace>Chitalium.KeyGen</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Инструментът е само за издателя и НЕ се включва в инсталатора на програмата. -->
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Chitalium.Core\Chitalium.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -17,6 +17,7 @@
     <ProjectReference Include="..\..\src\Chitalium.Services\Chitalium.Services.csproj" />
     <ProjectReference Include="..\..\src\Chitalium.Updater\Chitalium.Updater.csproj" />
     <ProjectReference Include="..\..\src\Chitalium.Reports\Chitalium.Reports.csproj" />
+    <ProjectReference Include="..\..\tools\Chitalium.KeyGen\Chitalium.KeyGen.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

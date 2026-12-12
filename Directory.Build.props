@@ -8,11 +8,10 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <!-- Версията се задава от CI (-p:Version=...) при публикуване; тази стойност е за локални компилации. -->
     <Version>1.0.0</Version>
-    <Company>CHITALIUM</Company>
     <Product>CHITALIUM</Product>
     <Company>Пламен Христов</Company>
     <Authors>Пламен Христов</Authors>
-    <Copyright>© CHITALIUM</Copyright>
+    <Copyright>© 2026 Пламен Христов. Всички права запазени.</Copyright>
     <NeutralLanguage>bg-BG</NeutralLanguage>
     <SatelliteResourceLanguages>bg;en</SatelliteResourceLanguages>
     <InvariantGlobalization>false</InvariantGlobalization>
