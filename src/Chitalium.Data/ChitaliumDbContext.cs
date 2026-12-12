@@ -18,6 +18,13 @@ public class ChitaliumDbContext(DbContextOptions<ChitaliumDbContext> options) : 
     public DbSet<NumberCounter> Counters => Set<NumberCounter>();
     public DbSet<UpdateHistoryEntry> UpdateHistory => Set<UpdateHistoryEntry>();
     public DbSet<InventoryItem> Inventory => Set<InventoryItem>();
+    public DbSet<Member> Members => Set<Member>();
+    public DbSet<DuesPayment> Dues => Set<DuesPayment>();
+    public DbSet<BodyMember> BodyMembers => Set<BodyMember>();
+    public DbSet<Meeting> Meetings => Set<Meeting>();
+    public DbSet<MeetingDecision> Decisions => Set<MeetingDecision>();
+    public DbSet<ActivityGroup> Groups => Set<ActivityGroup>();
+    public DbSet<CulturalEvent> Events => Set<CulturalEvent>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -60,6 +67,28 @@ public class ChitaliumDbContext(DbContextOptions<ChitaliumDbContext> options) : 
             e.HasIndex(x => x.Category);
             e.Ignore(x => x.TotalValue);
             e.Ignore(x => x.IsWrittenOff);
+        });
+        b.Entity<Member>(e =>
+        {
+            e.HasIndex(x => x.Number).IsUnique();
+            e.Ignore(x => x.IsActive);
+            e.Ignore(x => x.PaidForYear);
+        });
+        b.Entity<DuesPayment>(e =>
+        {
+            e.HasIndex(x => new { x.MemberId, x.Year }).IsUnique();
+            e.HasOne(x => x.Member).WithMany(m => m.Payments).HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<Meeting>(e =>
+        {
+            e.HasIndex(x => x.Date);
+            e.Ignore(x => x.ProtocolText);
+            e.HasMany(x => x.Decisions).WithOne(d => d.Meeting).HasForeignKey(d => d.MeetingId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<CulturalEvent>(e =>
+        {
+            e.HasIndex(x => x.Date);
+            e.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.SetNull);
         });
         b.Entity<User>().HasIndex(x => x.UserName).IsUnique();
         b.Entity<Setting>().HasKey(x => x.Key);

@@ -362,7 +362,7 @@ public partial class CalendarDay(DateTime date, bool inMonth, bool isToday, int 
     [ObservableProperty] private bool _isSelected;
 }
 
-public partial class DeadlinesViewModel(IShell shell, ILogger<DeadlinesViewModel> log, ReminderService reminders, IClock clock)
+public partial class DeadlinesViewModel(IShell shell, ILogger<DeadlinesViewModel> log, ReminderService reminders, MeetingService meetings, IClock clock)
     : ViewModelBase(shell, log)
 {
     private List<DeadlineItem> _all = [];
@@ -478,8 +478,16 @@ public partial class DeadlinesViewModel(IShell shell, ILogger<DeadlinesViewModel
     [RelayCommand]
     private async Task CompleteAsync(DeadlineItem? item)
     {
-        if (item is not { Kind: DeadlineKind.Reminder }) return;
-        if (await RunAsync(() => reminders.CompleteAsync(item.RefId), "Напомнянето е приключено.")) await RefreshAsync();
+        if (item is not { CanComplete: true }) return;
+        var ok = item.Kind switch
+        {
+            DeadlineKind.Reminder => await RunAsync(() => reminders.CompleteAsync(item.RefId), "Напомнянето е приключено."),
+            DeadlineKind.Statutory => Dialogs.Confirm($"„{item.Title}“ за {item.DueDate.Year} г. е изпълнено?", "Законов срок", yes: "Изпълнено") &&
+                                      await RunAsync(() => reminders.CompleteStatutoryAsync(item.Code!, item.RefId), "Срокът е отбелязан като изпълнен."),
+            DeadlineKind.Decision => await RunAsync(() => meetings.CompleteDecisionAsync(item.RefId), "Решението е отбелязано като изпълнено."),
+            _ => false
+        };
+        if (ok) await RefreshAsync();
     }
 
     [RelayCommand]
@@ -495,6 +503,15 @@ public partial class DeadlinesViewModel(IShell shell, ILogger<DeadlinesViewModel
                 break;
             case DeadlineKind.Task:
                 await shell.NavigateAsync(typeof(TasksViewModel), item.RefId);
+                break;
+            case DeadlineKind.Decision:
+                await shell.NavigateAsync(typeof(MeetingsViewModel), new MeetingNavigation(DecisionId: item.RefId));
+                break;
+            case DeadlineKind.Mandate:
+                await shell.NavigateAsync(typeof(MeetingsViewModel), new MeetingNavigation(ShowComposition: true));
+                break;
+            case DeadlineKind.Statutory:
+                await shell.NavigateAsync(typeof(ActivitiesViewModel), new ActivitiesNavigation(ReportYear: item.Code == "znch-report" ? item.DueDate.Year - 1 : null));
                 break;
             default:
                 await shell.NavigateAsync(typeof(DeadlinesViewModel));

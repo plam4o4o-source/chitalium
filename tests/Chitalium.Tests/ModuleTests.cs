@@ -115,7 +115,7 @@ public class ModuleServiceTests
         var t = await tasks.SaveAsync(new WorkTask { Title = "Да се подготви отговор", Resolution = "За изпълнение", DocumentId = doc.Id, AssigneeId = 1, DueDate = env.Clock.Today.AddDays(-2) });
         await env.Get<ReminderService>().SaveAsync(new Reminder { Title = "Отчет към общината", DueAt = env.Clock.Today.AddDays(5) });
 
-        var deadlines = await env.Get<ReminderService>().GetDeadlinesAsync(30);
+        var deadlines = (await env.Get<ReminderService>().GetDeadlinesAsync(30)).Where(d => d.Kind != DeadlineKind.Statutory).ToList();
         Assert.Equal(2, deadlines.Count);
         Assert.Equal(DeadlineKind.Task, deadlines[0].Kind);
         Assert.Contains("просрочено", deadlines[0].DaysText);
@@ -127,7 +127,7 @@ public class ModuleServiceTests
         Assert.Equal(1, stats.Monthly[11].Incoming);
 
         await tasks.SetStateAsync(t.Id, TaskState.Done);
-        Assert.Single(await env.Get<ReminderService>().GetDeadlinesAsync(30));
+        Assert.Single((await env.Get<ReminderService>().GetDeadlinesAsync(30)).Where(d => d.Kind != DeadlineKind.Statutory));
         Assert.Equal(0, (await env.Get<DashboardService>().GetStatsAsync()).OpenTasks);
     }
 

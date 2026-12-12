@@ -231,3 +231,125 @@ public class InventoryItem : Entity
     public decimal TotalValue => UnitPrice * Quantity;
     public bool IsWrittenOff => Status == InventoryStatus.WrittenOff;
 }
+
+/// <summary>Член на читалището (чл. 15 от ЗНЧ: индивидуални – действителни и спомагателни, и колективни).</summary>
+public class Member : Entity
+{
+    /// <summary>Членски номер (в книгата на членовете). Уникален.</summary>
+    public int Number { get; set; }
+    public string FullName { get; set; } = "";
+    public MemberKind Kind { get; set; }
+    public string? Address { get; set; }
+    public string? Phone { get; set; }
+    public string? Email { get; set; }
+    public DateTime JoinedOn { get; set; }
+    /// <summary>Дата на отписване (напускане, изключване, смърт). Празно – член е.</summary>
+    public DateTime? LeftOn { get; set; }
+    public string? LeftReason { get; set; }
+    public string? Notes { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+    public string SearchText { get; set; } = "";
+    public List<DuesPayment> Payments { get; set; } = [];
+
+    public bool IsActive => LeftOn is null;
+    /// <summary>Платил ли е членския внос за текущо показваната година (попълва се от услугата).</summary>
+    public bool PaidForYear { get; set; }
+}
+
+/// <summary>Платен членски внос за година.</summary>
+public class DuesPayment : Entity
+{
+    public int MemberId { get; set; }
+    public Member? Member { get; set; }
+    public int Year { get; set; }
+    /// <summary>Сума в евро.</summary>
+    public decimal Amount { get; set; }
+    public DateTime PaidOn { get; set; }
+    /// <summary>№ на квитанцията / касовия ордер.</summary>
+    public string? Receipt { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+/// <summary>Член на настоятелството или проверителната комисия с мандат.</summary>
+public class BodyMember : Entity
+{
+    public GoverningBody Body { get; set; }
+    public string Name { get; set; } = "";
+    /// <summary>Председател, заместник-председател, член…</summary>
+    public string Position { get; set; } = "Член";
+    public DateTime MandateFrom { get; set; }
+    public DateTime? MandateTo { get; set; }
+    public string? Phone { get; set; }
+    public string? Notes { get; set; }
+}
+
+/// <summary>Заседание на общото събрание, настоятелството или проверителната комисия.</summary>
+public class Meeting : Entity
+{
+    public GoverningBody Body { get; set; }
+    public bool IsExtraordinary { get; set; }
+    public DateTime Date { get; set; }
+    public string Place { get; set; } = "";
+    /// <summary>Дневен ред – по една точка на ред.</summary>
+    public string Agenda { get; set; } = "";
+    public MeetingStatus Status { get; set; }
+    /// <summary>Номер на протокола – последователен за органа в рамките на годината.</summary>
+    public int? ProtocolNumber { get; set; }
+    public int? Present { get; set; }
+    public int? Members { get; set; }
+    public string? Chair { get; set; }
+    public string? Secretary { get; set; }
+    public string? Notes { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+    public List<MeetingDecision> Decisions { get; set; } = [];
+
+    public string ProtocolText => ProtocolNumber is { } n ? $"Протокол № {n}/{Date:dd.MM.yyyy} г." : "";
+}
+
+/// <summary>Решение, взето на заседание.</summary>
+public class MeetingDecision : Entity
+{
+    public int MeetingId { get; set; }
+    public Meeting? Meeting { get; set; }
+    public int Number { get; set; }
+    public string Text { get; set; } = "";
+    /// <summary>Гласуване, напр. „За – 7, против – 0, въздържали се – 1“.</summary>
+    public string? Vote { get; set; }
+    public string? Responsible { get; set; }
+    public DateTime? DueDate { get; set; }
+    public bool IsDone { get; set; }
+}
+
+/// <summary>Любителски състав, школа, клуб или друга постоянна дейност.</summary>
+public class ActivityGroup : Entity
+{
+    public string Name { get; set; } = "";
+    public GroupKind Kind { get; set; }
+    public string? Leader { get; set; }
+    public int Participants { get; set; }
+    /// <summary>Възрастова група: деца, младежи, възрастни, смесена.</summary>
+    public string? AgeGroup { get; set; }
+    public string? Schedule { get; set; }
+    public DateTime? FoundedOn { get; set; }
+    public bool IsActive { get; set; } = true;
+    public string? Notes { get; set; }
+}
+
+/// <summary>Културна проява: концерт, изложба, празник, участие във фестивал…</summary>
+public class CulturalEvent : Entity
+{
+    public DateTime Date { get; set; }
+    public string Title { get; set; } = "";
+    public EventKind Kind { get; set; }
+    public string? Place { get; set; }
+    public int? GroupId { get; set; }
+    public ActivityGroup? Group { get; set; }
+    public int? Participants { get; set; }
+    public int? Audience { get; set; }
+    /// <summary>Награди, отличия, класиране.</summary>
+    public string? Awards { get; set; }
+    public string? Partners { get; set; }
+    public string? Notes { get; set; }
+}

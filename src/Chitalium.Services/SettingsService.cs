@@ -20,6 +20,7 @@ public static class SettingKeys
     /// <summary>Мащаб на интерфейса в проценти (100, 115, 130) – „Едър текст“.</summary>
     public const string TextScale = "ui.textScale";
     public const string ReducedMotion = "ui.reducedMotion";
+    public const string DuesAmount = "members.duesAmount";
     /// <summary>"true" – вход с потребител и парола при стартиране; иначе програмата стартира директно като администратор.</summary>
     public const string RequireLogin = "security.requireLogin";
     public const string DashboardWidgets = "ui.dashboard.widgets";

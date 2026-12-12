@@ -275,7 +275,7 @@ public class SearchTests
         var overdue = Assert.Single(await svc.SearchAsync(new DocumentFilter { OverdueOnly = true }));
         Assert.Equal("Просрочен", overdue.Subject);
 
-        var deadlines = await env.Get<ReminderService>().GetDeadlinesAsync(7);
+        var deadlines = (await env.Get<ReminderService>().GetDeadlinesAsync(7)).Where(d => d.Kind != DeadlineKind.Statutory).ToList();
         Assert.Equal(2, deadlines.Count);
         Assert.True(deadlines[0].IsOverdue);
     }

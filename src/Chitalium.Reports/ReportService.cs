@@ -12,7 +12,8 @@ namespace Chitalium.Reports;
 public enum ReportKind
 {
     IncomingRegister, OutgoingRegister, ByCaseFile, ByCorrespondent, Overdue, Receipts, Tasks, MonthlySummary, AuditLog,
-    Inventory, InventoryByCategory, InventoryWrittenOff
+    Inventory, InventoryByCategory, InventoryWrittenOff,
+    Members, Dues, Decisions, Events
 }
 
 public record ReportDefinition(ReportKind Kind, string Title, string Description, bool UsesPeriod = true);
@@ -46,6 +47,10 @@ public class ReportService(IDbFactory dbFactory, SettingsService settings, ICloc
         new(ReportKind.Inventory, "Инвентарна книга", "Всички активи на отчет с местонахождение, отговорно лице и стойност", false),
         new(ReportKind.InventoryByCategory, "Имущество по групи", "Брой и стойност на активите по групи", false),
         new(ReportKind.InventoryWrittenOff, "Бракувани активи", "Активи, бракувани през периода, с основанието"),
+        new(ReportKind.Members, "Книга на членовете", "Членове към днешна дата и платен ли е членският внос за текущата година", false),
+        new(ReportKind.Dues, "Членски внос", "Плащания на членски внос през периода"),
+        new(ReportKind.Decisions, "Решения на органите", "Решения на общото събрание, настоятелството и проверителната комисия, взети през периода"),
+        new(ReportKind.Events, "Културни прояви", "Прояви през периода с посетители и награди"),
     ];
 
     public async Task<ReportTable> BuildAsync(ReportKind kind, DateTime from, DateTime to)
@@ -165,6 +170,50 @@ public class ReportService(IDbFactory dbFactory, SettingsService settings, ICloc
                         i.ResponsiblePerson ?? "", i.Status.Text()]);
                 t.Rows.Add(["ОБЩО", $"{items.Count} позиции", "", "", items.Sum(i => i.Quantity).ToString(CultureInfo.InvariantCulture), "", "",
                     Money(items.Sum(i => i.TotalValue)), "", "", "", "", "", ""]);
+                return t;
+            }
+            case ReportKind.Members:
+            {
+                var year = clock.Today.Year;
+                var t = T("№", "Име", "Вид", "Адрес", "Телефон", "Приет", $"Внос {year}");
+                var paid = (await db.Dues.AsNoTracking().Where(d => d.Year == year).Select(d => d.MemberId).ToListAsync()).ToHashSet();
+                var list = await db.Members.AsNoTracking().Where(m => m.LeftOn == null).OrderBy(m => m.Number).ToListAsync();
+                foreach (var m in list)
+                    t.Rows.Add([m.Number.ToString(CultureInfo.InvariantCulture), m.FullName, m.Kind.Text(), m.Address ?? "", m.Phone ?? "", D(m.JoinedOn),
+                        paid.Contains(m.Id) ? "платен" : "неплатен"]);
+                t.Rows.Add(["ОБЩО", $"{list.Count} членове", "", "", "", "", $"платили: {list.Count(m => paid.Contains(m.Id))}"]);
+                return t;
+            }
+            case ReportKind.Dues:
+            {
+                var t = T("Дата", "Чл. №", "Член", "За година", "Сума (€)", "Квитанция");
+                var list = await db.Dues.AsNoTracking().Include(d => d.Member)
+                    .Where(d => d.PaidOn >= from && d.PaidOn < toExclusive).OrderBy(d => d.PaidOn).ToListAsync();
+                foreach (var d in list)
+                    t.Rows.Add([D(d.PaidOn), d.Member?.Number.ToString(CultureInfo.InvariantCulture) ?? "", d.Member?.FullName ?? "",
+                        d.Year.ToString(CultureInfo.InvariantCulture), Money(d.Amount), d.Receipt ?? ""]);
+                t.Rows.Add(["ОБЩО", "", $"{list.Count} плащания", "", Money(list.Sum(d => d.Amount)), ""]);
+                return t;
+            }
+            case ReportKind.Decisions:
+            {
+                var t = T("Орган", "Протокол", "Решение №", "Текст", "Отговорник", "Срок", "Изпълнено");
+                var list = await db.Decisions.AsNoTracking().Include(d => d.Meeting)
+                    .Where(d => d.Meeting!.Date >= from && d.Meeting.Date < toExclusive).ToListAsync();
+                foreach (var d in list.OrderBy(d => d.Meeting!.Date).ThenBy(d => d.Number))
+                    t.Rows.Add([d.Meeting!.Body.Text(), d.Meeting.ProtocolText, d.Number.ToString(CultureInfo.InvariantCulture), d.Text, d.Responsible ?? "",
+                        d.DueDate is { } due ? D(due) : "", d.IsDone ? "да" : "не"]);
+                return t;
+            }
+            case ReportKind.Events:
+            {
+                var t = T("Дата", "Проява", "Вид", "Място", "Състав", "Участници", "Посетители", "Награди");
+                var list = await db.Events.AsNoTracking().Include(e => e.Group)
+                    .Where(e => e.Date >= from && e.Date < toExclusive).OrderBy(e => e.Date).ToListAsync();
+                foreach (var e in list)
+                    t.Rows.Add([D(e.Date), e.Title, e.Kind.Text(), e.Place ?? "", e.Group?.Name ?? "", e.Participants?.ToString(CultureInfo.InvariantCulture) ?? "",
+                        e.Audience?.ToString(CultureInfo.InvariantCulture) ?? "", e.Awards ?? ""]);
+                t.Rows.Add(["ОБЩО", $"{list.Count} прояви", "", "", "", "", list.Sum(e => e.Audience ?? 0).ToString(CultureInfo.InvariantCulture), ""]);
                 return t;
             }
             case ReportKind.InventoryByCategory:

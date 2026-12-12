@@ -1,0 +1,219 @@
+<UserControl x:Class="Chitalium.App.Views.ActivitiesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:Chitalium.App.Infrastructure">
+    <Grid Margin="28,20,28,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+        </Grid.RowDefinitions>
+        <Grid Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal">
+                <Border Width="42" Height="42" CornerRadius="11" Background="{DynamicResource Brush.AccentSoft}">
+                    <TextBlock Text="&#xE8D6;" Style="{StaticResource Icon}" FontSize="20" Foreground="{DynamicResource Brush.Accent}" />
+                </Border>
+                <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Title}" Style="{StaticResource H1}" />
+                    <TextBlock Style="{StaticResource Muted}" Text="{Binding SummaryText}" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource Spinner}" Margin="16,0,0,0" Foreground="{DynamicResource Brush.Accent}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+            </StackPanel>
+            <!-- Годишен доклад по чл. 26а от ЗНЧ -->
+            <Border Grid.Column="1" Background="{DynamicResource Brush.AccentSoft}" CornerRadius="10" Padding="12,8" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Годишен доклад за" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,8,0" />
+                    <ComboBox Width="80" ItemsSource="{Binding YearOptions}" SelectedItem="{Binding ReportYear}" Margin="0,0,8,0" />
+                    <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE8A5;" Content="Създай (Word)" Command="{Binding AnnualReportCommand}" Margin="0"
+                            ToolTip="Доклад за осъществените читалищни дейности (чл. 26а от ЗНЧ, до 31 март) – сглобява се от членовете, органите, заседанията, съставите, проявите и имуществото." />
+                </StackPanel>
+            </Border>
+        </Grid>
+        <Grid Grid.Row="1" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <WrapPanel>
+                <Button Style="{StaticResource Btn.Success}" ui:Ui.Icon="&#xE710;" Content="Нова проява" Command="{Binding NewCommand}"
+                        Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" />
+                <Button ui:Ui.Icon="&#xE716;" Content="Състави, школи, клубове" Command="{Binding ToggleGroupsCommand}" />
+                <Button ui:Ui.Icon="&#xE9F9;" Content="Excel" Command="{Binding ExportCommand}" ToolTip="Проявите за годината като Excel файл" />
+            </WrapPanel>
+            <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
+                <ComboBox Width="90" ItemsSource="{Binding YearOptions}" SelectedItem="{Binding Year}" Margin="0,0,10,0" />
+                <TextBox Width="240" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" ui:Ui.Placeholder="Търсене по проява, място, награда…" Margin="0" />
+            </WrapPanel>
+        </Grid>
+
+        <!-- Състави, школи, клубове -->
+        <Border Grid.Row="2" Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,12" MaxHeight="360"
+                Visibility="{Binding IsGroupsOpen, Converter={StaticResource BoolToVis}}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="2*" MinWidth="320" />
+                </Grid.ColumnDefinitions>
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <TextBlock Text="Любителски състави, школи и клубове" Style="{StaticResource H2}" FontSize="15" Margin="0" VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button ui:Ui.Icon="&#xE710;" Content="Добави" Command="{Binding NewGroupCommand}" Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" />
+                            <Button ui:Ui.Icon="&#xE711;" Content="Затвори" Command="{Binding ToggleGroupsCommand}" Margin="0" />
+                        </StackPanel>
+                    </Grid>
+                    <DataGrid ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedGroup}" ui:Ui.EmptyText="Добавете съставите, школите и клубовете на читалището">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Наименование" Binding="{Binding Name}" Width="2*" ElementStyle="{StaticResource CellBold}" />
+                            <DataGridTextColumn Header="Вид" Binding="{Binding Kind, Converter={StaticResource EnumText}}" Width="*" ElementStyle="{StaticResource CellText}" />
+                            <DataGridTextColumn Header="Ръководител" Binding="{Binding Leader}" Width="*" ElementStyle="{StaticResource CellText}" />
+                            <DataGridTextColumn Header="Участници" Binding="{Binding Participants}" Width="80" ElementStyle="{StaticResource CellText}" />
+                            <DataGridCheckBoxColumn Header="Действа" Binding="{Binding IsActive}" Width="70" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+                <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Visibility="{Binding EditingGroup, Converter={StaticResource BoolToVis}}">
+                    <StackPanel IsEnabled="{Binding CanEdit}" Margin="0,0,6,0">
+                        <TextBlock Text="Наименование" Style="{StaticResource Label}" />
+                        <TextBox Text="{Binding EditingGroup.Name, UpdateSourceTrigger=PropertyChanged}" ui:Ui.Placeholder="напр. Танцов състав „…“, Школа по пиано" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="90" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Вид" Style="{StaticResource Label}" />
+                                <ComboBox ItemsSource="{Binding GroupKindOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding EditingGroup.Kind}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Участници" Style="{StaticResource Label}" />
+                                <TextBox Text="{Binding EditingGroup.Participants, UpdateSourceTrigger=LostFocus}" />
+                            </StackPanel>
+                        </Grid>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Ръководител" Style="{StaticResource Label}" />
+                                <TextBox Text="{Binding EditingGroup.Leader, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Възрастова група" Style="{StaticResource Label}" />
+                                <ComboBox IsEditable="True" Text="{Binding EditingGroup.AgeGroup, UpdateSourceTrigger=PropertyChanged}">
+                                    <ComboBoxItem Content="деца" />
+                                    <ComboBoxItem Content="младежи" />
+                                    <ComboBoxItem Content="възрастни" />
+                                    <ComboBoxItem Content="смесена" />
+                                </ComboBox>
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="Репетиции / занятия" Style="{StaticResource Label}" />
+                        <TextBox Text="{Binding EditingGroup.Schedule, UpdateSourceTrigger=PropertyChanged}" ui:Ui.Placeholder="напр. вторник и четвъртък, 18:00" />
+                        <CheckBox Content="Действа в момента" IsChecked="{Binding EditingGroup.IsActive}" Margin="0,10,0,0" />
+                        <Grid Margin="0,10,0,0">
+                            <Button Style="{StaticResource Btn.Danger}" ui:Ui.Icon="&#xE74D;" Content="Изтрий" Command="{Binding DeleteGroupCommand}" HorizontalAlignment="Left"
+                                    Visibility="{Binding CanRemoveGroup, Converter={StaticResource BoolToVis}}" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button ui:Ui.Icon="&#xE711;" Content="Отказ" Command="{Binding CancelGroupCommand}" />
+                                <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE74E;" Content="Запази" Command="{Binding SaveGroupCommand}" Margin="0" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="3">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="2*" MinWidth="360" />
+            </Grid.ColumnDefinitions>
+            <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" ui:Ui.EmptyText="Няма записани прояви за годината">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Дата" Binding="{Binding Date, StringFormat=dd.MM.yyyy}" Width="90" ElementStyle="{StaticResource CellBold}" />
+                    <DataGridTextColumn Header="Проява" Binding="{Binding Title}" Width="2*" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="Вид" Binding="{Binding Kind, Converter={StaticResource EnumText}}" Width="*" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="Състав" Binding="{Binding Group.Name}" Width="*" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="Посетители" Binding="{Binding Audience}" Width="85" ElementStyle="{StaticResource CellText}" />
+                </DataGrid.Columns>
+            </DataGrid>
+            <Border Grid.Column="2" Style="{StaticResource Card}" Visibility="{Binding IsEditing, Converter={StaticResource InvBoolToVis}}">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <TextBlock Text="&#xE8D6;" Style="{StaticResource Icon}" FontSize="36" Foreground="{DynamicResource Brush.TextMuted}" />
+                    <TextBlock Text="Записвайте концертите, изложбите, празниците и участията във фестивали – от тях се сглобява годишният доклад."
+                               Style="{StaticResource Muted}" FontSize="13.5" Margin="0,12,0,0" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="290" />
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="2" Style="{StaticResource Card}" Padding="20,16" Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Bottom" Margin="0,12,0,0" Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}">
+                        <Button Style="{StaticResource Btn.Danger}" ui:Ui.Icon="&#xE74D;" Content="Изтрий" Command="{Binding DeleteCommand}" HorizontalAlignment="Left"
+                                Visibility="{Binding CanDelete, Converter={StaticResource BoolToVis}}" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button ui:Ui.Icon="&#xE711;" Content="Отказ" Command="{Binding CancelCommand}" />
+                            <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE74E;" Content="Запази" Command="{Binding SaveCommand}" Margin="0" />
+                        </StackPanel>
+                    </Grid>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="0,0,6,0" Style="{StaticResource FadeIn}" IsEnabled="{Binding CanEdit}">
+                            <TextBlock Text="Проява" Style="{StaticResource H2}" FontSize="16" />
+                            <TextBlock Text="Наименование" Style="{StaticResource Label}" />
+                            <TextBox Text="{Binding Editing.Title, UpdateSourceTrigger=PropertyChanged}" ui:Ui.Placeholder="напр. Коледен концерт" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Дата" Style="{StaticResource Label}" />
+                                    <DatePicker SelectedDate="{Binding Editing.Date}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Вид" Style="{StaticResource Label}" />
+                                    <ComboBox ItemsSource="{Binding EventKindOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Editing.Kind}" />
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="Място" Style="{StaticResource Label}" />
+                            <TextBox Text="{Binding Editing.Place, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="Състав, школа или клуб" Style="{StaticResource Label}" />
+                            <ComboBox ItemsSource="{Binding GroupChoices}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Editing.GroupId}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Участници" Style="{StaticResource Label}" />
+                                    <TextBox Text="{Binding Editing.Participants, UpdateSourceTrigger=LostFocus, TargetNullValue=''}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Посетители / публика" Style="{StaticResource Label}" />
+                                    <TextBox Text="{Binding Editing.Audience, UpdateSourceTrigger=LostFocus, TargetNullValue=''}" />
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="Награди и отличия" Style="{StaticResource Label}" />
+                            <TextBox Text="{Binding Editing.Awards, UpdateSourceTrigger=PropertyChanged}" ui:Ui.Placeholder="напр. Златен медал, I място" />
+                            <TextBlock Text="Партньори" Style="{StaticResource Label}" />
+                            <TextBox Text="{Binding Editing.Partners, UpdateSourceTrigger=PropertyChanged}" ui:Ui.Placeholder="Община, училище, други читалища…" />
+                            <TextBlock Text="Бележки" Style="{StaticResource Label}" />
+                            <TextBox Text="{Binding Editing.Notes, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineBox}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

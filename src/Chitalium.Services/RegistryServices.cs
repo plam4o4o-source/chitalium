@@ -182,12 +182,22 @@ public class TaskService(IDbFactory dbFactory, ICurrentUser currentUser, AuditSe
     }
 }
 
-public enum DeadlineKind { Document, Task, Reminder }
+public enum DeadlineKind { Document, Task, Reminder, Statutory, Decision, Mandate }
 
 /// <summary>Обединен запис за срок – от документ, задача или свободно напомняне.</summary>
-public record DeadlineItem(DeadlineKind Kind, int RefId, string Title, string? Details, DateTime DueDate, int DaysLeft)
+public record DeadlineItem(DeadlineKind Kind, int RefId, string Title, string? Details, DateTime DueDate, int DaysLeft, string? Code = null)
 {
-    public string KindText => Kind switch { DeadlineKind.Document => "Документ", DeadlineKind.Task => "Задача", _ => "Напомняне" };
+    public string KindText => Kind switch
+    {
+        DeadlineKind.Document => "Документ",
+        DeadlineKind.Task => "Задача",
+        DeadlineKind.Statutory => "Закон (ЗНЧ)",
+        DeadlineKind.Decision => "Решение",
+        DeadlineKind.Mandate => "Мандат",
+        _ => "Напомняне"
+    };
+    /// <summary>Може да се отбележи като изпълнено направо от списъка със сроковете.</summary>
+    public bool CanComplete => Kind is DeadlineKind.Reminder or DeadlineKind.Statutory or DeadlineKind.Decision;
     public bool IsOverdue => DaysLeft < 0;
     public string DaysText => DaysLeft switch
     {
@@ -198,7 +208,7 @@ public record DeadlineItem(DeadlineKind Kind, int RefId, string Title, string? D
     };
 }
 
-public class ReminderService(IDbFactory dbFactory, ICurrentUser currentUser, AuditService audit, IClock clock)
+public class ReminderService(IDbFactory dbFactory, ICurrentUser currentUser, AuditService audit, IClock clock, SettingsService settings)
     : ServiceBase(dbFactory, currentUser, audit)
 {
     /// <summary>Всички неизпълнени срокове до <paramref name="daysAhead"/> дни напред, включително просрочените.</summary>
@@ -219,6 +229,34 @@ public class ReminderService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
 
         var reminders = await db.Reminders.AsNoTracking().Where(r => !r.IsDone && r.DueAt < limit).ToListAsync();
         items.AddRange(reminders.Select(r => new DeadlineItem(DeadlineKind.Reminder, r.Id, r.Title, null, r.DueAt, Days(r.DueAt))));
+
+        // Законови срокове по ЗНЧ: показва се най-близкият неизпълнен (просроченият – до 60 дни след срока).
+        foreach (var s in StatutoryDeadlines.All)
+        {
+            foreach (var year in new[] { today.Year - 1, today.Year, today.Year + 1 })
+            {
+                var due = new DateTime(year, s.Month, s.Day);
+                if (due < today.AddDays(-60) || due >= limit) continue;
+                if (await settings.GetBoolAsync(StatutoryDeadlines.SettingKey(s.Code, year), false)) continue;
+                items.Add(new DeadlineItem(DeadlineKind.Statutory, year, s.Title, s.Details, due, Days(due), s.Code));
+                break;
+            }
+        }
+
+        // Неизпълнени решения на органите със срок.
+        var decisions = await db.Decisions.AsNoTracking().Include(d => d.Meeting)
+            .Where(d => !d.IsDone && d.DueDate != null && d.DueDate < limit).ToListAsync();
+        items.AddRange(decisions.Select(d => new DeadlineItem(DeadlineKind.Decision, d.Id,
+            $"Решение № {d.Number} ({d.Meeting!.Body.Text()}, {d.Meeting.Date:dd.MM.yyyy})", d.Text + (d.Responsible is { Length: > 0 } r ? " – отг. " + r : ""),
+            d.DueDate!.Value, Days(d.DueDate.Value))));
+
+        // Изтичащи мандати – 60 дни предварително, за да се насрочи общо събрание за избор.
+        var mandateLimit = today.AddDays(Math.Max(daysAhead, 60) + 1);
+        var mandates = await db.BodyMembers.AsNoTracking()
+            .Where(b => b.MandateTo != null && b.MandateTo >= today.AddDays(-30) && b.MandateTo < mandateLimit).ToListAsync();
+        foreach (var g in mandates.GroupBy(b => (b.Body, b.MandateTo!.Value.Date)))
+            items.Add(new DeadlineItem(DeadlineKind.Mandate, (int)g.Key.Body, $"Изтича мандатът на {g.Key.Body.Genitive()}",
+                string.Join(", ", g.Select(b => b.Name)), g.Key.Date, Days(g.Key.Date)));
 
         return items.OrderBy(i => i.DueDate).ToList();
 
@@ -245,6 +283,15 @@ public class ReminderService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
     {
         await using var db = DbFactory.Create();
         return await db.Reminders.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id);
+    }
+
+    /// <summary>Отбелязва законов срок за годината като изпълнен.</summary>
+    public async Task CompleteStatutoryAsync(string code, int year)
+    {
+        RequireEdit();
+        var s = StatutoryDeadlines.All.FirstOrDefault(x => x.Code == code) ?? throw new ValidationException("Непознат срок.");
+        await settings.SetAsync(StatutoryDeadlines.SettingKey(code, year), true);
+        await Audit.LogAsync("Изпълнен законов срок", "Statutory", year, $"{s.Title} ({year} г.)");
     }
 
     public async Task CompleteAsync(int id)

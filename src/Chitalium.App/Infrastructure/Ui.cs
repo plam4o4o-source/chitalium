@@ -100,7 +100,7 @@ public static class Icons
         Delete = "", Edit = "", Print = "", Search = "", Attach = "", Download = "",
         Upload = "", Warning = "", Error = "", Info = "", Check = "", Cancel = "",
         Lock = "", History = "", Shield = "", Clock = "", Folder = "", Open = "",
-        Refresh = "", Undo = "", Power = "", Color = "", Bank = "", Excel = "", Key = "";
+        Refresh = "", Undo = "", Power = "", Color = "", Bank = "", Excel = "", Key = "", Members = "\uE716", Meetings = "\uE902", Activities = "\uE8D6";
 }
 
 public sealed class BoolToVisibilityConverter : IValueConverter
@@ -141,6 +141,11 @@ public sealed class EnumTextConverter : IValueConverter
         ReceiptStatus v => v.Text(),
         InventoryStatus v => v.Text(),
         InventorySource v => v.Text(),
+        MemberKind v => v.Text(),
+        GoverningBody v => v.Text(),
+        MeetingStatus v => v.Text(),
+        GroupKind v => v.Text(),
+        EventKind v => v.Text(),
         TaskState v => v.Text(),
         UserRole v => v.Text(),
         UpdateChannel v => v.Text(),

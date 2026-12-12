@@ -21,6 +21,16 @@ public enum InventoryStatus { InUse = 0, InStorage = 1, InRepair = 2, WrittenOff
 
 public enum InventorySource { Purchase = 0, Donation = 1, Project = 2, Other = 3 }
 
+public enum MemberKind { Regular = 0, Supporting = 1, Collective = 2 }
+
+public enum GoverningBody { GeneralAssembly = 0, Board = 1, AuditCommittee = 2 }
+
+public enum MeetingStatus { Planned = 0, Held = 1, Cancelled = 2 }
+
+public enum GroupKind { Amateur = 0, School = 1, Club = 2, Library = 3, Other = 4 }
+
+public enum EventKind { Concert = 0, Exhibition = 1, Holiday = 2, Festival = 3, Library = 4, Educational = 5, Other = 6 }
+
 public enum UpdateHistoryStatus { Checked = 0, Downloaded = 1, Installed = 2, Failed = 3, RolledBack = 4 }
 
 /// <summary>Български наименования на изброимите типове за показване в интерфейса и справките.</summary>
@@ -53,6 +63,55 @@ public static class EnumText
         InventoryStatus.InStorage => "На склад",
         InventoryStatus.InRepair => "В ремонт",
         _ => "Бракуван",
+    };
+
+    public static string Text(this MemberKind v) => v switch
+    {
+        MemberKind.Regular => "Действителен",
+        MemberKind.Supporting => "Спомагателен",
+        _ => "Колективен",
+    };
+
+    public static string Text(this GoverningBody v) => v switch
+    {
+        GoverningBody.GeneralAssembly => "Общо събрание",
+        GoverningBody.Board => "Настоятелство",
+        _ => "Проверителна комисия",
+    };
+
+    /// <summary>„на общото събрание“, „на настоятелството“…</summary>
+    public static string Genitive(this GoverningBody v) => v switch
+    {
+        GoverningBody.GeneralAssembly => "общото събрание",
+        GoverningBody.Board => "читалищното настоятелство",
+        _ => "проверителната комисия",
+    };
+
+    public static string Text(this MeetingStatus v) => v switch
+    {
+        MeetingStatus.Planned => "Предстои",
+        MeetingStatus.Held => "Проведено",
+        _ => "Отменено",
+    };
+
+    public static string Text(this GroupKind v) => v switch
+    {
+        GroupKind.Amateur => "Любителски състав",
+        GroupKind.School => "Школа / курс",
+        GroupKind.Club => "Клуб / кръжок",
+        GroupKind.Library => "Библиотечна дейност",
+        _ => "Друго",
+    };
+
+    public static string Text(this EventKind v) => v switch
+    {
+        EventKind.Concert => "Концерт / спектакъл",
+        EventKind.Exhibition => "Изложба",
+        EventKind.Holiday => "Празник / обичай",
+        EventKind.Festival => "Фестивал / конкурс",
+        EventKind.Library => "Библиотечна проява",
+        EventKind.Educational => "Беседа / обучение",
+        _ => "Друга проява",
     };
 
     public static string Text(this InventorySource v) => v switch

@@ -75,8 +75,14 @@
                                     </Border>
                                     <StackPanel Grid.Column="3" Orientation="Horizontal">
                                         <Button Style="{StaticResource Btn.Icon}" ui:Ui.Icon="&#xE8A7;" ToolTip="Отвори" Command="{Binding Data.OpenCommand, Source={StaticResource Proxy}}" CommandParameter="{Binding}" />
-                                        <Button Style="{StaticResource Btn.Icon}" ui:Ui.Icon="&#xE73E;" ToolTip="Отбележи като изпълнено" Command="{Binding Data.CompleteCommand, Source={StaticResource Proxy}}" CommandParameter="{Binding}"
-                                                Visibility="{Binding Data.CanEdit, Source={StaticResource Proxy}, Converter={StaticResource BoolToVis}}" />
+                                        <Button Style="{StaticResource Btn.Icon}" ui:Ui.Icon="&#xE73E;" ToolTip="Отбележи като изпълнено" Command="{Binding Data.CompleteCommand, Source={StaticResource Proxy}}" CommandParameter="{Binding}">
+                                            <Button.Visibility>
+                                                <MultiBinding Converter="{x:Static ui:AllTrueToVisibility.Instance}">
+                                                    <Binding Path="Data.CanEdit" Source="{StaticResource Proxy}" />
+                                                    <Binding Path="CanComplete" />
+                                                </MultiBinding>
+                                            </Button.Visibility>
+                                        </Button>
                                     </StackPanel>
                                 </Grid>
                                 <DataTemplate.Triggers>

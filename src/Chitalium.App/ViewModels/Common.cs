@@ -10,6 +10,19 @@ public record Option<T>(T Value, string Text)
 
 public static class Options
 {
+    private static List<Option<T>> All<T>(Func<T, string> text) where T : struct, Enum =>
+        Enum.GetValues<T>().Select(v => new Option<T>(v, text(v))).ToList();
+
+    public static IReadOnlyList<Option<MemberKind>> MemberKinds { get; } = All<MemberKind>(v => v.Text());
+    public static IReadOnlyList<Option<GoverningBody>> Bodies { get; } = All<GoverningBody>(v => v.Text());
+    public static IReadOnlyList<Option<GoverningBody>> ElectedBodies { get; } =
+        All<GoverningBody>(v => v.Text()).Where(o => o.Value != GoverningBody.GeneralAssembly).ToList();
+    public static IReadOnlyList<Option<GoverningBody?>> BodyFilter { get; } =
+        [new(null, "Всички органи"), .. Enum.GetValues<GoverningBody>().Select(v => new Option<GoverningBody?>(v, v.Text()))];
+    public static IReadOnlyList<Option<MeetingStatus>> MeetingStatuses { get; } = All<MeetingStatus>(v => v.Text());
+    public static IReadOnlyList<Option<GroupKind>> GroupKinds { get; } = All<GroupKind>(v => v.Text());
+    public static IReadOnlyList<Option<EventKind>> EventKinds { get; } = All<EventKind>(v => v.Text());
+
     public static IReadOnlyList<Option<DocumentStatus?>> DocumentStatusFilter { get; } =
         [new(null, "Всички"), .. Enum.GetValues<DocumentStatus>().Select(s => new Option<DocumentStatus?>(s, s.Text()))];
 

@@ -100,12 +100,26 @@ public class DocumentGenerator(SettingsService settings, IAppPaths paths, IClock
         content.Add(WordText.Para(org.HeadTitle.ToUpperInvariant() + ":  ……………………", bold: true, spaceBefore: 700));
         if (org.Head.Length > 0) content.Add(WordText.Para("/" + org.Head + "/", indentLeft: 2200));
 
+        return WriteWithLetterhead(file, content, numberLine, regIndex, org);
+    }
+
+    /// <summary>Записва съдържанието върху бланката (Word файл на читалището или вградена бланка от данните му).</summary>
+    public async Task<string> WriteAsync(string file, IReadOnlyList<OpenXmlElement> content, bool withNumber = false)
+    {
+        var org = await OrganizationInfo.LoadAsync(settings);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        var numberLine = withNumber ? WordText.Para("Изх. № " + NumberText(null), size: 22, spaceBefore: 200) : null;
+        return WriteWithLetterhead(file, content.ToList(), numberLine, null, org);
+    }
+
+    private string WriteWithLetterhead(string file, List<OpenXmlElement> content, Paragraph? numberLine, string? regIndex, OrganizationInfo org)
+    {
         if (letterhead.Exists)
         {
             // Бланка от Word: копие на файла (с лого, колонтитули и стилове) + съдържанието на мястото на {СЪДЪРЖАНИЕ}.
             File.Copy(letterhead.FilePath, file, true);
             using var doc = WordPlaceholders.OpenEditable(file);
-            if (!WordPlaceholders.Contains(doc, WordPlaceholders.Number) && !WordPlaceholders.Contains(doc, WordPlaceholders.RegIndex))
+            if (numberLine is not null && !WordPlaceholders.Contains(doc, WordPlaceholders.Number) && !WordPlaceholders.Contains(doc, WordPlaceholders.RegIndex))
                 content.Insert(0, numberLine);
             WordPlaceholders.InsertContent(doc, content);
             WordPlaceholders.ReplaceAll(doc, Values(regIndex));
@@ -129,7 +143,7 @@ public class DocumentGenerator(SettingsService settings, IAppPaths paths, IClock
             }.Where(s => s.Length > 0));
             if (contact.Length > 0) b.Append(WordText.Para(contact, size: 18, align: JustificationValues.Center));
             b.Append(WordText.Rule());
-            b.Append(numberLine);
+            if (numberLine is not null) b.Append(numberLine);
             foreach (var e in content) b.Append(e);
 
             b.Append(new SectionProperties(
