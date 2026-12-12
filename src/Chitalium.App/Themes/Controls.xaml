@@ -479,21 +479,6 @@
             </Setter.Value>
         </Setter>
     </Style>
-    <!-- Текстовото поле на DatePicker – без стандартния воден знак („Show Calendar“/„Select a date“). -->
-    <Style TargetType="DatePickerTextBox">
-        <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
-        <Setter Property="CaretBrush" Value="{DynamicResource Brush.Text}" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="DatePickerTextBox">
-                    <ScrollViewer x:Name="PART_ContentHost" Background="Transparent" Focusable="False"
-                                  HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" />
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
 
     <Style TargetType="DatePicker">
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
@@ -516,8 +501,11 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <DatePickerTextBox x:Name="PART_TextBox" Margin="10,0,4,0" VerticalAlignment="Center" />
+                            <!-- Съдържанието трябва да е зададено: иначе DatePicker слага в бутона текста „Show Calendar“. -->
                             <Button x:Name="PART_Button" Grid.Column="1" Style="{StaticResource Btn.Icon}" Width="30" Height="28" Margin="0,0,2,0"
-                                    Content="{x:Null}" ui:Ui.Icon="&#xE787;" Focusable="False" />
+                                    Focusable="False" ToolTip="Покажи календара">
+                                <TextBlock Text="&#xE787;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.TextSecondary}" />
+                            </Button>
                             <Popup x:Name="PART_Popup" Grid.ColumnSpan="2" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" />
                         </Grid>
                     </Border>
