@@ -13,7 +13,7 @@ on:
         required: true
 
 permissions:
-  contents: write
+  contents: read   # версиите се качват в отделното публично хранилище с RELEASES_TOKEN
 
 concurrency:
   group: release
@@ -27,7 +27,17 @@ jobs:
       DOTNET_NOLOGO: true
       DOTNET_CLI_TELEMETRY_OPTOUT: true
       VPK_VERSION: 1.2.161
+      # Публичното хранилище само за версиите (напр. plam4o4o-source/chitalium-releases) – променлива на хранилището.
+      RELEASES_REPO: ${{ vars.RELEASES_REPO }}
     steps:
+      - name: Проверка на хранилището за версии
+        shell: pwsh
+        env:
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if (-not $env:RELEASES_REPO) { throw "Не е зададена променливата RELEASES_REPO (Settings → Secrets and variables → Actions → Variables), напр. plam4o4o-source/chitalium-releases." }
+          if (-not $env:RELEASES_TOKEN) { throw "Не е зададен таен ключ RELEASES_TOKEN – fine-grained токен с право Contents: Read and write само за $env:RELEASES_REPO." }
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
@@ -99,7 +109,7 @@ jobs:
         shell: pwsh
         run: |
           $pre = if ("${{ steps.ver.outputs.channel }}" -eq 'beta') { '--pre' } else { '' }
-          vpk download github --repoUrl "${{ github.server_url }}/${{ github.repository }}" --channel ${{ steps.ver.outputs.channel }} --token "${{ secrets.GITHUB_TOKEN }}" -o Releases $pre
+          vpk download github --repoUrl "https://github.com/$env:RELEASES_REPO" --channel ${{ steps.ver.outputs.channel }} --token "${{ secrets.RELEASES_TOKEN }}" -o Releases $pre
           if ($LASTEXITCODE -ne 0) { Write-Host "Няма предишна версия в канала – ще се създаде само пълен пакет."; $global:LASTEXITCODE = 0 }
 
       - name: Създаване на инсталатор и пакети за обновяване
@@ -129,15 +139,15 @@ jobs:
       - name: Публикуване в GitHub Releases
         shell: pwsh
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
           $pre = if ("${{ steps.ver.outputs.channel }}" -eq 'beta') { '--pre' } else { '' }
-          vpk upload github --repoUrl "${{ github.server_url }}/${{ github.repository }}" --channel ${{ steps.ver.outputs.channel }} `
-            --token "${{ secrets.GITHUB_TOKEN }}" -o Releases --publish --merge `
+          vpk upload github --repoUrl "https://github.com/$env:RELEASES_REPO" --channel ${{ steps.ver.outputs.channel }} `
+            --token "${{ secrets.RELEASES_TOKEN }}" -o Releases --publish --merge `
             --releaseName "CHITALIUM ${{ steps.ver.outputs.version }}" --tag "${{ steps.ver.outputs.tag }}" $pre
           if ($LASTEXITCODE -ne 0) { throw "vpk upload завърши с грешка." }
-          gh release upload "${{ steps.ver.outputs.tag }}" Releases/SHA256SUMS.txt --clobber
-          gh release edit "${{ steps.ver.outputs.tag }}" --notes-file release-notes.md
+          gh release upload "${{ steps.ver.outputs.tag }}" Releases/SHA256SUMS.txt --clobber --repo $env:RELEASES_REPO
+          gh release edit "${{ steps.ver.outputs.tag }}" --notes-file release-notes.md --repo $env:RELEASES_REPO
 
       - name: Архив на пакетите
         uses: actions/upload-artifact@v4

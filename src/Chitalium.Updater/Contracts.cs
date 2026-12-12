@@ -6,7 +6,8 @@ namespace Chitalium.Updater;
 public record UpdateSettings
 {
     public const string DefaultOwner = "plam4o4o-source";
-    public const string DefaultRepo = "chitalium";
+    /// <summary>Публично хранилище само с версиите (без изходния код) – клиентите обновяват без токен.</summary>
+    public const string DefaultRepo = "chitalium-releases";
 
     public string Owner { get; init; } = DefaultOwner;
     public string Repo { get; init; } = DefaultRepo;
@@ -15,7 +16,7 @@ public record UpdateSettings
     public int IntervalHours { get; init; } = 6;
     public bool AutoDownload { get; init; }
     public bool AutoInstall { get; init; }
-    /// <summary>Незадължителен токен само за четене – нужен единствено докато хранилището е частно.</summary>
+    /// <summary>Незадължителен токен само за четене – нужен единствено ако хранилището с версиите е частно.</summary>
     public string? AccessToken { get; init; }
 
     public string RepoUrl => $"https://github.com/{Owner}/{Repo}";

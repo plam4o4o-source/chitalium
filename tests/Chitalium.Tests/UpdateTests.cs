@@ -164,7 +164,7 @@ public class UpdateCheckTests
         using var env = new TestEnvironment();
         var m = Manager(env);
         var defaults = await m.GetSettingsAsync();
-        Assert.Equal("chitalium", defaults.Repo);
+        Assert.Equal("chitalium-releases", defaults.Repo);
         Assert.Equal(UpdateChannel.Stable, defaults.Channel);
         Assert.Equal(6, defaults.IntervalHours);
         Assert.True(defaults.AutoCheck);
@@ -175,7 +175,7 @@ public class UpdateCheckTests
         Assert.NotEqual("secret-token", raw);
         var loaded = await m.GetSettingsAsync();
         Assert.Equal("my-org", loaded.Owner);
-        Assert.Equal("https://github.com/my-org/chitalium", loaded.RepoUrl);
+        Assert.Equal("https://github.com/my-org/chitalium-releases", loaded.RepoUrl);
         Assert.Equal("secret-token", loaded.AccessToken);
         Assert.Equal(12, loaded.IntervalHours);
 
@@ -489,7 +489,7 @@ public class GitHubReleaseClientTests
         Assert.Equal(12345678, stable.TotalAssetSize);
         Assert.Equal("Нови функции", stable.Body);
         Assert.Equal("1.2.0-beta.1", beta!.Version.ToString());
-        Assert.Equal("https://api.github.com/repos/org/chitalium/releases?per_page=30", handler.Last!.RequestUri!.ToString());
+        Assert.Equal("https://api.github.com/repos/org/chitalium-releases/releases?per_page=30", handler.Last!.RequestUri!.ToString());
         Assert.Null(handler.Last.Headers.Authorization);
     }
 
