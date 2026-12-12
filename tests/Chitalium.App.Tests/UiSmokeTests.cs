@@ -143,6 +143,8 @@ public class UiSmokeTests
                              () => new LoginWindow(sp.GetRequiredService<UserService>(), sp.GetRequiredService<AppInfo>()),
                              () => new ChangePasswordWindow(sp.GetRequiredService<UserService>(), adminUser, forced: true),
                              () => new DialogWindow("Тест", "Съобщение", DialogKind.Question, "Да", "Не"),
+                             () => new CommandPaletteWindow(new CommandPaletteViewModel(sp.GetRequiredService<MainViewModel>().BuildPaletteCommands(),
+                                 _ => Task.FromResult<IReadOnlyList<SearchHit>>([]), _ => Task.CompletedTask)),
                              () => new UpdateAvailableWindow(sp.GetRequiredService<UpdateManager>(),
                                  new ReleaseInfo(SemVersion.Parse("9.9.9"), UpdateChannel.Stable) { Notes = "* Промяна", Size = 42_000_000, PublishedAt = DateTime.Today, CanInstall = false },
                                  sp.GetRequiredService<MainViewModel>())
@@ -161,6 +163,16 @@ public class UiSmokeTests
                     await Pump();
                     if (w.IsVisible) lock (errors) errors.Add($"Прозорецът {w.GetType().Name} не се затваря.");
                 }
+                Step("бързи команди");
+                var dash = sp.GetRequiredService<DashboardService>();
+                var palette = new CommandPaletteViewModel(sp.GetRequiredService<MainViewModel>().BuildPaletteCommands(),
+                    async q => await dash.SearchAsync(q, 5), _ => Task.CompletedTask);
+                await palette.FilterAsync("тема", 0);
+                if (!palette.Items.Any(i => i.Title.Contains("тема"))) lock (errors) errors.Add("Ctrl+K: няма команда за темата.");
+                await palette.FilterAsync("Покана", 0);
+                if (!palette.Items.Any(i => i.Title.EndsWith("Покана за участие"))) lock (errors) errors.Add("Ctrl+K: не намира документа „Покана за участие“.");
+                if (palette.Selected is null) lock (errors) errors.Add("Ctrl+K: няма избран ред.");
+
                 Step("край");
                 foreach (var w in app.Windows.OfType<Window>().Where(x => x.IsVisible).ToList())
                 {

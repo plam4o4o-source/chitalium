@@ -8,7 +8,7 @@
         Width="1360" Height="840" MinWidth="1024" MinHeight="640" WindowStartupLocation="CenterScreen"
         Background="{DynamicResource Brush.WindowBg}" FontFamily="{StaticResource Font.Ui}" FontSize="13"
         TextOptions.TextFormattingMode="Display" UseLayoutRounding="True">
-    <Grid>
+    <Grid x:Name="Root">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="272" />
             <ColumnDefinition />
@@ -91,7 +91,10 @@
                     </StackPanel>
 
                     <Grid Grid.Column="1" MaxWidth="460" Margin="24,0" VerticalAlignment="Center">
-                        <TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Margin="0" Padding="34,7,10,7"
+                        <Button Command="{Binding OpenPaletteCommand}" Style="{StaticResource Btn.Ghost}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                Margin="0,0,4,0" Padding="7,2" Panel.ZIndex="1" Content="Ctrl+K" FontSize="11" Foreground="{DynamicResource Brush.TextMuted}"
+                                ToolTip="Бързи команди: раздели, действия и документи" />
+                        <TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Margin="0" Padding="34,7,64,7"
                                  ui:Ui.Placeholder="Търсене в документи, контакти и задачи…  (Ctrl+F)" />
                         <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="13" HorizontalAlignment="Left" Margin="12,0,0,0"
                                    Foreground="{DynamicResource Brush.TextMuted}" IsHitTestVisible="False" />
@@ -168,7 +171,7 @@
             </Border>
 
             <!-- Съдържание с анимиран преход -->
-            <v:AnimatedContent Grid.Row="1" Content="{Binding CurrentPage}" Focusable="False" />
+            <v:AnimatedContent Grid.Row="1" Content="{Binding CurrentPage}" Focusable="False" ui:Ui.IsLoading="{Binding CurrentPage.IsBusy, FallbackValue=False}" />
 
             <!-- Известия -->
             <ItemsControl Grid.Row="1" ItemsSource="{Binding Toasts.Items}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,20" Width="360">

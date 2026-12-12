@@ -1,0 +1,56 @@
+<Window x:Class="Chitalium.App.Views.CommandPaletteWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:Chitalium.App.Infrastructure"
+        xmlns:vm="clr-namespace:Chitalium.App.ViewModels"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        Width="620" Height="480" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        FontFamily="{StaticResource Font.Ui}" FontSize="13" Title="Бързи команди">
+    <Border Style="{StaticResource Card}" Margin="20" Padding="0" Effect="{StaticResource Shadow.Popup}" VerticalAlignment="Top" RenderTransformOrigin="0.5,0">
+        <Border.RenderTransform>
+            <ScaleTransform ScaleX="0.97" ScaleY="0.97" />
+        </Border.RenderTransform>
+        <Border.Triggers>
+            <EventTrigger RoutedEvent="Loaded">
+                <BeginStoryboard>
+                    <Storyboard>
+                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1" Duration="0:0:0.16" EasingFunction="{StaticResource Ease.Out}" />
+                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1" Duration="0:0:0.16" EasingFunction="{StaticResource Ease.Out}" />
+                        <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.14" />
+                    </Storyboard>
+                </BeginStoryboard>
+            </EventTrigger>
+        </Border.Triggers>
+        <DockPanel>
+            <Grid DockPanel.Dock="Top" Margin="18,14,18,10">
+                <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="16" HorizontalAlignment="Left" Foreground="{DynamicResource Brush.TextMuted}" />
+                <TextBox x:Name="QueryBox" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" Margin="28,0,0,0" FontSize="15"
+                         ui:Ui.Placeholder="Раздел, действие или документ…" AutomationProperties.Name="Търсене на команда" />
+            </Grid>
+            <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,0,0" Padding="18,8">
+                <TextBlock Style="{StaticResource Muted}" Text="↑ ↓ избор   ·   Enter изпълни   ·   Esc затвори" />
+            </Border>
+            <ListBox x:Name="List" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" BorderThickness="0" Background="Transparent"
+                     MaxHeight="340" Margin="8,0,8,8" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     MouseLeftButtonUp="OnClick" AutomationProperties.Name="Команди">
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:PaletteItem}">
+                        <Grid Margin="4,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="36" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="30" Height="30" CornerRadius="8" Background="{DynamicResource Brush.AccentSoft}">
+                                <TextBlock Text="{Binding Icon}" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.Accent}" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Hint}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+    </Border>
+</Window>

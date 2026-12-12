@@ -11,6 +11,7 @@ public class AnimatedContent : ContentControl
     protected override void OnContentChanged(object oldContent, object newContent)
     {
         base.OnContentChanged(oldContent, newContent);
+        if (Infrastructure.ThemeManager.ReducedMotion) return;
         var translate = new TranslateTransform(0, 18);
         RenderTransform = translate;
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };

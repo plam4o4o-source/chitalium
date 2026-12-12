@@ -627,6 +627,37 @@
                 <ControlTemplate TargetType="DataGrid">
                     <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10" Padding="1">
+                        <Grid>
+                        <!-- Празно състояние: илюстрация и текст, когато няма записи -->
+                        <StackPanel x:Name="Empty" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,40,0,0" IsHitTestVisible="False">
+                            <Grid Width="76" Height="76" HorizontalAlignment="Center">
+                                <Ellipse Fill="{DynamicResource Brush.AccentSoft}" />
+                                <TextBlock Text="&#xE7B8;" Style="{StaticResource Icon}" FontSize="30" Foreground="{DynamicResource Brush.Accent}" />
+                                <Border Width="24" Height="24" CornerRadius="12" Background="{DynamicResource Brush.Surface}" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                                    <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource Brush.TextMuted}" />
+                                </Border>
+                            </Grid>
+                            <TextBlock Text="{TemplateBinding ui:Ui.EmptyText}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource Brush.TextSecondary}"
+                                       HorizontalAlignment="Center" Margin="0,12,0,0" />
+                            <TextBlock Text="Добавете запис или променете търсенето и филтрите." Style="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                        </StackPanel>
+                        <!-- Скелет: показва се, докато данните се зареждат -->
+                        <StackPanel x:Name="Skeleton" Visibility="Collapsed" Margin="14,52,14,0" IsHitTestVisible="False" ui:Ui.Shimmer="True">
+                            <StackPanel.Resources>
+                                <Style TargetType="Border">
+                                    <Setter Property="Height" Value="14" />
+                                    <Setter Property="CornerRadius" Value="7" />
+                                    <Setter Property="Margin" Value="0,0,0,22" />
+                                    <Setter Property="HorizontalAlignment" Value="Left" />
+                                    <Setter Property="Background" Value="{DynamicResource Brush.Border}" />
+                                </Style>
+                            </StackPanel.Resources>
+                            <Border Width="420" />
+                            <Border Width="560" />
+                            <Border Width="360" />
+                            <Border Width="500" />
+                            <Border Width="300" />
+                        </StackPanel>
                         <ScrollViewer x:Name="DG_ScrollViewer" Focusable="False">
                             <ScrollViewer.Template>
                                 <ControlTemplate TargetType="ScrollViewer">
@@ -656,7 +687,24 @@
                             </ScrollViewer.Template>
                             <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
                         </ScrollViewer>
+                        </Grid>
                     </Border>
+                    <ControlTemplate.Triggers>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="HasItems" Value="False" />
+                                <Condition Property="ui:Ui.IsLoading" Value="False" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Empty" Property="Visibility" Value="Visible" />
+                        </MultiTrigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="HasItems" Value="False" />
+                                <Condition Property="ui:Ui.IsLoading" Value="True" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Skeleton" Property="Visibility" Value="Visible" />
+                        </MultiTrigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -930,7 +978,7 @@
             <Trigger Property="IsVisible" Value="True">
                 <Trigger.EnterActions>
                     <BeginStoryboard Name="Spin">
-                        <Storyboard RepeatBehavior="Forever">
+                        <Storyboard RepeatBehavior="Forever" SpeedRatio="1">
                             <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" From="0" To="360" Duration="0:0:1" />
                         </Storyboard>
                     </BeginStoryboard>

@@ -34,6 +34,36 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
     [ObservableProperty] private string _orgHeadTitle = "";
     [ObservableProperty] private bool _isDark;
     [ObservableProperty] private bool _requireLogin;
+    [ObservableProperty] private AccentOption _accent = ThemeManager.Accent;
+    [ObservableProperty] private Option<int> _textScale = TextScales[0];
+    [ObservableProperty] private bool _reducedMotion = ThemeManager.ReducedMotion;
+    private bool _loadingLook;
+
+    public IReadOnlyList<AccentOption> Accents => ThemeManager.Accents;
+    public static IReadOnlyList<Option<int>> TextScales { get; } =
+        [new(100, "Нормален (100 %)"), new(115, "Едър (115 %)"), new(130, "Много едър (130 %)")];
+
+    partial void OnAccentChanged(AccentOption value)
+    {
+        if (_loadingLook || value is null) return;
+        ThemeManager.SetAccent(value.Key);
+        _ = settings.SetAsync(SettingKeys.Accent, value.Key);
+    }
+
+    partial void OnTextScaleChanged(Option<int> value)
+    {
+        if (_loadingLook || value is null) return;
+        ThemeManager.SetScale(value.Value);
+        _ = settings.SetAsync(SettingKeys.TextScale, value.Value);
+    }
+
+    partial void OnReducedMotionChanged(bool value)
+    {
+        if (_loadingLook) return;
+        ThemeManager.SaveReducedMotion(value);
+        _ = settings.SetAsync(SettingKeys.ReducedMotion, value);
+        Shell.Toast("Промяната на анимациите важи след рестартиране на програмата.");
+    }
 
     private string State => string.Join('|', OrgName, OrgAddress, OrgCity, OrgPhone, OrgEmail, OrgEik, OrgHead, OrgHeadTitle);
     public override bool HasUnsavedChanges => CanEdit && State != _loaded;
@@ -54,6 +84,11 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
         _loadingSecurity = true;
         RequireLogin = await settings.GetBoolAsync(SettingKeys.RequireLogin, false);
         _loadingSecurity = false;
+        _loadingLook = true;
+        Accent = ThemeManager.Accent;
+        TextScale = TextScales.MinBy(t => Math.Abs(t.Value - ThemeManager.Scale * 100)) ?? TextScales[0];
+        ReducedMotion = ThemeManager.ReadReducedMotion();
+        _loadingLook = false;
         RefreshLetterhead();
     }
 

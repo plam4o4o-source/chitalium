@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using Chitalium.App.Infrastructure;
 using Chitalium.App.ViewModels;
 
@@ -23,12 +24,20 @@ public partial class MainWindow : Window
             await vm.InitializeAsync();
         };
         vm.ThemeChanged += ApplyTitleBarTheme;
+        ApplyScale();
+        ThemeManager.ScaleChanged += ApplyScale;
+        Closed += (_, _) => ThemeManager.ScaleChanged -= ApplyScale;
         InputBindings.Add(new KeyBinding(new RelayCommandAdapter(() =>
         {
             SearchBox.Focus();
             SearchBox.SelectAll();
         }), Key.F, ModifierKeys.Control));
+        InputBindings.Add(new KeyBinding(vm.OpenPaletteCommand, Key.K, ModifierKeys.Control));
     }
+
+    /// <summary>„Едър текст“: целият интерфейс се мащабира (текст, бутони, таблици).</summary>
+    private void ApplyScale() =>
+        Root.LayoutTransform = Math.Abs(ThemeManager.Scale - 1) < 0.01 ? Transform.Identity : new ScaleTransform(ThemeManager.Scale, ThemeManager.Scale);
 
     public void CloseWithoutPrompt()
     {
@@ -57,6 +66,11 @@ public partial class MainWindow : Window
             if (hwnd == IntPtr.Zero) return;
             var dark = ThemeManager.Current == ThemeManager.Dark ? 1 : 0;
             DwmSetWindowAttribute(hwnd, 20, ref dark, sizeof(int));
+            // Windows 11: заоблени ъгли и фон Mica в заглавната лента (на Windows 10 атрибутите се пренебрегват).
+            var round = 2; // DWMWCP_ROUND
+            DwmSetWindowAttribute(hwnd, 33, ref round, sizeof(int));
+            var mica = 2; // DWMSBT_MAINWINDOW
+            DwmSetWindowAttribute(hwnd, 38, ref mica, sizeof(int));
         }
         catch (Exception)
         {

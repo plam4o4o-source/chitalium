@@ -16,6 +16,10 @@ public static class SettingKeys
     public const string OrgHead = "org.head";
     public const string OrgHeadTitle = "org.headTitle";
     public const string Theme = "ui.theme";
+    public const string Accent = "ui.accent";
+    /// <summary>Мащаб на интерфейса в проценти (100, 115, 130) – „Едър текст“.</summary>
+    public const string TextScale = "ui.textScale";
+    public const string ReducedMotion = "ui.reducedMotion";
     /// <summary>"true" – вход с потребител и парола при стартиране; иначе програмата стартира директно като администратор.</summary>
     public const string RequireLogin = "security.requireLogin";
     public const string DashboardWidgets = "ui.dashboard.widgets";

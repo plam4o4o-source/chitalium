@@ -3,6 +3,8 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Chitalium.Core;
 using Chitalium.Services;
@@ -201,12 +203,33 @@ public sealed class DpapiProtector : ISecretProtector
     }
 }
 
+public sealed record AccentOption(string Key, string Name, Color Light, Color Dark)
+{
+    public SolidColorBrush Brush => new(Light);
+}
+
 public static class ThemeManager
 {
     public const string Light = "Light";
     public const string Dark = "Dark";
 
+    public static readonly IReadOnlyList<AccentOption> Accents =
+    [
+        new("blue", "Синьо", (Color)ColorConverter.ConvertFromString("#1F6FEB"), (Color)ColorConverter.ConvertFromString("#4C8DFF")),
+        new("indigo", "Индиго", (Color)ColorConverter.ConvertFromString("#5B5BD6"), (Color)ColorConverter.ConvertFromString("#8B8BFF")),
+        new("teal", "Тюркоазено", (Color)ColorConverter.ConvertFromString("#0E7490"), (Color)ColorConverter.ConvertFromString("#22B8CF")),
+        new("green", "Зелено", (Color)ColorConverter.ConvertFromString("#15803D"), (Color)ColorConverter.ConvertFromString("#3CCB7F")),
+        new("burgundy", "Бордо", (Color)ColorConverter.ConvertFromString("#A3123A"), (Color)ColorConverter.ConvertFromString("#F0607E")),
+        new("orange", "Оранжево", (Color)ColorConverter.ConvertFromString("#C2410C"), (Color)ColorConverter.ConvertFromString("#FB8C4C")),
+    ];
+
     public static string Current { get; private set; } = Light;
+    public static AccentOption Accent { get; private set; } = Accents[0];
+    public static double Scale { get; private set; } = 1.0;
+    /// <summary>„По-малко анимации“ – преходите и броячите се показват веднага.</summary>
+    public static bool ReducedMotion { get; private set; }
+
+    public static event Action? ScaleChanged;
 
     public static void Apply(string theme)
     {
@@ -215,9 +238,80 @@ public static class ThemeManager
         var existing = dicts.FirstOrDefault(d => d.Source?.OriginalString.Contains("/Themes/Light.xaml") == true
                                                  || d.Source?.OriginalString.Contains("/Themes/Dark.xaml") == true);
         var fresh = new ResourceDictionary { Source = new Uri($"pack://application:,,,/Chitalium;component/Themes/{theme}.xaml") };
+        ApplyAccent(fresh, theme, Accent);
         if (existing is null) dicts.Insert(0, fresh);
         else dicts[dicts.IndexOf(existing)] = fresh;
         Current = theme;
+    }
+
+    public static void SetAccent(string key)
+    {
+        Accent = Accents.FirstOrDefault(a => a.Key == key) ?? Accents[0];
+        if (Application.Current is not null) Apply(Current);
+    }
+
+    private static void ApplyAccent(ResourceDictionary d, string theme, AccentOption accent)
+    {
+        var c = theme == Dark ? accent.Dark : accent.Light;
+        // Мекият вариант – акцентът, смесен с фона (светъл или тъмен).
+        var bg = theme == Dark ? Color.FromRgb(0x14, 0x1B, 0x2B) : Colors.White;
+        var mix = theme == Dark ? 0.28 : 0.12;
+        Color Blend(Color a, Color b, double t) => Color.FromRgb((byte)(b.R + (a.R - b.R) * t), (byte)(b.G + (a.G - b.G) * t), (byte)(b.B + (a.B - b.B) * t));
+        d["Color.Accent"] = c;
+        d["Brush.Accent"] = Freeze(new SolidColorBrush(c));
+        d["Brush.AccentSoft"] = Freeze(new SolidColorBrush(Blend(c, bg, mix)));
+    }
+
+    private static SolidColorBrush Freeze(SolidColorBrush b)
+    {
+        b.Freeze();
+        return b;
+    }
+
+    public static void SetScale(int percent)
+    {
+        Scale = Math.Clamp(percent, 90, 150) / 100.0;
+        ScaleChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Извиква се веднъж при стартиране, преди да е създаден интерфейсът. Анимациите в стиловете се ускоряват
+    /// толкова, че завършват мигновено; индикаторите за зареждане задават собствена скорост и не се засягат.
+    /// </summary>
+    private const string MotionKey = @"Software\Chitalium";
+
+    /// <summary>Настройката се пази и в регистъра: чете се преди зареждането на стиловете (в Program.Main).</summary>
+    public static bool ReadReducedMotion()
+    {
+        try
+        {
+            using var k = Registry.CurrentUser.OpenSubKey(MotionKey);
+            return k?.GetValue("ReducedMotion") is int v && v == 1;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static void SaveReducedMotion(bool reduced)
+    {
+        try
+        {
+            using var k = Registry.CurrentUser.CreateSubKey(MotionKey);
+            k.SetValue("ReducedMotion", reduced ? 1 : 0, RegistryValueKind.DWord);
+        }
+        catch
+        {
+            // без регистър – настройката просто не се прилага
+        }
+    }
+
+    public static void InitMotion(bool reduced)
+    {
+        ReducedMotion = reduced;
+        if (reduced)
+            Timeline.SpeedRatioProperty.OverrideMetadata(typeof(Storyboard), new FrameworkPropertyMetadata(1000.0));
     }
 }
 

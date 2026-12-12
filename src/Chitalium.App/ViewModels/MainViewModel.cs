@@ -223,6 +223,30 @@ public partial class MainViewModel : ObservableObject, IShell
         }
     }
 
+    /// <summary>Командите в „Бързи команди“ (Ctrl+K): всички раздели и честите действия.</summary>
+    public IReadOnlyList<PaletteItem> BuildPaletteCommands()
+    {
+        var list = new List<PaletteItem>
+        {
+            new("Нов входящ документ", "Регистрира входяща кореспонденция", Icons.Mail,
+                () => NavigateAsync(typeof(RegisterViewModel), new DocumentNavigation(DocumentDirection.Incoming, 0, true)), "регистрирай входящо писмо"),
+            new("Нов изходящ документ", "Регистрира изходяща кореспонденция", Icons.Send,
+                () => NavigateAsync(typeof(RegisterViewModel), new DocumentNavigation(DocumentDirection.Outgoing, 0, true)), "регистрирай изходящо писмо"),
+        };
+        list.AddRange(NavItems.Select(n => new PaletteItem(n.Title, "Отвори раздела", n.Icon, () => GoAsync(n))));
+        list.Add(new(IsDark ? "Светла тема" : "Тъмна тема", "Смяна на темата", Icons.Settings, ToggleThemeAsync, "тема тъмна светла dark"));
+        list.Add(new("Провери за обновяване", "Отваря „Обновявания“", Icons.Sync, () => NavigateAsync(typeof(UpdatesViewModel)), "версия update"));
+        return list;
+    }
+
+    [RelayCommand]
+    private void OpenPalette()
+    {
+        if (Application.Current.MainWindow is not MainWindow main) return;
+        var vm = new CommandPaletteViewModel(BuildPaletteCommands(), async q => await _dashboard.SearchAsync(q, 5), h => OpenSearchHitAsync(h));
+        new CommandPaletteWindow(vm) { Owner = main }.ShowDialog();
+    }
+
     [RelayCommand]
     private async Task ToggleThemeAsync()
     {

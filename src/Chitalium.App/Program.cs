@@ -19,6 +19,7 @@ public static class Program
             return Chitalium.Updater.UpdateSelfTest.RunAsync(args[1], args[2], output).GetAwaiter().GetResult();
         }
 
+        Infrastructure.ThemeManager.InitMotion(Infrastructure.ThemeManager.ReadReducedMotion());
         var app = new App();
         app.InitializeComponent();
         return app.Run();

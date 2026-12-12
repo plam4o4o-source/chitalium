@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
+using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using Chitalium.Core;
 
 namespace Chitalium.App.Infrastructure;
@@ -27,6 +29,66 @@ public static class Ui
 
     public static Brush? GetAccent(DependencyObject o) => (Brush?)o.GetValue(AccentProperty);
     public static void SetAccent(DependencyObject o, Brush? v) => o.SetValue(AccentProperty, v);
+
+    /// <summary>Текст, който таблицата показва, когато няма записи.</summary>
+    public static readonly DependencyProperty EmptyTextProperty =
+        DependencyProperty.RegisterAttached("EmptyText", typeof(string), typeof(Ui), new PropertyMetadata("Няма записи за показване"));
+
+    public static string GetEmptyText(DependencyObject o) => (string)o.GetValue(EmptyTextProperty);
+    public static void SetEmptyText(DependencyObject o, string v) => o.SetValue(EmptyTextProperty, v);
+
+    /// <summary>Данните още се зареждат – таблицата показва скелет вместо „няма записи“.</summary>
+    public static readonly DependencyProperty IsLoadingProperty =
+        DependencyProperty.RegisterAttached("IsLoading", typeof(bool), typeof(Ui), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
+
+    public static bool GetIsLoading(DependencyObject o) => (bool)o.GetValue(IsLoadingProperty);
+    public static void SetIsLoading(DependencyObject o, bool v) => o.SetValue(IsLoadingProperty, v);
+
+    /// <summary>Пулсиране на скелета, докато е видим (изключено при „по-малко анимации“).</summary>
+    public static readonly DependencyProperty ShimmerProperty =
+        DependencyProperty.RegisterAttached("Shimmer", typeof(bool), typeof(Ui), new PropertyMetadata(false, OnShimmerChanged));
+
+    public static bool GetShimmer(DependencyObject o) => (bool)o.GetValue(ShimmerProperty);
+    public static void SetShimmer(DependencyObject o, bool v) => o.SetValue(ShimmerProperty, v);
+
+    private static void OnShimmerChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not UIElement el || e.NewValue is not true) return;
+        el.IsVisibleChanged += (_, _) =>
+        {
+            if (el.IsVisible && !ThemeManager.ReducedMotion)
+                el.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(1, 0.45, TimeSpan.FromSeconds(0.8))
+                    { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
+            else
+                el.BeginAnimation(UIElement.OpacityProperty, null);
+        };
+    }
+
+    /// <summary>Число, което при показване „отброява“ от 0 до стойността си.</summary>
+    public static readonly DependencyProperty CountUpProperty =
+        DependencyProperty.RegisterAttached("CountUp", typeof(int), typeof(Ui), new PropertyMetadata(0, OnCountUpChanged));
+
+    public static int GetCountUp(DependencyObject o) => (int)o.GetValue(CountUpProperty);
+    public static void SetCountUp(DependencyObject o, int v) => o.SetValue(CountUpProperty, v);
+
+    private static readonly DependencyProperty CountCurrentProperty =
+        DependencyProperty.RegisterAttached("CountCurrent", typeof(int), typeof(Ui),
+            new PropertyMetadata(0, (d, e) => { if (d is TextBlock t) t.Text = ((int)e.NewValue).ToString("N0", CultureInfo.GetCultureInfo("bg-BG")); }));
+
+    private static void OnCountUpChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not TextBlock t) return;
+        var to = (int)e.NewValue;
+        if (ThemeManager.ReducedMotion || to <= 0)
+        {
+            t.BeginAnimation(CountCurrentProperty, null);
+            t.SetValue(CountCurrentProperty, to);
+            t.Text = to.ToString("N0", CultureInfo.GetCultureInfo("bg-BG"));
+            return;
+        }
+        t.BeginAnimation(CountCurrentProperty, new Int32Animation(0, to, TimeSpan.FromMilliseconds(Math.Min(900, 350 + to * 20)))
+            { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+    }
 }
 
 /// <summary>Кодове на иконите от шрифта Segoe Fluent Icons / Segoe MDL2 Assets.</summary>

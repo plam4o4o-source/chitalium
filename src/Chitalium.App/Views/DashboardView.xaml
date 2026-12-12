@@ -93,7 +93,7 @@
                                     </Border>
                                     <TextBlock Text="&#xE76C;" Style="{StaticResource Icon}" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Top" Foreground="{DynamicResource Brush.TextMuted}" />
                                 </Grid>
-                                <TextBlock Text="{Binding Value}" FontFamily="{StaticResource Font.Display}" FontSize="30" FontWeight="Bold" Margin="0,12,0,0"
+                                <TextBlock ui:Ui.CountUp="{Binding Value}" FontFamily="{StaticResource Font.Display}" FontSize="30" FontWeight="Bold" Margin="0,12,0,0"
                                            Foreground="{DynamicResource Brush.Text}" />
                                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" TextWrapping="Wrap" />
                                 <TextBlock Text="{Binding Hint}" Style="{StaticResource Muted}" TextWrapping="Wrap" />
@@ -156,7 +156,7 @@
                                                     </EventTrigger>
                                                 </StackPanel.Triggers>
                                                 <Border Width="13" CornerRadius="4,4,1,1" Background="{DynamicResource Brush.Accent}" VerticalAlignment="Bottom" Margin="0,0,3,0"
-                                                        ToolTip="{Binding Incoming}" ToolTipService.InitialShowDelay="100">
+                                                        ToolTip="{Binding IncomingTip}" ToolTipService.InitialShowDelay="100">
                                                     <Border.Height>
                                                         <MultiBinding Converter="{StaticResource BarHeight}">
                                                             <Binding Path="Incoming" />
@@ -166,7 +166,7 @@
                                                     </Border.Height>
                                                 </Border>
                                                 <Border Width="13" CornerRadius="4,4,1,1" Background="{DynamicResource Brush.Success}" VerticalAlignment="Bottom"
-                                                        ToolTip="{Binding Outgoing}" ToolTipService.InitialShowDelay="100">
+                                                        ToolTip="{Binding OutgoingTip}" ToolTipService.InitialShowDelay="100">
                                                     <Border.Height>
                                                         <MultiBinding Converter="{StaticResource BarHeight}">
                                                             <Binding Path="Outgoing" />

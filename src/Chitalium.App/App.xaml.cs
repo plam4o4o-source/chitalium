@@ -149,6 +149,8 @@ public partial class App : Application
             _log!.LogError(ex, "Неуспешна миграция – данните са възстановени");
         }
 
+        ThemeManager.SetAccent(await settings.GetAsync(SettingKeys.Accent, ThemeManager.Accents[0].Key));
+        ThemeManager.SetScale(await settings.GetIntAsync(SettingKeys.TextScale, 100));
         ThemeManager.Apply(await settings.GetAsync(SettingKeys.Theme, ThemeManager.Light));
         var license = sp.GetRequiredService<LicenseService>().Refresh();
         _log!.LogInformation("Лиценз: {State}", license.State);

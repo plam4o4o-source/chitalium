@@ -72,7 +72,7 @@
     <Window.Triggers>
         <EventTrigger RoutedEvent="Loaded">
             <BeginStoryboard>
-                <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                <Storyboard RepeatBehavior="Forever" AutoReverse="True" SpeedRatio="1">
                     <DoubleAnimation Storyboard.TargetName="Orb1" Storyboard.TargetProperty="X" To="40" Duration="0:0:6" />
                     <DoubleAnimation Storyboard.TargetName="Orb1" Storyboard.TargetProperty="Y" To="30" Duration="0:0:7" />
                     <DoubleAnimation Storyboard.TargetName="Orb2" Storyboard.TargetProperty="X" To="-35" Duration="0:0:8" />

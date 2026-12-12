@@ -111,6 +111,38 @@
                         </StackPanel>
                         <TextBlock Text="Изборът се запазва за този компютър." Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8" />
                         <CheckBox Style="{StaticResource Toggle}" Content="Тъмна тема (Dark Premium)" IsChecked="{Binding IsDark}" />
+                        <TextBlock Text="Цвят на акцента" Style="{StaticResource Label}" />
+                        <ListBox ItemsSource="{Binding Accents}" SelectedItem="{Binding Accent}" BorderThickness="0" Background="Transparent"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Цвят на акцента">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Margin" Value="0,0,8,6" />
+                                    <Setter Property="Cursor" Value="Hand" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="Ring" CornerRadius="16" BorderThickness="2" BorderBrush="Transparent" Padding="2" ToolTip="{Binding Name}">
+                                                    <Ellipse Width="24" Height="24" Fill="{Binding Brush}" />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Brush.Text}" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                        </ListBox>
+                        <TextBlock Text="Размер на текста и елементите" Style="{StaticResource Label}" />
+                        <ComboBox ItemsSource="{Binding TextScales}" DisplayMemberPath="Text" SelectedItem="{Binding TextScale}" MaxWidth="260" HorizontalAlignment="Left" Width="260" />
+                        <CheckBox Style="{StaticResource Toggle}" Content="По-малко анимации (за по-стари компютри)" IsChecked="{Binding ReducedMotion}" Margin="0,12,0,0" />
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Card}" Padding="22,18" Margin="0,0,0,16">

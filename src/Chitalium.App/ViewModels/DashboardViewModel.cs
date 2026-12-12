@@ -11,7 +11,11 @@ namespace Chitalium.App.ViewModels;
 
 public record StatCard(string Title, int Value, string Icon, string Tone, string? Hint, Func<Task> Open);
 
-public record ChartBar(string Label, int Incoming, int Outgoing, int Max);
+public record ChartBar(string Label, int Incoming, int Outgoing, int Max)
+{
+    public string IncomingTip => $"{Label}: {Incoming} входящи";
+    public string OutgoingTip => $"{Label}: {Outgoing} изходящи";
+}
 
 public partial class DashboardViewModel(IShell shell, ILogger<DashboardViewModel> log, DashboardService dashboard,
     ReminderService reminders, SettingsService settings, IClock clock) : ViewModelBase(shell, log)
