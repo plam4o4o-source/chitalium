@@ -11,11 +11,13 @@ public class PackageIntegrityTests : IDisposable
     public PackageIntegrityTests() => Directory.CreateDirectory(_dir);
     public void Dispose() => Directory.Delete(_dir, true);
 
-    private string Package(string name, string content = "exe")
+    private string Package(string name, string content = "exe", string version = "1.5.0")
     {
         var path = Path.Combine(_dir, name);
         using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
         using (var w = new StreamWriter(zip.CreateEntry("lib/app/Chitalium.exe").Open())) w.Write(content);
+        using (var w = new StreamWriter(zip.CreateEntry("Chitalium.nuspec").Open()))
+            w.Write($"<?xml version=\"1.0\"?><package xmlns=\"http://schemas.microsoft.com/packaging/2010/07/nuspec.xsd\"><metadata><id>Chitalium</id><version>{version}</version></metadata></package>");
         return path;
     }
 
@@ -62,5 +64,25 @@ public class PackageIntegrityTests : IDisposable
         var p = Path.Combine(_dir, "bad.nupkg");
         File.WriteAllText(p, "not a zip");
         await Assert.ThrowsAsync<UpdateIntegrityException>(() => PackageIntegrity.VerifyAsync(p, new(p, Sha(p), null), []));
+    }
+
+    [Fact]
+    public async Task Rebuilt_AfterVelopackDeletedVerifiedDeltas_IsAccepted()
+    {
+        // Velopack проверява delta файловете, прилага ги и ги изтрива – проверката разчита на версията в сглобения пакет.
+        var rebuilt = Package("rebuilt.nupkg", "exe-v2 ", "1.5.0");
+        var missingDelta = Path.Combine(_dir, "Chitalium-1.5.0-delta.nupkg");
+        await PackageIntegrity.VerifyAsync(rebuilt, new(rebuilt, new string('A', 64), null), [new(missingDelta, new string('B', 64), null)],
+            expectedVersion: "1.5.0");
+    }
+
+    [Fact]
+    public async Task Rebuilt_WithWrongVersion_IsRejected()
+    {
+        var rebuilt = Package("rebuilt.nupkg", "exe", "1.4.0");
+        var missingDelta = Path.Combine(_dir, "Chitalium-1.5.0-delta.nupkg");
+        var ex = await Assert.ThrowsAsync<UpdateIntegrityException>(() =>
+            PackageIntegrity.VerifyAsync(rebuilt, new(rebuilt, new string('A', 64), null), [new(missingDelta, null, null)], expectedVersion: "1.5.0"));
+        Assert.Contains("1.4.0", ex.Message);
     }
 }

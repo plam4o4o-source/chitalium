@@ -129,7 +129,7 @@ public class VelopackUpdateBackend(GitHubReleaseClient github, ILogger<VelopackU
             : update.DeltasToTarget.Select(d => new PackageIntegrity.Part(Path.Combine(packagesDir, d.FileName), d.SHA256, d.SHA1)).ToList();
         try
         {
-            await PackageIntegrity.VerifyAsync(path, new PackageIntegrity.Part(path, asset.SHA256, asset.SHA1), deltas, ct);
+            await PackageIntegrity.VerifyAsync(path, new PackageIntegrity.Part(path, asset.SHA256, asset.SHA1), deltas, ct, asset.Version.ToString());
             VerifySignature(path, log);
         }
         catch (UpdateIntegrityException)
