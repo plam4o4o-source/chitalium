@@ -128,6 +128,7 @@ public class UiSmokeTests
 
                 // Самостоятелни прозорци.
                 var adminUser = sp.GetRequiredService<CurrentUser>().User!;
+                var created = new List<Window>();
                 foreach (var create in new Func<Window>[]
                          {
                              () => new LoginWindow(sp.GetRequiredService<UserService>(), sp.GetRequiredService<AppInfo>()),
@@ -139,6 +140,7 @@ public class UiSmokeTests
                          })
                 {
                     var w = create();
+                    created.Add(w);
                     Step("прозорец " + w.GetType().Name);
                     w.Left = -20000;
                     w.ShowActivated = false;
@@ -151,6 +153,11 @@ public class UiSmokeTests
                     if (w.IsVisible) lock (errors) errors.Add($"Прозорецът {w.GetType().Name} не се затваря.");
                 }
                 Step("край");
+                foreach (var w in app.Windows.OfType<Window>().Where(x => x.IsVisible).ToList())
+                {
+                    lock (errors) errors.Add($"Остана отворен прозорец {w.GetType().Name} „{w.Title}“ (създаден от теста: {created.Contains(w)}, IsLoaded: {w.IsLoaded}).");
+                    w.Close();
+                }
             }
             catch (Exception ex)
             {
@@ -159,6 +166,8 @@ public class UiSmokeTests
             finally
             {
                 frame.Continue = false;
+                // Събужда цикъла на диспечера, за да забележи края веднага.
+                _ = app.Dispatcher.BeginInvoke(DispatcherPriority.Background, () => { });
             }
         });
         Dispatcher.PushFrame(frame);
