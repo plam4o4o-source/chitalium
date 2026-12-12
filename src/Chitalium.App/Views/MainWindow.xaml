@@ -151,12 +151,15 @@
                             <Border Style="{StaticResource Card}" Margin="8,6,8,16" Padding="6" Width="230" Effect="{StaticResource Shadow.Popup}">
                                 <StackPanel>
                                     <Button Style="{StaticResource Btn.Ghost}" HorizontalContentAlignment="Left" HorizontalAlignment="Stretch" Margin="0"
-                                            ui:Ui.Icon="&#xE72E;" Content="Смяна на паролата" Command="{Binding ChangePasswordCommand}" />
+                                            ui:Ui.Icon="&#xE72E;" Content="Смяна на паролата" Command="{Binding ChangePasswordCommand}"
+                                            Visibility="{Binding LoginRequired, Converter={StaticResource BoolToVis}}" />
                                     <Button Style="{StaticResource Btn.Ghost}" HorizontalContentAlignment="Left" HorizontalAlignment="Stretch" Margin="0"
                                             ui:Ui.Icon="&#xE706;" Content="Смяна на темата" Command="{Binding ToggleThemeCommand}" />
-                                    <Separator Margin="4,6" Background="{DynamicResource Brush.Border}" />
-                                    <Button Style="{StaticResource Btn.Ghost}" HorizontalContentAlignment="Left" HorizontalAlignment="Stretch" Margin="0"
-                                            Foreground="{DynamicResource Brush.Danger}" ui:Ui.Icon="&#xE7E8;" Content="Изход от профила" Command="{Binding LogoutCommand}" />
+                                    <StackPanel Visibility="{Binding LoginRequired, Converter={StaticResource BoolToVis}}">
+                                        <Separator Margin="4,6" Background="{DynamicResource Brush.Border}" />
+                                        <Button Style="{StaticResource Btn.Ghost}" HorizontalContentAlignment="Left" HorizontalAlignment="Stretch" Margin="0"
+                                                Foreground="{DynamicResource Brush.Danger}" ui:Ui.Icon="&#xE7E8;" Content="Изход от профила" Command="{Binding LogoutCommand}" />
+                                    </StackPanel>
                                 </StackPanel>
                             </Border>
                         </Popup>

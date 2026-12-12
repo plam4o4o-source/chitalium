@@ -244,6 +244,9 @@ public partial class MainViewModel : ObservableObject, IShell
         if (w.ShowDialog() == true) Toast("Паролата е сменена.");
     }
 
+    /// <summary>Входът с парола е включен – тогава има смисъл от „Изход от профила“ и „Смяна на паролата“.</summary>
+    [ObservableProperty] private bool _loginRequired = true;
+
     [RelayCommand]
     private void Logout()
     {

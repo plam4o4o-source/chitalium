@@ -77,6 +77,33 @@ public class UserAndSecurityTests
     }
 }
 
+public class AutoLoginTests
+{
+    [Fact]
+    public async Task AutoLogin_UsesFirstActiveAdministrator_AndAudits()
+    {
+        using var env = new TestEnvironment();
+        var users = env.Get<UserService>();
+        await users.SaveAsync(new User { UserName = "maria", FullName = "Мария", Role = UserRole.Clerk }, "Parola123");
+
+        var user = await users.AutoLoginAsync();
+        Assert.NotNull(user);
+        Assert.Equal("admin", user.UserName);
+        Assert.Equal(env.Clock.Now, user.LastLoginAt);
+        Assert.Contains(await env.Get<AuditService>().GetAsync(), a => a.Action == "Вход в системата (без парола)");
+    }
+
+    [Fact]
+    public async Task RequireLogin_IsOffByDefault_AndCanBeEnabled()
+    {
+        using var env = new TestEnvironment();
+        var settings = env.Get<SettingsService>();
+        Assert.False(await settings.GetBoolAsync(SettingKeys.RequireLogin, false));
+        await settings.SetAsync(SettingKeys.RequireLogin, true);
+        Assert.True(await settings.GetBoolAsync(SettingKeys.RequireLogin, false));
+    }
+}
+
 public class ModuleServiceTests
 {
     [Fact]

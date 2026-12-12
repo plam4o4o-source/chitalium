@@ -181,6 +181,21 @@ public class UserService(IDbFactory dbFactory, ICurrentUser currentUser, AuditSe
         return (user, null);
     }
 
+    /// <summary>
+    /// Стартиране без вход: влиза първият активен администратор. Връща null, ако няма такъв
+    /// (тогава се показва прозорецът за вход).
+    /// </summary>
+    public async Task<User?> AutoLoginAsync()
+    {
+        await using var db = dbFactory.Create();
+        var user = await db.Users.Where(u => u.IsActive && u.Role == UserRole.Administrator).OrderBy(u => u.Id).FirstOrDefaultAsync();
+        if (user is null) return null;
+        user.LastLoginAt = clock.Now;
+        await db.SaveChangesAsync();
+        await audit.LogAsync("Вход в системата (без парола)", "User", user.Id, null, user.UserName);
+        return user;
+    }
+
     public async Task<List<User>> GetAllAsync()
     {
         await using var db = dbFactory.Create();

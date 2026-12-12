@@ -113,6 +113,18 @@
                         <CheckBox Style="{StaticResource Toggle}" Content="Тъмна тема (Dark Premium)" IsChecked="{Binding IsDark}" />
                     </StackPanel>
                 </Border>
+                <Border Style="{StaticResource Card}" Padding="22,18" Margin="0,0,0,16">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <TextBlock Text="&#xE72E;" Style="{StaticResource Icon}" FontSize="17" Foreground="{DynamicResource Brush.Accent}" />
+                            <TextBlock Text="Вход в програмата" Style="{StaticResource H2}" Margin="10,0,0,0" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                   Text="Без вход програмата стартира директно като администратор – удобно, когато с компютъра работи един човек. Включете входа, ако програмата се ползва от няколко служители с различни права: тогава историята на действията показва кой какво е направил." />
+                        <CheckBox Style="{StaticResource Toggle}" Content="Изисквай потребител и парола при стартиране" IsChecked="{Binding RequireLogin}"
+                                  IsEnabled="{Binding IsAdmin}" />
+                    </StackPanel>
+                </Border>
                 <Border Style="{StaticResource Card}" Padding="22,18" Margin="0">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">

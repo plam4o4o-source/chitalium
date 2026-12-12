@@ -16,6 +16,8 @@ public static class SettingKeys
     public const string OrgHead = "org.head";
     public const string OrgHeadTitle = "org.headTitle";
     public const string Theme = "ui.theme";
+    /// <summary>"true" – вход с потребител и парола при стартиране; иначе програмата стартира директно като администратор.</summary>
+    public const string RequireLogin = "security.requireLogin";
     public const string DashboardWidgets = "ui.dashboard.widgets";
     public const string BackupAuto = "backup.auto";
     public const string BackupIntervalDays = "backup.intervalDays";

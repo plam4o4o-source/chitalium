@@ -14,10 +14,11 @@ namespace Chitalium.App.ViewModels;
 // ---------------------------------------------------------------- Настройки
 
 public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> log, SettingsService settings, IAppPaths paths, AppInfo app,
-    Chitalium.Reports.LetterheadService letterhead)
+    Chitalium.Reports.LetterheadService letterhead, AuditService audit)
     : ViewModelBase(shell, log)
 {
     private string _loaded = "";
+    private bool _loadingSecurity;
 
     public override string Title => "Настройки";
     public string DataFolder => paths.Root;
@@ -32,6 +33,7 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
     [ObservableProperty] private string _orgHead = "";
     [ObservableProperty] private string _orgHeadTitle = "";
     [ObservableProperty] private bool _isDark;
+    [ObservableProperty] private bool _requireLogin;
 
     private string State => string.Join('|', OrgName, OrgAddress, OrgCity, OrgPhone, OrgEmail, OrgEik, OrgHead, OrgHeadTitle);
     public override bool HasUnsavedChanges => CanEdit && State != _loaded;
@@ -49,7 +51,63 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
         OrgHeadTitle = o.HeadTitle;
         _loaded = State;
         IsDark = ThemeManager.Current == ThemeManager.Dark;
+        _loadingSecurity = true;
+        RequireLogin = await settings.GetBoolAsync(SettingKeys.RequireLogin, false);
+        _loadingSecurity = false;
         RefreshLetterhead();
+    }
+
+    // ---------------------------------------------------------------- Вход
+
+    partial void OnRequireLoginChanged(bool value)
+    {
+        if (_loadingSecurity) return;
+        _ = SaveRequireLoginAsync(value);
+    }
+
+    private async Task SaveRequireLoginAsync(bool value)
+    {
+        if (!IsAdmin)
+        {
+            Revert(!value);
+            return;
+        }
+        if (value)
+        {
+            var user = Shell.User.User;
+            var password = user is { MustChangePassword: true }
+                ? $"Паролата все още е първоначалната („{UserService.DefaultAdminPassword}“) – при първия вход програмата ще поиска нова."
+                : "Използвайте паролата, която сте задали за този потребител. Ако не я помните, сменете я сега от „Потребители и права“.";
+            if (!Dialogs.Confirm($"При следващото стартиране програмата ще поиска потребител и парола.\n\nВашият потребител: {user?.UserName}\n{password}\n\nДа бъде ли включен входът с парола?",
+                    "Вход с парола"))
+            {
+                Revert(false);
+                return;
+            }
+        }
+        else if (!Dialogs.Confirm("Програмата ще стартира директно като администратор, без потребител и парола. Всеки, който има достъп до този компютър (профила в Windows), ще може да работи с всички данни.\n\nДа бъде ли изключен входът?",
+                     "Стартиране без вход", true, "Изключи"))
+        {
+            Revert(true);
+            return;
+        }
+
+        if (await RunAsync(async () =>
+            {
+                await settings.SetAsync(SettingKeys.RequireLogin, value);
+                await audit.LogAsync(value ? "Включен вход с парола" : "Изключен вход с парола (директно стартиране)");
+            }, value ? "Входът с парола е включен – важи от следващото стартиране." : "Програмата ще стартира без вход."))
+        {
+            if (!value && Shell is MainViewModel m) m.LoginRequired = false;
+        }
+        else Revert(!value);
+    }
+
+    private void Revert(bool value)
+    {
+        _loadingSecurity = true;
+        RequireLogin = value;
+        _loadingSecurity = false;
     }
 
     // ---------------------------------------------------------------- Бланка

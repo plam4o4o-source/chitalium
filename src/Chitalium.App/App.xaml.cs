@@ -146,7 +146,7 @@ public partial class App : Application
         }
 
         // 3. Вход.
-        if (!ShowLogin()) return;
+        if (!await ShowLoginAsync()) return;
 
         if (pending is { Status: UpdateHistoryStatus.Installed })
             sp.GetRequiredService<ToastHost>().Show($"CHITALIUM е обновен до версия {pending.ToVersion}.", ToastKind.Success);
@@ -186,21 +186,33 @@ public partial class App : Application
         }
     }
 
-    /// <summary>Показва прозореца за вход и след успех – основния прозорец.</summary>
-    public bool ShowLogin()
+    /// <summary>
+    /// Вход и основен прозорец. По подразбиране програмата стартира директно (като администратор);
+    /// вход с потребител и парола – само ако е включен в „Настройки“.
+    /// </summary>
+    public async Task<bool> ShowLoginAsync()
     {
         var sp = _services!;
-        var login = new LoginWindow(sp.GetRequiredService<UserService>(), sp.GetRequiredService<AppInfo>());
-        if (login.ShowDialog() != true || login.User is null)
+        var users = sp.GetRequiredService<UserService>();
+        var requireLogin = await sp.GetRequiredService<SettingsService>().GetBoolAsync(SettingKeys.RequireLogin, false);
+        var user = requireLogin ? null : await users.AutoLoginAsync();
+        sp.GetRequiredService<MainViewModel>().LoginRequired = user is null;
+
+        if (user is null)
         {
-            Shutdown();
-            return false;
+            var login = new LoginWindow(users, sp.GetRequiredService<AppInfo>());
+            if (login.ShowDialog() != true || login.User is null)
+            {
+                Shutdown();
+                return false;
+            }
+            user = login.User;
         }
 
-        sp.GetRequiredService<CurrentUser>().User = login.User;
-        if (login.User.MustChangePassword)
+        sp.GetRequiredService<CurrentUser>().User = user;
+        if (sp.GetRequiredService<MainViewModel>().LoginRequired && user.MustChangePassword)
         {
-            var change = new ChangePasswordWindow(sp.GetRequiredService<UserService>(), login.User, forced: true);
+            var change = new ChangePasswordWindow(users, user, forced: true);
             if (change.ShowDialog() != true)
             {
                 Shutdown();
@@ -224,7 +236,7 @@ public partial class App : Application
         _ = sp.GetRequiredService<AuditService>().LogAsync("Изход от системата");
         sp.GetRequiredService<CurrentUser>().User = null;
         if (old is MainWindow mw) mw.CloseWithoutPrompt();
-        ShowLogin();
+        _ = ShowLoginAsync();
     }
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
