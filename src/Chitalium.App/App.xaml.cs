@@ -58,12 +58,19 @@ public partial class App : Application
         return sc.BuildServiceProvider();
     }
 
+    /// <summary>
+    /// За тестовете на интерфейса: WPF поставя OnStartup в опашката още в конструктора на Application,
+    /// затова тестовете изключват нормалното стартиране (вход, база в %LOCALAPPDATA%, фонови проверки).
+    /// </summary>
+    internal static bool SuppressStartup { get; set; }
+
     /// <summary>За тестовете на интерфейса – използва подадените услуги без OnStartup.</summary>
     internal void UseServices(ServiceProvider services) => _services = services;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (SuppressStartup) return;
         var culture = CultureInfo.GetCultureInfo("bg-BG");
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = culture;
         Thread.CurrentThread.CurrentCulture = Thread.CurrentThread.CurrentUICulture = culture;
