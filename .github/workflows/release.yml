@@ -103,7 +103,7 @@ jobs:
           $vpkArgs = @(
             'pack', '--packId', 'Chitalium', '--packVersion', '${{ steps.ver.outputs.version }}',
             '--packDir', 'publish', '--mainExe', 'Chitalium.exe', '--packTitle', 'CHITALIUM',
-            '--packAuthors', 'CHITALIUM', '--icon', 'src/Chitalium.App/Assets/chitalium.ico',
+            '--packAuthors', 'Пламен Христов', '--icon', 'src/Chitalium.App/Assets/chitalium.ico',
             '--channel', '${{ steps.ver.outputs.channel }}', '--releaseNotes', 'release-notes.md', '-o', 'Releases'
           )
           # Подписване с Authenticode – само ако е зададен таен ключ SIGN_PARAMS (параметри за signtool).
