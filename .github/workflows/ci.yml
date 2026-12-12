@@ -47,3 +47,37 @@ jobs:
           name: test-results
           path: TestResults
           if-no-files-found: ignore
+
+  installer:
+    name: Пробен инсталатор (без публикуване)
+    needs: build-and-test
+    runs-on: windows-latest
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      VPK_VERSION: 1.2.161
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Публикуване на програмата
+        run: dotnet publish src/Chitalium.App/Chitalium.App.csproj -c Release -r win-x64 --self-contained true -p:Version=0.0.0-ci.${{ github.run_number }} -o publish
+
+      - name: Velopack пакет
+        shell: pwsh
+        run: |
+          dotnet tool install -g vpk --version $env:VPK_VERSION
+          "Пробна компилация от CI ($env:GITHUB_SHA)." | Set-Content notes.md -Encoding UTF8
+          vpk pack --packId Chitalium --packVersion 0.0.0-ci.${{ github.run_number }} --packDir publish --mainExe Chitalium.exe `
+            --packTitle CHITALIUM --packAuthors CHITALIUM --icon src/Chitalium.App/Assets/chitalium.ico --channel beta --releaseNotes notes.md -o Releases
+          if ($LASTEXITCODE -ne 0) { throw "vpk pack завърши с грешка." }
+          Get-ChildItem Releases | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chitalium-installer-ci
+          path: Releases/*Setup*.exe
+          retention-days: 14
