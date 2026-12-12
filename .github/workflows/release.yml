@@ -108,8 +108,8 @@ jobs:
       - name: Изтегляне на предишната версия (за delta пакети)
         shell: pwsh
         run: |
-          $pre = if ("${{ steps.ver.outputs.channel }}" -eq 'beta') { '--pre' } else { '' }
-          vpk download github --repoUrl "https://github.com/$env:RELEASES_REPO" --channel ${{ steps.ver.outputs.channel }} --token "${{ secrets.RELEASES_TOKEN }}" -o Releases $pre
+          $pre = @(if ("${{ steps.ver.outputs.channel }}" -eq 'beta') { '--pre' })  # празен масив, а не празен аргумент
+          vpk download github --repoUrl "https://github.com/$env:RELEASES_REPO" --channel ${{ steps.ver.outputs.channel }} --token "${{ secrets.RELEASES_TOKEN }}" -o Releases @pre
           if ($LASTEXITCODE -ne 0) { Write-Host "Няма предишна версия в канала – ще се създаде само пълен пакет."; $global:LASTEXITCODE = 0 }
 
       - name: Създаване на инсталатор и пакети за обновяване
@@ -141,10 +141,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
-          $pre = if ("${{ steps.ver.outputs.channel }}" -eq 'beta') { '--pre' } else { '' }
+          $pre = @(if ("${{ steps.ver.outputs.channel }}" -eq 'beta') { '--pre' })  # празен масив, а не празен аргумент
           vpk upload github --repoUrl "https://github.com/$env:RELEASES_REPO" --channel ${{ steps.ver.outputs.channel }} `
             --token "${{ secrets.RELEASES_TOKEN }}" -o Releases --publish --merge `
-            --releaseName "CHITALIUM ${{ steps.ver.outputs.version }}" --tag "${{ steps.ver.outputs.tag }}" $pre
+            --releaseName "CHITALIUM ${{ steps.ver.outputs.version }}" --tag "${{ steps.ver.outputs.tag }}" @pre
           if ($LASTEXITCODE -ne 0) { throw "vpk upload завърши с грешка." }
           gh release upload "${{ steps.ver.outputs.tag }}" Releases/SHA256SUMS.txt --clobber --repo $env:RELEASES_REPO
           gh release edit "${{ steps.ver.outputs.tag }}" --notes-file release-notes.md --repo $env:RELEASES_REPO
