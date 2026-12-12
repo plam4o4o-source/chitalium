@@ -55,6 +55,10 @@
             <Border Grid.Column="2" Style="{StaticResource Card}" Padding="18,14">
                 <DockPanel>
                     <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <WrapPanel>
                             <StackPanel Orientation="Horizontal" Visibility="{Binding Selected.UsesPeriod, Converter={StaticResource BoolToVis}, FallbackValue=Visible}">
                                 <TextBlock Text="От" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource Brush.TextSecondary}" />
@@ -64,7 +68,7 @@
                             </StackPanel>
                             <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE768;" Content="Генерирай" Command="{Binding BuildCommand}" />
                         </WrapPanel>
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
                             <Button ui:Ui.Icon="&#xE9F9;" Content="Excel" Command="{Binding ExportExcelCommand}" />
                             <Button ui:Ui.Icon="&#xE8A5;" Content="CSV" Command="{Binding ExportCsvCommand}" />
                             <Button ui:Ui.Icon="&#xE749;" Content="Печат" Command="{Binding PrintCommand}" Margin="0" />
