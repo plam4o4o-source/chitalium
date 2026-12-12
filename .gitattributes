@@ -1,0 +1,22 @@
+* text=auto eol=lf
+
+*.cs        text diff=csharp
+*.xaml      text
+*.csproj    text
+*.props     text
+*.slnx      text
+*.md        text
+*.yml       text
+*.json      text
+*.ps1       text eol=crlf
+*.bat       text eol=crlf
+*.cmd       text eol=crlf
+
+*.png  binary
+*.ico  binary
+*.jpg  binary
+*.docx binary
+*.xlsx binary
+*.zip  binary
+*.db   binary
+*.nupkg binary

@@ -25,7 +25,7 @@ public partial class App : Application
     public static IServiceProvider Services => ((App)Current)._services ?? throw new InvalidOperationException("Услугите не са инициализирани.");
 
     /// <summary>Регистрира всички услуги. Използва се и от тестовете на интерфейса.</summary>
-    public static ServiceProvider BuildServices(IAppPaths paths)
+    public static ServiceProvider BuildServices(IAppPaths paths, Action<IServiceCollection>? configure = null)
     {
         var sc = new ServiceCollection();
         sc.AddLogging(b => b.AddSerilog(dispose: true).SetMinimumLevel(LogLevel.Information));
@@ -54,8 +54,12 @@ public partial class App : Application
         foreach (var vm in typeof(ViewModelBase).Assembly.GetTypes()
                      .Where(t => t.IsSubclassOf(typeof(ViewModelBase)) && !t.IsAbstract && t != typeof(MainViewModel)))
             sc.AddTransient(vm);
+        configure?.Invoke(sc);
         return sc.BuildServiceProvider();
     }
+
+    /// <summary>За тестовете на интерфейса – използва подадените услуги без OnStartup.</summary>
+    internal void UseServices(ServiceProvider services) => _services = services;
 
     protected override async void OnStartup(StartupEventArgs e)
     {

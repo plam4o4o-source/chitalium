@@ -15,6 +15,7 @@
     <Page Include="App.xaml" />
     <Resource Include="Assets\chitalium.ico" />
     <Resource Include="Assets\logo.png" />
+    <None Include="..\..\CHANGELOG.md" Link="CHANGELOG.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Chitalium.Updater\Chitalium.Updater.csproj" />

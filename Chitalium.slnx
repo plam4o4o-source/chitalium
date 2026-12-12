@@ -8,6 +8,7 @@
     <Project Path="src/Chitalium.Updater/Chitalium.Updater.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Chitalium.App.Tests/Chitalium.App.Tests.csproj" />
     <Project Path="tests/Chitalium.Tests/Chitalium.Tests.csproj" />
   </Folder>
 </Solution>

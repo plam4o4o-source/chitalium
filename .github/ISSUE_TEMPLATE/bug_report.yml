@@ -1,0 +1,49 @@
+name: Грешка
+description: Съобщете за проблем в програмата
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Благодарим! Моля, **не прилагайте реални документи, лични данни или пароли**.
+  - type: input
+    id: version
+    attributes:
+      label: Версия на CHITALIUM
+      description: Вижда се в „Обновяване на програмата“.
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: Модул
+      options: [Начално табло, Входяща кореспонденция, Изходяща кореспонденция, Обратни разписки, Контакти, Генериране на документи, Архив, Срокове, Задачи, Номенклатура, Справки, Потребители, Настройки, Резервни копия, Обновяване, Друго]
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Стъпки за възпроизвеждане
+      placeholder: |
+        1. Отворете ...
+        2. Натиснете ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Какво очаквахте и какво се случи
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Извадка от дневника
+      description: "Настройки → Дневник на грешките. Прегледайте за лични данни преди да поставите."
+      render: text
+  - type: input
+    id: os
+    attributes:
+      label: Windows
+      placeholder: Windows 11 23H2

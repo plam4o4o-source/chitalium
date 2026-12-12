@@ -424,3 +424,15 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# ---- CHITALIUM ----
+# Резултати от публикуване и Velopack пакети
+/publish/
+/Releases/
+release-notes.md
+TestResults/
+# Локални данни (никога в хранилището)
+*.db
+*.db-shm
+*.db-wal
+.chitalium-data/

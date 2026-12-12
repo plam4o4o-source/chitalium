@@ -1,0 +1,21 @@
+name: Предложение
+description: Нова възможност или подобрение
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Какъв проблем решава
+      description: Опишете конкретна ситуация от работата на деловодството.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Предложено решение
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Как го правите сега
