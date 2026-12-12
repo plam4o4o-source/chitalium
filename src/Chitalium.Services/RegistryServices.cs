@@ -1,0 +1,403 @@
+using Chitalium.Core;
+using Chitalium.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace Chitalium.Services;
+
+public abstract class ServiceBase(IDbFactory dbFactory, ICurrentUser currentUser, AuditService audit)
+{
+    protected IDbFactory DbFactory { get; } = dbFactory;
+    protected ICurrentUser CurrentUser { get; } = currentUser;
+    protected AuditService Audit { get; } = audit;
+
+    protected void RequireEdit()
+    {
+        if (!CurrentUser.CanEdit) throw new AccessDeniedException("Профилът ви е само за преглед и няма права за промени.");
+    }
+
+    protected void RequireAdmin()
+    {
+        if (!CurrentUser.IsAdmin) throw new AccessDeniedException("Това действие изисква администраторски права.");
+    }
+}
+
+public class ContactService(IDbFactory dbFactory, ICurrentUser currentUser, AuditService audit, IClock clock)
+    : ServiceBase(dbFactory, currentUser, audit)
+{
+    public async Task<List<Contact>> SearchAsync(string? text = null, ContactType? type = null)
+    {
+        await using var db = DbFactory.Create();
+        var q = db.Contacts.AsNoTracking().AsQueryable();
+        if (type is { } t) q = q.Where(c => c.Type == t);
+        foreach (var term in SearchNormalizer.Terms(text)) q = q.Where(c => c.SearchText.Contains(term));
+        return await q.OrderBy(c => c.Name).ToListAsync();
+    }
+
+    public async Task<Contact> SaveAsync(Contact c)
+    {
+        RequireEdit();
+        if (string.IsNullOrWhiteSpace(c.Name)) throw new ValidationException("Въведете наименование на контакта.");
+        if (!string.IsNullOrWhiteSpace(c.Email) && !c.Email.Contains('@')) throw new ValidationException("Имейл адресът е невалиден.");
+        c.Name = c.Name.Trim();
+        c.SearchText = SearchNormalizer.Normalize(c.Name, c.Eik, c.ContactPerson, c.City, c.Address, c.Phone, c.Email);
+        await using var db = DbFactory.Create();
+        var isNew = c.Id == 0;
+        if (isNew)
+        {
+            c.CreatedAt = clock.Now;
+            db.Contacts.Add(c);
+        }
+        else db.Contacts.Update(c);
+        await db.SaveChangesAsync();
+        await Audit.LogAsync(isNew ? "Добавен контакт" : "Променен контакт", "Contact", c.Id, c.Name);
+        return c;
+    }
+
+    public async Task DeleteAsync(int id)
+    {
+        RequireEdit();
+        await using var db = DbFactory.Create();
+        var c = await db.Contacts.FirstAsync(x => x.Id == id);
+        db.Contacts.Remove(c);
+        await db.SaveChangesAsync();
+        await Audit.LogAsync("Изтрит контакт", "Contact", id, c.Name);
+    }
+
+    public async Task<int> CountDocumentsAsync(int contactId)
+    {
+        await using var db = DbFactory.Create();
+        return await db.Documents.CountAsync(d => d.ContactId == contactId);
+    }
+}
+
+public class ReceiptService(IDbFactory dbFactory, ICurrentUser currentUser, AuditService audit)
+    : ServiceBase(dbFactory, currentUser, audit)
+{
+    public async Task<List<ReturnReceipt>> SearchAsync(string? text = null, ReceiptStatus? status = null)
+    {
+        await using var db = DbFactory.Create();
+        var q = db.Receipts.AsNoTracking().Include(r => r.Document).AsQueryable();
+        if (status is { } s) q = q.Where(r => r.Status == s);
+        var list = await q.OrderByDescending(r => r.SentDate).ThenByDescending(r => r.Id).ToListAsync();
+        var terms = SearchNormalizer.Terms(text);
+        return terms.Length == 0
+            ? list
+            : list.Where(r =>
+            {
+                var hay = SearchNormalizer.Normalize(r.TrackingNumber, r.Recipient, r.Document?.RegIndex, r.Document?.Subject, r.ReceivedBy);
+                return terms.All(hay.Contains);
+            }).ToList();
+    }
+
+    public async Task<ReturnReceipt> SaveAsync(ReturnReceipt r)
+    {
+        RequireEdit();
+        if (r.DocumentId == 0) throw new ValidationException("Изберете изходящия документ, към който е разписката.");
+        if (string.IsNullOrWhiteSpace(r.Recipient)) throw new ValidationException("Въведете получател.");
+        if (r.Status == ReceiptStatus.Delivered && r.ReceivedDate is null) throw new ValidationException("Въведете дата на връчване.");
+        if (r.ReceivedDate is { } rd && rd.Date < r.SentDate.Date) throw new ValidationException("Датата на връчване не може да е преди датата на изпращане.");
+        await using var db = DbFactory.Create();
+        var doc = await db.Documents.AsNoTracking().FirstAsync(d => d.Id == r.DocumentId);
+        if (doc.Direction != DocumentDirection.Outgoing) throw new ValidationException("Обратна разписка се води само към изходящ документ.");
+        r.Document = null;
+        var isNew = r.Id == 0;
+        if (isNew) db.Receipts.Add(r);
+        else db.Receipts.Update(r);
+        await db.SaveChangesAsync();
+        await Audit.LogAsync(isNew ? "Добавена обратна разписка" : "Променена обратна разписка", "Receipt", r.Id, $"{doc.RegIndex} → {r.Recipient} ({r.Status.Text()})");
+        return r;
+    }
+
+    public async Task DeleteAsync(int id)
+    {
+        RequireEdit();
+        await using var db = DbFactory.Create();
+        var r = await db.Receipts.FirstAsync(x => x.Id == id);
+        db.Receipts.Remove(r);
+        await db.SaveChangesAsync();
+        await Audit.LogAsync("Изтрита обратна разписка", "Receipt", id, r.TrackingNumber);
+    }
+}
+
+public class TaskService(IDbFactory dbFactory, ICurrentUser currentUser, AuditService audit, IClock clock)
+    : ServiceBase(dbFactory, currentUser, audit)
+{
+    public async Task<List<WorkTask>> SearchAsync(string? text = null, bool openOnly = false, int? assigneeId = null)
+    {
+        await using var db = DbFactory.Create();
+        var q = db.Tasks.AsNoTracking().Include(t => t.Document).Include(t => t.Assignee).AsQueryable();
+        if (openOnly) q = q.Where(t => t.State == TaskState.New || t.State == TaskState.InProgress);
+        if (assigneeId is { } a) q = q.Where(t => t.AssigneeId == a);
+        var list = await q.OrderBy(t => t.State).ThenBy(t => t.DueDate == null).ThenBy(t => t.DueDate).ToListAsync();
+        var terms = SearchNormalizer.Terms(text);
+        return terms.Length == 0
+            ? list
+            : list.Where(t =>
+            {
+                var hay = SearchNormalizer.Normalize(t.Title, t.Resolution, t.Document?.RegIndex, t.Assignee?.FullName);
+                return terms.All(hay.Contains);
+            }).ToList();
+    }
+
+    public async Task<WorkTask> SaveAsync(WorkTask t)
+    {
+        RequireEdit();
+        if (string.IsNullOrWhiteSpace(t.Title)) throw new ValidationException("Въведете заглавие на задачата.");
+        t.Document = null;
+        t.Assignee = null;
+        await using var db = DbFactory.Create();
+        var isNew = t.Id == 0;
+        if (isNew)
+        {
+            t.CreatedAt = clock.Now;
+            t.Author ??= CurrentUser.Name;
+            db.Tasks.Add(t);
+        }
+        else db.Tasks.Update(t);
+        t.CompletedAt = t.State == TaskState.Done ? t.CompletedAt ?? clock.Now : null;
+        await db.SaveChangesAsync();
+        await Audit.LogAsync(isNew ? "Създадена задача" : "Променена задача", "Task", t.Id, $"{t.Title} ({t.State.Text()})");
+        return t;
+    }
+
+    public async Task SetStateAsync(int id, TaskState state)
+    {
+        RequireEdit();
+        await using var db = DbFactory.Create();
+        var t = await db.Tasks.FirstAsync(x => x.Id == id);
+        t.State = state;
+        t.CompletedAt = state == TaskState.Done ? clock.Now : null;
+        await db.SaveChangesAsync();
+        await Audit.LogAsync($"Задача: {state.Text()}", "Task", id, t.Title);
+    }
+
+    public async Task DeleteAsync(int id)
+    {
+        RequireEdit();
+        await using var db = DbFactory.Create();
+        var t = await db.Tasks.FirstAsync(x => x.Id == id);
+        db.Tasks.Remove(t);
+        await db.SaveChangesAsync();
+        await Audit.LogAsync("Изтрита задача", "Task", id, t.Title);
+    }
+}
+
+public enum DeadlineKind { Document, Task, Reminder }
+
+/// <summary>Обединен запис за срок – от документ, задача или свободно напомняне.</summary>
+public record DeadlineItem(DeadlineKind Kind, int RefId, string Title, string? Details, DateTime DueDate, int DaysLeft)
+{
+    public string KindText => Kind switch { DeadlineKind.Document => "Документ", DeadlineKind.Task => "Задача", _ => "Напомняне" };
+    public bool IsOverdue => DaysLeft < 0;
+    public string DaysText => DaysLeft switch
+    {
+        < 0 => $"просрочено с {-DaysLeft} дни",
+        0 => "днес",
+        1 => "утре",
+        _ => $"след {DaysLeft} дни"
+    };
+}
+
+public class ReminderService(IDbFactory dbFactory, ICurrentUser currentUser, AuditService audit, IClock clock)
+    : ServiceBase(dbFactory, currentUser, audit)
+{
+    /// <summary>Всички неизпълнени срокове до <paramref name="daysAhead"/> дни напред, включително просрочените.</summary>
+    public async Task<List<DeadlineItem>> GetDeadlinesAsync(int daysAhead = 30)
+    {
+        var today = clock.Today;
+        var limit = today.AddDays(daysAhead + 1);
+        await using var db = DbFactory.Create();
+        var items = new List<DeadlineItem>();
+
+        var docs = await db.Documents.AsNoTracking()
+            .Where(d => d.DueDate != null && d.DueDate < limit && d.Status != DocumentStatus.Completed && !d.IsArchived).ToListAsync();
+        items.AddRange(docs.Select(d => new DeadlineItem(DeadlineKind.Document, d.Id, d.RegIndex, d.Subject, d.DueDate!.Value, Days(d.DueDate.Value))));
+
+        var tasks = await db.Tasks.AsNoTracking().Include(t => t.Assignee)
+            .Where(t => t.DueDate != null && t.DueDate < limit && (t.State == TaskState.New || t.State == TaskState.InProgress)).ToListAsync();
+        items.AddRange(tasks.Select(t => new DeadlineItem(DeadlineKind.Task, t.Id, t.Title, t.Assignee?.FullName, t.DueDate!.Value, Days(t.DueDate.Value))));
+
+        var reminders = await db.Reminders.AsNoTracking().Where(r => !r.IsDone && r.DueAt < limit).ToListAsync();
+        items.AddRange(reminders.Select(r => new DeadlineItem(DeadlineKind.Reminder, r.Id, r.Title, null, r.DueAt, Days(r.DueAt))));
+
+        return items.OrderBy(i => i.DueDate).ToList();
+
+        int Days(DateTime due) => (int)(due.Date - today).TotalDays;
+    }
+
+    public async Task<Reminder> SaveAsync(Reminder r)
+    {
+        RequireEdit();
+        if (string.IsNullOrWhiteSpace(r.Title)) throw new ValidationException("Въведете текст на напомнянето.");
+        r.Document = null;
+        await using var db = DbFactory.Create();
+        if (r.Id == 0)
+        {
+            r.CreatedAt = clock.Now;
+            db.Reminders.Add(r);
+        }
+        else db.Reminders.Update(r);
+        await db.SaveChangesAsync();
+        return r;
+    }
+
+    public async Task<Reminder?> GetAsync(int id)
+    {
+        await using var db = DbFactory.Create();
+        return await db.Reminders.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id);
+    }
+
+    public async Task CompleteAsync(int id)
+    {
+        RequireEdit();
+        await using var db = DbFactory.Create();
+        var r = await db.Reminders.FirstAsync(x => x.Id == id);
+        r.IsDone = true;
+        await db.SaveChangesAsync();
+        await Audit.LogAsync("Приключено напомняне", "Reminder", id, r.Title);
+    }
+}
+
+public class CaseFileService(IDbFactory dbFactory, ICurrentUser currentUser, AuditService audit)
+    : ServiceBase(dbFactory, currentUser, audit)
+{
+    public async Task<List<CaseFile>> GetAllAsync(bool activeOnly = false)
+    {
+        await using var db = DbFactory.Create();
+        var q = db.CaseFiles.AsNoTracking().AsQueryable();
+        if (activeOnly) q = q.Where(c => c.IsActive);
+        return await q.OrderBy(c => c.Index).ToListAsync();
+    }
+
+    public async Task<CaseFile> SaveAsync(CaseFile c)
+    {
+        RequireEdit();
+        c.Index = c.Index.Trim();
+        c.Title = c.Title.Trim();
+        if (c.Index.Length == 0) throw new ValidationException("Въведете индекс на делото.");
+        if (c.Title.Length == 0) throw new ValidationException("Въведете наименование на делото.");
+        if (c.RetentionYears < 0) throw new ValidationException("Срокът на съхранение не може да е отрицателен.");
+        await using var db = DbFactory.Create();
+        if (await db.CaseFiles.AnyAsync(x => x.Index == c.Index && x.Id != c.Id))
+            throw new ValidationException($"Вече има дело с индекс {c.Index}.");
+        var isNew = c.Id == 0;
+        if (isNew) db.CaseFiles.Add(c);
+        else db.CaseFiles.Update(c);
+        await db.SaveChangesAsync();
+        await Audit.LogAsync(isNew ? "Добавено дело в номенклатурата" : "Променено дело в номенклатурата", "CaseFile", c.Id, c.Display);
+        return c;
+    }
+
+    public async Task DeleteAsync(int id)
+    {
+        RequireEdit();
+        await using var db = DbFactory.Create();
+        if (await db.Documents.AnyAsync(d => d.CaseFileId == id))
+            throw new ValidationException("Към делото има класирани документи. Направете го неактивно, вместо да го изтривате.");
+        var c = await db.CaseFiles.FirstAsync(x => x.Id == id);
+        db.CaseFiles.Remove(c);
+        await db.SaveChangesAsync();
+        await Audit.LogAsync("Изтрито дело от номенклатурата", "CaseFile", id, c.Display);
+    }
+
+    public async Task<Dictionary<int, int>> CountDocumentsAsync()
+    {
+        await using var db = DbFactory.Create();
+        return await db.Documents.Where(d => d.CaseFileId != null).GroupBy(d => d.CaseFileId!.Value)
+            .Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count);
+    }
+
+    /// <summary>Примерна номенклатура при първо стартиране – може да се редактира свободно.</summary>
+    public async Task SeedDefaultsAsync()
+    {
+        await using var db = DbFactory.Create();
+        if (await db.CaseFiles.AnyAsync()) return;
+        (string Index, string Title, string Section, int Years)[] defaults =
+        [
+            ("01-01", "Устав и учредителни документи", "Управление", 0),
+            ("01-02", "Протоколи от общи събрания", "Управление", 0),
+            ("01-03", "Протоколи от заседания на настоятелството", "Управление", 0),
+            ("01-04", "Заповеди на председателя", "Управление", 0),
+            ("02-01", "Кореспонденция с Министерството на културата", "Кореспонденция", 5),
+            ("02-02", "Кореспонденция с общината", "Кореспонденция", 5),
+            ("02-03", "Кореспонденция с други организации и граждани", "Кореспонденция", 3),
+            ("03-01", "Годишни отчети и доклади за дейността", "Дейност", 0),
+            ("03-02", "Проекти и програми", "Дейност", 10),
+            ("03-03", "Културен календар и събития", "Дейност", 5),
+            ("04-01", "Договори", "Финанси", 10),
+            ("04-02", "Финансови отчети и бюджет", "Финанси", 10),
+            ("05-01", "Трудови досиета и ведомости", "Човешки ресурси", 50),
+            ("06-01", "Библиотечна дейност", "Библиотека", 5),
+        ];
+        db.CaseFiles.AddRange(defaults.Select(d => new CaseFile { Index = d.Index, Title = d.Title, Section = d.Section, RetentionYears = d.Years }));
+        await db.SaveChangesAsync();
+    }
+}
+
+public record DashboardStats(
+    int IncomingYear, int OutgoingYear, int IncomingMonth, int OutgoingMonth,
+    int OpenDocuments, int OverdueDocuments, int OpenTasks, int OverdueTasks,
+    int PendingReceipts, int Contacts, int Archived,
+    IReadOnlyList<MonthCount> Monthly, IReadOnlyList<Document> Recent);
+
+public record MonthCount(int Month, int Incoming, int Outgoing)
+{
+    public string Label => System.Globalization.CultureInfo.GetCultureInfo("bg-BG").DateTimeFormat.AbbreviatedMonthNames[Month - 1];
+}
+
+public record SearchHit(string Kind, int RefId, string Title, string? Subtitle, DocumentDirection? Direction = null);
+
+public class DashboardService(IDbFactory dbFactory, IClock clock)
+{
+    public async Task<DashboardStats> GetStatsAsync()
+    {
+        var today = clock.Today;
+        var monthStart = new DateTime(today.Year, today.Month, 1);
+        await using var db = dbFactory.Create();
+        var yearDocs = await db.Documents.AsNoTracking().Where(d => d.Year == today.Year)
+            .Select(d => new { d.Direction, d.RegDate }).ToListAsync();
+        var monthly = Enumerable.Range(1, 12).Select(m => new MonthCount(m,
+            yearDocs.Count(d => d.RegDate.Month == m && d.Direction == DocumentDirection.Incoming),
+            yearDocs.Count(d => d.RegDate.Month == m && d.Direction == DocumentDirection.Outgoing))).ToList();
+
+        return new DashboardStats(
+            yearDocs.Count(d => d.Direction == DocumentDirection.Incoming),
+            yearDocs.Count(d => d.Direction == DocumentDirection.Outgoing),
+            yearDocs.Count(d => d.Direction == DocumentDirection.Incoming && d.RegDate >= monthStart),
+            yearDocs.Count(d => d.Direction == DocumentDirection.Outgoing && d.RegDate >= monthStart),
+            await db.Documents.CountAsync(d => !d.IsArchived && d.Status != DocumentStatus.Completed),
+            await db.Documents.CountAsync(d => !d.IsArchived && d.Status != DocumentStatus.Completed && d.DueDate != null && d.DueDate < today),
+            await db.Tasks.CountAsync(t => t.State == TaskState.New || t.State == TaskState.InProgress),
+            await db.Tasks.CountAsync(t => (t.State == TaskState.New || t.State == TaskState.InProgress) && t.DueDate != null && t.DueDate < today),
+            await db.Receipts.CountAsync(r => r.Status == ReceiptStatus.Sent),
+            await db.Contacts.CountAsync(),
+            await db.Documents.CountAsync(d => d.IsArchived),
+            monthly,
+            await db.Documents.AsNoTracking().OrderByDescending(d => d.CreatedAt).Take(8).ToListAsync());
+    }
+
+    /// <summary>Глобално търсене в документи, контакти и задачи.</summary>
+    public async Task<List<SearchHit>> SearchAsync(string text, int takePerKind = 15)
+    {
+        var terms = SearchNormalizer.Terms(text);
+        var hits = new List<SearchHit>();
+        if (terms.Length == 0) return hits;
+        await using var db = dbFactory.Create();
+
+        var docs = db.Documents.AsNoTracking().AsQueryable();
+        var contacts = db.Contacts.AsNoTracking().AsQueryable();
+        foreach (var t in terms)
+        {
+            docs = docs.Where(d => d.SearchText.Contains(t));
+            contacts = contacts.Where(c => c.SearchText.Contains(t));
+        }
+        foreach (var d in await docs.OrderByDescending(d => d.RegDate).Take(takePerKind).ToListAsync())
+            hits.Add(new SearchHit(d.IsArchived ? "Архив" : d.Direction.Text() + " документ", d.Id, $"{d.RegIndex} – {d.Subject}", d.Correspondent, d.Direction));
+        foreach (var c in await contacts.OrderBy(c => c.Name).Take(takePerKind).ToListAsync())
+            hits.Add(new SearchHit("Контакт", c.Id, c.Name, c.FullAddress));
+        var tasks = await db.Tasks.AsNoTracking().ToListAsync();
+        foreach (var t in tasks.Where(t => terms.All(SearchNormalizer.Normalize(t.Title, t.Resolution).Contains)).Take(takePerKind))
+            hits.Add(new SearchHit("Задача", t.Id, t.Title, t.Resolution));
+        return hits;
+    }
+}

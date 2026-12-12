@@ -1,0 +1,347 @@
+using System.IO.Compression;
+using System.Text.Json;
+using Chitalium.Core;
+using Chitalium.Data;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace Chitalium.Services;
+
+public static class BackupReasons
+{
+    public const string Manual = "manual";
+    public const string Auto = "auto";
+    public const string PreUpdate = "pre-update";
+    public const string PreMigration = "pre-migration";
+    public const string PreRestore = "pre-restore";
+
+    public static string Text(string reason) => reason switch
+    {
+        Manual => "Ръчно",
+        Auto => "Автоматично",
+        PreUpdate => "Преди обновяване",
+        PreMigration => "Преди миграция на базата",
+        PreRestore => "Преди възстановяване",
+        _ => reason
+    };
+}
+
+public class BackupManifest
+{
+    public DateTime CreatedAt { get; set; }
+    public string Reason { get; set; } = BackupReasons.Manual;
+    public string AppVersion { get; set; } = "";
+    public string DatabaseSha256 { get; set; } = "";
+    public bool IncludesAttachments { get; set; }
+    public int AttachmentCount { get; set; }
+}
+
+public record BackupInfo(string FilePath, BackupManifest Manifest, long Size)
+{
+    public string FileName => Path.GetFileName(FilePath);
+    public string ReasonText => BackupReasons.Text(Manifest.Reason);
+    public string SizeText => Size < 1024 * 1024 ? $"{Size / 1024.0:F0} KB" : $"{Size / 1024.0 / 1024.0:F1} MB";
+    public string ContentText => Manifest.IncludesAttachments ? $"База + {Manifest.AttachmentCount} файла" : "Само база данни";
+}
+
+/// <summary>Резервни копия на базата данни (и по избор на прикачените файлове) като ZIP архиви с контролна сума.</summary>
+public class BackupService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser currentUser, AuditService audit,
+    SettingsService settings, IClock clock, AppInfo appInfo, ILogger<BackupService> log)
+{
+    private const string DbEntry = "chitalium.db";
+    private const string ManifestEntry = "manifest.json";
+    private const string AttachmentsPrefix = "Attachments/";
+    private static readonly SemaphoreSlim Gate = new(1, 1);
+
+    /// <summary>Създава резервно копие по заявка на потребителя.</summary>
+    public async Task<BackupInfo> CreateAsync(bool includeAttachments)
+    {
+        if (!currentUser.CanEdit) throw new AccessDeniedException("Нямате права за създаване на резервни копия.");
+        var info = await CreateInternalAsync(BackupReasons.Manual, includeAttachments);
+        await audit.LogAsync("Създадено резервно копие", "Backup", null, info.FileName);
+        return info;
+    }
+
+    /// <summary>Създава копие без проверка на правата – за автоматичните копия и тези преди обновяване/миграция.</summary>
+    public async Task<BackupInfo> CreateInternalAsync(string reason, bool includeAttachments, string? targetDir = null)
+    {
+        await Gate.WaitAsync();
+        var tempDb = Path.Combine(Path.GetTempPath(), $"chitalium-backup-{Guid.NewGuid():N}.db");
+        try
+        {
+            if (!File.Exists(dbFactory.DatabaseFile)) throw new FileNotFoundException("Базата данни не е намерена.", dbFactory.DatabaseFile);
+
+            // Копие чрез SQLite Online Backup API – консистентно дори при отворена база.
+            await using (var source = new SqliteConnection(dbFactory.ConnectionString))
+            await using (var dest = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = tempDb, Pooling = false }.ToString()))
+            {
+                await source.OpenAsync();
+                await dest.OpenAsync();
+                source.BackupDatabase(dest);
+            }
+
+            var integrity = await CheckIntegrityAsync(tempDb);
+            if (integrity != "ok") throw new InvalidDataException("Резервното копие не премина проверката за цялост: " + integrity);
+
+            var now = clock.Now;
+            var manifest = new BackupManifest
+            {
+                CreatedAt = now,
+                Reason = reason,
+                AppVersion = appInfo.Version,
+                DatabaseSha256 = await Hashing.Sha256FileAsync(tempDb),
+                IncludesAttachments = includeAttachments
+            };
+
+            var dir = targetDir ?? paths.BackupsDir;
+            Directory.CreateDirectory(dir);
+            var file = Path.Combine(dir, $"chitalium-{now:yyyyMMdd-HHmmss}-{reason}.zip");
+            for (var i = 2; File.Exists(file); i++)
+                file = Path.Combine(dir, $"chitalium-{now:yyyyMMdd-HHmmss}-{reason}-{i}.zip");
+
+            var partial = file + ".partial";
+            await using (var zipStream = File.Create(partial))
+            using (var zip = new ZipArchive(zipStream, ZipArchiveMode.Create))
+            {
+                zip.CreateEntryFromFile(tempDb, DbEntry, CompressionLevel.Optimal);
+                if (includeAttachments && Directory.Exists(paths.AttachmentsDir))
+                {
+                    foreach (var f in Directory.EnumerateFiles(paths.AttachmentsDir, "*", SearchOption.AllDirectories))
+                    {
+                        var rel = Path.GetRelativePath(paths.AttachmentsDir, f).Replace('\\', '/');
+                        zip.CreateEntryFromFile(f, AttachmentsPrefix + rel, CompressionLevel.Fastest);
+                        manifest.AttachmentCount++;
+                    }
+                }
+                var entry = zip.CreateEntry(ManifestEntry);
+                await using var es = entry.Open();
+                await JsonSerializer.SerializeAsync(es, manifest, new JsonSerializerOptions { WriteIndented = true });
+            }
+            File.Move(partial, file);
+            log.LogInformation("Създадено резервно копие {File} ({Reason})", file, reason);
+            return new BackupInfo(file, manifest, new FileInfo(file).Length);
+        }
+        finally
+        {
+            TryDelete(tempDb);
+            Gate.Release();
+        }
+    }
+
+    public List<BackupInfo> List()
+    {
+        var result = new List<BackupInfo>();
+        if (!Directory.Exists(paths.BackupsDir)) return result;
+        foreach (var f in Directory.EnumerateFiles(paths.BackupsDir, "*.zip"))
+        {
+            try
+            {
+                result.Add(new BackupInfo(f, ReadManifest(f), new FileInfo(f).Length));
+            }
+            catch (Exception ex)
+            {
+                log.LogWarning(ex, "Пропуснат е невалиден архив {File}", f);
+            }
+        }
+        return result.OrderByDescending(b => b.Manifest.CreatedAt).ToList();
+    }
+
+    public static BackupManifest ReadManifest(string zipFile)
+    {
+        using var zip = ZipFile.OpenRead(zipFile);
+        var entry = zip.GetEntry(ManifestEntry) ?? throw new InvalidDataException("Файлът не е резервно копие на CHITALIUM.");
+        using var s = entry.Open();
+        return JsonSerializer.Deserialize<BackupManifest>(s) ?? throw new InvalidDataException("Повреден манифест на копието.");
+    }
+
+    /// <summary>Възстановява базата от копие по заявка на администратор. Преди това пази текущото състояние.</summary>
+    public async Task RestoreAsync(string zipFile)
+    {
+        if (!currentUser.IsAdmin) throw new AccessDeniedException("Само администратор може да възстановява от резервно копие.");
+        if (File.Exists(dbFactory.DatabaseFile))
+            await CreateInternalAsync(BackupReasons.PreRestore, false);
+        await RestoreInternalAsync(zipFile);
+        await audit.LogAsync("Възстановяване от резервно копие", "Backup", null, Path.GetFileName(zipFile));
+    }
+
+    /// <summary>Проверява копието (контролна сума и цялост) и чак тогава заменя базата данни.</summary>
+    public async Task RestoreInternalAsync(string zipFile)
+    {
+        await Gate.WaitAsync();
+        var tempDb = Path.Combine(Path.GetTempPath(), $"chitalium-restore-{Guid.NewGuid():N}.db");
+        try
+        {
+            var manifest = ReadManifest(zipFile);
+            using (var zip = ZipFile.OpenRead(zipFile))
+            {
+                var dbEntry = zip.GetEntry(DbEntry) ?? throw new InvalidDataException("В копието липсва базата данни.");
+                dbEntry.ExtractToFile(tempDb, true);
+            }
+            if (!string.Equals(await Hashing.Sha256FileAsync(tempDb), manifest.DatabaseSha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Контролната сума на копието не съвпада – архивът е повреден или променен.");
+            var integrity = await CheckIntegrityAsync(tempDb);
+            if (integrity != "ok") throw new InvalidDataException("Базата в копието е повредена: " + integrity);
+
+            SqliteConnection.ClearAllPools();
+            File.Copy(tempDb, dbFactory.DatabaseFile, true);
+            TryDelete(dbFactory.DatabaseFile + "-wal");
+            TryDelete(dbFactory.DatabaseFile + "-shm");
+            TryDelete(dbFactory.DatabaseFile + "-journal");
+
+            if (manifest.IncludesAttachments)
+            {
+                using var zip = ZipFile.OpenRead(zipFile);
+                var root = Path.GetFullPath(paths.AttachmentsDir) + Path.DirectorySeparatorChar;
+                foreach (var e in zip.Entries.Where(e => e.FullName.StartsWith(AttachmentsPrefix) && e.Name.Length > 0))
+                {
+                    var target = Path.GetFullPath(Path.Combine(paths.AttachmentsDir, e.FullName[AttachmentsPrefix.Length..]));
+                    if (!target.StartsWith(root, StringComparison.Ordinal)) continue; // защита от „zip slip“
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    e.ExtractToFile(target, true);
+                }
+            }
+            log.LogInformation("Базата е възстановена от {File}", zipFile);
+        }
+        finally
+        {
+            TryDelete(tempDb);
+            Gate.Release();
+        }
+    }
+
+    /// <summary>Изпълнява PRAGMA integrity_check. Връща "ok" или описание на проблема.</summary>
+    public async Task<string> CheckIntegrityAsync(string? databaseFile = null)
+    {
+        try
+        {
+            var cs = databaseFile is null
+                ? dbFactory.ConnectionString
+                : new SqliteConnectionStringBuilder { DataSource = databaseFile, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString();
+            await using var c = new SqliteConnection(cs);
+            await c.OpenAsync();
+            await using var cmd = c.CreateCommand();
+            cmd.CommandText = "PRAGMA integrity_check;";
+            var lines = new List<string>();
+            await using var r = await cmd.ExecuteReaderAsync();
+            while (await r.ReadAsync()) lines.Add(r.GetString(0));
+            return lines.Count == 1 && lines[0] == "ok" ? "ok" : string.Join("; ", lines);
+        }
+        catch (SqliteException ex)
+        {
+            return ex.Message;
+        }
+    }
+
+    /// <summary>Прави автоматично копие, ако от последното е минал зададеният интервал.</summary>
+    public async Task<BackupInfo?> RunAutoBackupIfDueAsync()
+    {
+        if (!await settings.GetBoolAsync(SettingKeys.BackupAuto, true)) return null;
+        var interval = Math.Max(1, await settings.GetIntAsync(SettingKeys.BackupIntervalDays, 1));
+        var last = await settings.GetDateAsync(SettingKeys.BackupLastAuto);
+        if (last is { } l && clock.Now - l < TimeSpan.FromDays(interval)) return null;
+        var info = await CreateInternalAsync(BackupReasons.Auto, false);
+        await settings.SetAsync(SettingKeys.BackupLastAuto, clock.Now);
+        Prune(Math.Max(3, await settings.GetIntAsync(SettingKeys.BackupKeep, 30)));
+        return info;
+    }
+
+    /// <summary>Изтрива най-старите автоматични копия над зададения брой. Ръчните копия никога не се изтриват автоматично.</summary>
+    public int Prune(int keep)
+    {
+        var removed = 0;
+        foreach (var b in List().Where(b => b.Manifest.Reason != BackupReasons.Manual).Skip(keep))
+        {
+            TryDelete(b.FilePath);
+            removed++;
+        }
+        return removed;
+    }
+
+    public async Task DeleteAsync(string file)
+    {
+        if (!currentUser.IsAdmin) throw new AccessDeniedException("Само администратор може да изтрива резервни копия.");
+        File.Delete(file);
+        await audit.LogAsync("Изтрито резервно копие", "Backup", null, Path.GetFileName(file));
+    }
+
+    private static void TryDelete(string file)
+    {
+        try
+        {
+            if (File.Exists(file)) File.Delete(file);
+        }
+        catch (IOException)
+        {
+        }
+    }
+}
+
+public record DatabaseInitResult(bool Created, bool Migrated, string? BackupFile);
+
+public class DatabaseUpgradeException(string message, bool restored, Exception inner) : Exception(message, inner)
+{
+    /// <summary>Дали базата е върната към състоянието преди неуспешната миграция.</summary>
+    public bool Restored { get; } = restored;
+}
+
+/// <summary>
+/// Подготвя базата при стартиране: при чакащи миграции (след обновяване на програмата) първо прави
+/// резервно копие, изпълнява миграциите, проверява целостта и при проблем възстановява от копието.
+/// </summary>
+public class DatabaseInitializer(IDbFactory dbFactory, BackupService backups, UserService users, CaseFileService caseFiles,
+    ILogger<DatabaseInitializer> log)
+{
+    public async Task<DatabaseInitResult> InitializeAsync()
+    {
+        var exists = File.Exists(dbFactory.DatabaseFile) && new FileInfo(dbFactory.DatabaseFile).Length > 0;
+        BackupInfo? backup = null;
+        var migrated = false;
+
+        await using (var db = dbFactory.Create())
+        {
+            var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
+            if (pending.Count > 0)
+            {
+                if (exists)
+                {
+                    backup = await backups.CreateInternalAsync(BackupReasons.PreMigration, false);
+                    log.LogInformation("Чакащи миграции: {Migrations}. Копие: {Backup}", string.Join(", ", pending), backup.FilePath);
+                }
+                try
+                {
+                    await ApplyMigrationsAsync(db);
+                    var integrity = await backups.CheckIntegrityAsync();
+                    if (integrity != "ok") throw new InvalidDataException("Проверката за цялост след миграцията е неуспешна: " + integrity);
+                    migrated = true;
+                }
+                catch (Exception ex)
+                {
+                    log.LogError(ex, "Миграцията на базата е неуспешна");
+                    var restored = false;
+                    if (backup is not null)
+                    {
+                        await db.DisposeAsync();
+                        await backups.RestoreInternalAsync(backup.FilePath);
+                        restored = true;
+                    }
+                    throw new DatabaseUpgradeException(
+                        restored
+                            ? "Обновяването на базата данни е неуспешно. Данните са възстановени от резервното копие, направено преди обновяването."
+                            : "Създаването на базата данни е неуспешно.", restored, ex);
+                }
+            }
+            else if (exists)
+            {
+                var integrity = await backups.CheckIntegrityAsync();
+                if (integrity != "ok") log.LogError("Базата данни не преминава проверката за цялост: {Result}", integrity);
+            }
+        }
+
+        await users.EnsureDefaultAdminAsync();
+        await caseFiles.SeedDefaultsAsync();
+        return new DatabaseInitResult(!exists, migrated, backup?.FilePath);
+    }
+
+    protected virtual Task ApplyMigrationsAsync(ChitaliumDbContext db) => db.Database.MigrateAsync();
+}

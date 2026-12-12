@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Chitalium.App/Chitalium.App.csproj" />
+    <Project Path="src/Chitalium.Core/Chitalium.Core.csproj" />
+    <Project Path="src/Chitalium.Data/Chitalium.Data.csproj" />
+    <Project Path="src/Chitalium.Reports/Chitalium.Reports.csproj" />
+    <Project Path="src/Chitalium.Services/Chitalium.Services.csproj" />
+    <Project Path="src/Chitalium.Updater/Chitalium.Updater.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Chitalium.Tests/Chitalium.Tests.csproj" />
+  </Folder>
+</Solution>

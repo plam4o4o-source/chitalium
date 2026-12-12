@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="DocumentFormat.OpenXml" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Chitalium.Core\Chitalium.Core.csproj" />
+    <ProjectReference Include="..\..\src\Chitalium.Data\Chitalium.Data.csproj" />
+    <ProjectReference Include="..\..\src\Chitalium.Services\Chitalium.Services.csproj" />
+    <ProjectReference Include="..\..\src\Chitalium.Updater\Chitalium.Updater.csproj" />
+    <ProjectReference Include="..\..\src\Chitalium.Reports\Chitalium.Reports.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

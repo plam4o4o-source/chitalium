@@ -1,0 +1,18 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- Версията се задава от CI (-p:Version=...) при публикуване; тази стойност е за локални компилации. -->
+    <Version>1.0.0</Version>
+    <Company>CHITALIUM</Company>
+    <Product>CHITALIUM</Product>
+    <Copyright>© CHITALIUM</Copyright>
+    <NeutralLanguage>bg-BG</NeutralLanguage>
+    <SatelliteResourceLanguages>bg;en</SatelliteResourceLanguages>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+</Project>

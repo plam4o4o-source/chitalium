@@ -1,0 +1,313 @@
+using Chitalium.Core;
+using Chitalium.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace Chitalium.Services;
+
+public static class SearchNormalizer
+{
+    public static string Normalize(params string?[] parts) =>
+        string.Join(' ', parts.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p!.Trim())).ToLowerInvariant();
+
+    public static string[] Terms(string? text) =>
+        (text ?? "").ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+}
+
+public class DocumentFilter
+{
+    public DocumentDirection? Direction { get; set; }
+    public string? Text { get; set; }
+    public DateTime? From { get; set; }
+    public DateTime? To { get; set; }
+    public DocumentStatus? Status { get; set; }
+    public int? CaseFileId { get; set; }
+    public int? ContactId { get; set; }
+    public int? Year { get; set; }
+    /// <summary>false – само текущи; true – само архивирани; null – всички.</summary>
+    public bool? Archived { get; set; } = false;
+    public bool OverdueOnly { get; set; }
+    public int Take { get; set; } = 2000;
+}
+
+/// <summary>Автоматична номерация – независима за двата регистъра и подновявана всяка календарна година.</summary>
+public static class NumberingService
+{
+    /// <summary>Заема следващия номер. Трябва да се извиква в транзакцията, в която се записва документът.</summary>
+    public static async Task<int> NextAsync(ChitaliumDbContext db, DocumentDirection direction, int year)
+    {
+        var counter = await db.Counters.FirstOrDefaultAsync(c => c.Direction == direction && c.Year == year);
+        if (counter is null)
+        {
+            counter = new NumberCounter { Direction = direction, Year = year };
+            db.Counters.Add(counter);
+        }
+        counter.LastNumber++;
+        return counter.LastNumber;
+    }
+
+    public static async Task<int> PeekAsync(ChitaliumDbContext db, DocumentDirection direction, int year) =>
+        (await db.Counters.AsNoTracking().FirstOrDefaultAsync(c => c.Direction == direction && c.Year == year))?.LastNumber + 1 ?? 1;
+}
+
+public class DocumentService(IDbFactory dbFactory, ICurrentUser currentUser, AuditService audit, IClock clock)
+{
+    private static readonly SemaphoreSlim RegisterGate = new(1, 1);
+
+    /// <summary>Номерът, който ще получи следващият документ в регистъра (за показване във формата).</summary>
+    public async Task<string> PreviewNextIndexAsync(DocumentDirection direction, DateTime date)
+    {
+        await using var db = dbFactory.Create();
+        return RegistryIndex.Format(direction, await NumberingService.PeekAsync(db, direction, date.Year), date);
+    }
+
+    /// <summary>Завежда нов документ и му присвоява пореден номер.</summary>
+    public async Task<Document> RegisterAsync(Document doc)
+    {
+        RequireEdit();
+        Validate(doc);
+        await RegisterGate.WaitAsync();
+        try
+        {
+            await using var db = dbFactory.Create();
+            await using var tx = await db.Database.BeginTransactionAsync();
+            var now = clock.Now;
+            if (doc.RegDate == default) doc.RegDate = now.Date;
+            doc.RegDate = doc.RegDate.Date;
+            doc.Year = doc.RegDate.Year;
+            doc.Number = await NumberingService.NextAsync(db, doc.Direction, doc.Year);
+            doc.RegIndex = RegistryIndex.Format(doc.Direction, doc.Number, doc.RegDate);
+            doc.CreatedAt = doc.UpdatedAt = now;
+            doc.CreatedBy = currentUser.Name;
+            Normalize(doc);
+            ClearNavigations(doc);
+            db.Documents.Add(doc);
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+        }
+        finally
+        {
+            RegisterGate.Release();
+        }
+        await audit.LogAsync($"Регистриран {doc.Direction.Text().ToLower()} документ", "Document", doc.Id, $"{doc.RegIndex} – {doc.Subject}");
+        return doc;
+    }
+
+    /// <summary>Променя данните на документ. Номерът и датата на регистрация не подлежат на промяна.</summary>
+    public async Task<Document> UpdateAsync(Document doc)
+    {
+        RequireEdit();
+        Validate(doc);
+        await using var db = dbFactory.Create();
+        var e = await db.Documents.FirstAsync(d => d.Id == doc.Id);
+        e.Subject = doc.Subject;
+        e.DocumentType = doc.DocumentType;
+        e.ContactId = doc.ContactId;
+        e.Correspondent = doc.Correspondent;
+        e.ExternalNumber = doc.ExternalNumber;
+        e.ExternalDate = doc.ExternalDate;
+        e.DeliveryMethod = doc.DeliveryMethod;
+        e.Status = doc.Status;
+        e.DueDate = doc.DueDate;
+        e.CaseFileId = doc.CaseFileId;
+        e.RelatedDocumentId = doc.RelatedDocumentId == doc.Id ? null : doc.RelatedDocumentId;
+        e.PageCount = doc.PageCount;
+        e.Notes = doc.Notes;
+        e.UpdatedAt = clock.Now;
+        Normalize(e);
+        await db.SaveChangesAsync();
+        await audit.LogAsync("Променен документ", "Document", e.Id, e.RegIndex);
+        return e;
+    }
+
+    public async Task<Document?> GetAsync(int id)
+    {
+        await using var db = dbFactory.Create();
+        return await db.Documents.AsNoTracking()
+            .Include(d => d.Contact).Include(d => d.CaseFile).Include(d => d.RelatedDocument)
+            .Include(d => d.Attachments).Include(d => d.Receipts).Include(d => d.Tasks)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(d => d.Id == id);
+    }
+
+    public async Task<List<Document>> SearchAsync(DocumentFilter f)
+    {
+        await using var db = dbFactory.Create();
+        var q = db.Documents.AsNoTracking().Include(d => d.CaseFile).Include(d => d.Attachments).AsQueryable();
+        if (f.Direction is { } dir) q = q.Where(d => d.Direction == dir);
+        if (f.Archived is { } arch) q = q.Where(d => d.IsArchived == arch);
+        if (f.Status is { } st) q = q.Where(d => d.Status == st);
+        if (f.CaseFileId is { } cf) q = q.Where(d => d.CaseFileId == cf);
+        if (f.ContactId is { } c) q = q.Where(d => d.ContactId == c);
+        if (f.Year is { } y) q = q.Where(d => d.Year == y);
+        if (f.From is { } from) q = q.Where(d => d.RegDate >= from.Date);
+        if (f.To is { } to) q = q.Where(d => d.RegDate < to.Date.AddDays(1));
+        if (f.OverdueOnly)
+        {
+            var today = clock.Today;
+            q = q.Where(d => d.DueDate != null && d.DueDate < today && d.Status != DocumentStatus.Completed && !d.IsArchived);
+        }
+        foreach (var term in SearchNormalizer.Terms(f.Text))
+            q = q.Where(d => d.SearchText.Contains(term));
+        return await q.OrderByDescending(d => d.Year).ThenByDescending(d => d.Direction).ThenByDescending(d => d.Number)
+            .Take(f.Take).ToListAsync();
+    }
+
+    public async Task SetStatusAsync(int id, DocumentStatus status)
+    {
+        RequireEdit();
+        await using var db = dbFactory.Create();
+        var e = await db.Documents.FirstAsync(d => d.Id == id);
+        e.Status = status;
+        e.UpdatedAt = clock.Now;
+        await db.SaveChangesAsync();
+        await audit.LogAsync($"Статус: {status.Text()}", "Document", id, e.RegIndex);
+    }
+
+    /// <summary>Премества документ в електронния архив или го връща от него.</summary>
+    public async Task SetArchivedAsync(int id, bool archived)
+    {
+        RequireEdit();
+        await using var db = dbFactory.Create();
+        var e = await db.Documents.FirstAsync(d => d.Id == id);
+        e.IsArchived = archived;
+        e.ArchivedAt = archived ? clock.Now : null;
+        if (archived) e.Status = DocumentStatus.Completed;
+        e.UpdatedAt = clock.Now;
+        await db.SaveChangesAsync();
+        await audit.LogAsync(archived ? "Архивиран документ" : "Върнат от архива", "Document", id, e.RegIndex);
+    }
+
+    /// <summary>Архивира всички приключени документи до посочената година включително.</summary>
+    public async Task<int> ArchiveCompletedAsync(int upToYear)
+    {
+        RequireEdit();
+        await using var db = dbFactory.Create();
+        var now = clock.Now;
+        var docs = await db.Documents.Where(d => !d.IsArchived && d.Status == DocumentStatus.Completed && d.Year <= upToYear).ToListAsync();
+        foreach (var d in docs)
+        {
+            d.IsArchived = true;
+            d.ArchivedAt = now;
+        }
+        await db.SaveChangesAsync();
+        if (docs.Count > 0) await audit.LogAsync("Групово архивиране", "Document", null, $"{docs.Count} документа до {upToYear} г.");
+        return docs.Count;
+    }
+
+    public async Task<List<int>> GetYearsAsync()
+    {
+        await using var db = dbFactory.Create();
+        var years = await db.Documents.Select(d => d.Year).Distinct().ToListAsync();
+        if (!years.Contains(clock.Today.Year)) years.Add(clock.Today.Year);
+        return years.OrderByDescending(y => y).ToList();
+    }
+
+    private static void Validate(Document d)
+    {
+        if (string.IsNullOrWhiteSpace(d.Subject)) throw new ValidationException("Въведете относно (описание на документа).");
+        if (string.IsNullOrWhiteSpace(d.Correspondent))
+            throw new ValidationException(d.Direction == DocumentDirection.Incoming ? "Въведете подател." : "Въведете получател.");
+        if (d.PageCount < 0) throw new ValidationException("Броят листове не може да е отрицателен.");
+    }
+
+    private static void Normalize(Document d)
+    {
+        d.Subject = d.Subject.Trim();
+        d.Correspondent = d.Correspondent.Trim();
+        d.SearchText = SearchNormalizer.Normalize(d.RegIndex, d.Subject, d.Correspondent, d.DocumentType, d.ExternalNumber, d.Notes);
+    }
+
+    private static void ClearNavigations(Document d)
+    {
+        d.Contact = null;
+        d.CaseFile = null;
+        d.RelatedDocument = null;
+        d.Attachments = [];
+        d.Receipts = [];
+        d.Tasks = [];
+    }
+
+    private void RequireEdit()
+    {
+        if (!currentUser.CanEdit) throw new AccessDeniedException("Нямате права за промяна на документи.");
+    }
+}
+
+/// <summary>Съхранение на прикачените файлове в хранилището на приложението с проверка на целостта (SHA-256).</summary>
+public class AttachmentService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser currentUser, AuditService audit, IClock clock)
+{
+    public async Task<Attachment> AddAsync(int documentId, string sourceFile)
+    {
+        if (!currentUser.CanEdit) throw new AccessDeniedException("Нямате права за прикачване на файлове.");
+        if (!File.Exists(sourceFile)) throw new ValidationException("Файлът не съществува: " + sourceFile);
+
+        await using var db = dbFactory.Create();
+        var doc = await db.Documents.AsNoTracking().FirstAsync(d => d.Id == documentId);
+        var folder = Path.Combine(doc.Year.ToString(), doc.Direction == DocumentDirection.Incoming ? "VH" : "IZH", doc.Number.ToString("D4"));
+        Directory.CreateDirectory(Path.Combine(paths.AttachmentsDir, folder));
+
+        var fileName = Path.GetFileName(sourceFile);
+        var stored = Path.Combine(folder, $"{Guid.NewGuid():N}{Path.GetExtension(fileName)}");
+        var target = Path.Combine(paths.AttachmentsDir, stored);
+        await using (var src = File.OpenRead(sourceFile))
+        await using (var dst = File.Create(target))
+            await src.CopyToAsync(dst);
+
+        var sha = await Hashing.Sha256FileAsync(target);
+        if (sha != await Hashing.Sha256FileAsync(sourceFile))
+        {
+            File.Delete(target);
+            throw new IOException("Копието на файла не съвпада с оригинала. Опитайте отново.");
+        }
+
+        var att = new Attachment
+        {
+            DocumentId = documentId,
+            FileName = fileName,
+            StoredPath = stored.Replace('\\', '/'),
+            Sha256 = sha,
+            Size = new FileInfo(target).Length,
+            AddedAt = clock.Now
+        };
+        db.Attachments.Add(att);
+        await db.SaveChangesAsync();
+        await audit.LogAsync("Прикачен файл", "Document", documentId, $"{doc.RegIndex}: {fileName}");
+        return att;
+    }
+
+    public string GetFullPath(Attachment a) =>
+        Path.Combine(paths.AttachmentsDir, a.StoredPath.Replace('/', Path.DirectorySeparatorChar));
+
+    public async Task RemoveAsync(int attachmentId)
+    {
+        if (!currentUser.CanEdit) throw new AccessDeniedException("Нямате права за премахване на файлове.");
+        await using var db = dbFactory.Create();
+        var a = await db.Attachments.FirstAsync(x => x.Id == attachmentId);
+        db.Attachments.Remove(a);
+        await db.SaveChangesAsync();
+        var path = GetFullPath(a);
+        if (File.Exists(path)) File.Delete(path);
+        await audit.LogAsync("Премахнат файл", "Document", a.DocumentId, a.FileName);
+    }
+
+    /// <summary>Проверява дали файлът съществува и не е променян след прикачването.</summary>
+    public async Task<bool> VerifyAsync(Attachment a)
+    {
+        var path = GetFullPath(a);
+        return File.Exists(path) && await Hashing.Sha256FileAsync(path) == a.Sha256;
+    }
+
+    /// <summary>Проверява всички файлове в хранилището. Връща списък на липсващите или променените.</summary>
+    public async Task<(int Total, List<Attachment> Damaged)> VerifyAllAsync(IProgress<double>? progress = null)
+    {
+        await using var db = dbFactory.Create();
+        var all = await db.Attachments.AsNoTracking().Include(a => a.Document).ToListAsync();
+        var damaged = new List<Attachment>();
+        for (var i = 0; i < all.Count; i++)
+        {
+            if (!await VerifyAsync(all[i])) damaged.Add(all[i]);
+            progress?.Report((i + 1.0) / all.Count);
+        }
+        return (all.Count, damaged);
+    }
+}

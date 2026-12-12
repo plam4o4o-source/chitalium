@@ -1,0 +1,136 @@
+using Chitalium.Core;
+using Chitalium.Data;
+using Chitalium.Reports;
+using Chitalium.Services;
+using Chitalium.Updater;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace Chitalium.Tests;
+
+public sealed class FakeClock : IClock
+{
+    public DateTime Now { get; set; } = new(2026, 12, 12, 10, 0, 0);
+    public DateTime Today => Now.Date;
+}
+
+public sealed class PlainProtector : ISecretProtector
+{
+    public string Protect(string plain) => "enc:" + plain;
+    public string? Unprotect(string protectedText) => protectedText.StartsWith("enc:") ? protectedText[4..] : null;
+}
+
+/// <summary>Изолирана среда за един тест: собствена папка с данни, реална SQLite база и реалните услуги.</summary>
+public sealed class TestEnvironment : IDisposable
+{
+    public string Root { get; } = Path.Combine(Path.GetTempPath(), "chitalium-tests", Guid.NewGuid().ToString("N"));
+    public ServiceProvider Services { get; }
+    public FakeClock Clock { get; } = new();
+    public CurrentUser CurrentUser { get; } = new();
+    public FakeUpdateBackend Backend { get; } = new();
+
+    public TestEnvironment(bool initialize = true, string appVersion = "1.0.0")
+    {
+        var paths = new AppPaths(Root);
+        var sc = new ServiceCollection();
+        sc.AddLogging();
+        sc.AddSingleton<IAppPaths>(paths);
+        sc.AddSingleton<IClock>(Clock);
+        sc.AddSingleton<ICurrentUser>(CurrentUser);
+        sc.AddSingleton(new AppInfo(appVersion));
+        sc.AddSingleton<IDbFactory>(new DbFactory(paths.DatabaseFile));
+        sc.AddSingleton<ISecretProtector, PlainProtector>();
+        sc.AddSingleton<IUpdateBackend>(Backend);
+        foreach (var t in new[]
+                 {
+                     typeof(AuditService), typeof(UserService), typeof(SettingsService), typeof(DocumentService), typeof(AttachmentService),
+                     typeof(ContactService), typeof(ReceiptService), typeof(TaskService), typeof(ReminderService), typeof(CaseFileService),
+                     typeof(DashboardService), typeof(BackupService), typeof(DatabaseInitializer), typeof(UpdateManager),
+                     typeof(ReportService), typeof(DocumentGenerator)
+                 })
+            sc.AddSingleton(t);
+        Services = sc.BuildServiceProvider();
+        Backend.Current = SemVersion.Parse(appVersion);
+
+        if (initialize)
+        {
+            Get<DatabaseInitializer>().InitializeAsync().GetAwaiter().GetResult();
+            LoginAs(UserRole.Administrator);
+        }
+    }
+
+    public T Get<T>() where T : notnull => Services.GetRequiredService<T>();
+    public IAppPaths Paths => Get<IAppPaths>();
+
+    public void LoginAs(UserRole role) =>
+        CurrentUser.User = new User { Id = 1, UserName = role == UserRole.Administrator ? "admin" : "user", FullName = "Тест", Role = role };
+
+    public Document NewDoc(DocumentDirection direction, string subject = "Покана за общо събрание", string correspondent = "Община Яворец", DateTime? date = null) =>
+        new() { Direction = direction, Subject = subject, Correspondent = correspondent, RegDate = date ?? Clock.Today };
+
+    public string CreateFile(string name, string content)
+    {
+        var dir = Path.Combine(Root, "input");
+        Directory.CreateDirectory(dir);
+        var file = Path.Combine(dir, name);
+        File.WriteAllText(file, content);
+        return file;
+    }
+
+    public void Dispose()
+    {
+        Services.Dispose();
+        try
+        {
+            Directory.Delete(Root, true);
+        }
+        catch (IOException)
+        {
+        }
+    }
+}
+
+/// <summary>Заместител на Velopack за тестовете на логиката по обновяване.</summary>
+public sealed class FakeUpdateBackend : IUpdateBackend
+{
+    public bool IsInstalled { get; set; } = true;
+    public SemVersion Current { get; set; } = new(1, 0, 0);
+    public SemVersion CurrentVersion => Current;
+    public Dictionary<UpdateChannel, string?> Published { get; } = new();
+    public Queue<Exception> CheckFailures { get; } = new();
+    public Queue<Exception> DownloadFailures { get; } = new();
+    public Exception? VerifyFailure { get; set; }
+    public Exception? ApplyFailure { get; set; }
+    public int CheckCalls { get; private set; }
+    public int DownloadCalls { get; private set; }
+    public ReleaseInfo? Applied { get; private set; }
+    public UpdateSettings? LastSettings { get; private set; }
+
+    public Task<ReleaseInfo?> GetLatestAsync(UpdateSettings settings, UpdateChannel channel, CancellationToken ct)
+    {
+        CheckCalls++;
+        LastSettings = settings;
+        if (CheckFailures.Count > 0) throw CheckFailures.Dequeue();
+        return Task.FromResult(Published.GetValueOrDefault(channel) is { } v
+            ? new ReleaseInfo(SemVersion.Parse(v), channel) { PublishedAt = new DateTime(2026, 12, 1), Notes = "Промени", Size = 5_000_000, CanInstall = IsInstalled }
+            : null);
+    }
+
+    public Task DownloadAsync(UpdateSettings settings, ReleaseInfo release, IProgress<int> progress, CancellationToken ct)
+    {
+        DownloadCalls++;
+        if (DownloadFailures.Count > 0) throw DownloadFailures.Dequeue();
+        progress.Report(50);
+        progress.Report(100);
+        return Task.CompletedTask;
+    }
+
+    public Task VerifyAsync(UpdateSettings settings, ReleaseInfo release, CancellationToken ct) =>
+        VerifyFailure is null ? Task.CompletedTask : Task.FromException(VerifyFailure);
+
+    public void ApplyOnExitAndRestart(UpdateSettings settings, ReleaseInfo release)
+    {
+        if (ApplyFailure is not null) throw ApplyFailure;
+        Applied = release;
+    }
+}
