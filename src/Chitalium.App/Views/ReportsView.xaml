@@ -72,7 +72,7 @@
                     </Grid>
                     <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Muted}" Margin="0,8,0,0"><Run Text="Редове:" /> <Run Text="{Binding RowCount, Mode=OneWay}" /></TextBlock>
                     <Grid>
-                        <DataGrid ItemsSource="{Binding Preview}" AutoGenerateColumns="True" IsReadOnly="True" ColumnWidth="Auto" />
+                        <DataGrid ItemsSource="{Binding Preview}" AutoGenerateColumns="True" IsReadOnly="True" ColumnWidth="Auto" AutoGeneratingColumn="OnAutoGeneratingColumn" />
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"
                                     Visibility="{Binding Preview, Converter={StaticResource InvBoolToVis}}">
                             <TextBlock Text="&#xE9D2;" Style="{StaticResource Icon}" FontSize="36" Foreground="{DynamicResource Brush.TextMuted}" />

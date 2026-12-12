@@ -27,7 +27,7 @@ public partial class UpdateAvailableWindow : Window
         if (!release.CanInstall)
         {
             UpdateButton.Content = "Изтегли инсталатора";
-            ShowStatus("Тази копие на програмата не е инсталирано чрез инсталатора и не може да се обнови автоматично. " +
+            ShowStatus("Това копие на програмата не е инсталирано чрез инсталатора и не може да се обнови автоматично. " +
                        "Изтеглете новия инсталатор от страницата на версията.", false);
         }
         else if (updates.State == UpdateState.ReadyToInstall) SetReady();

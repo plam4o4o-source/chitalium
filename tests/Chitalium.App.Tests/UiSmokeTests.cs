@@ -128,24 +128,29 @@ public class UiSmokeTests
 
                 // Самостоятелни прозорци.
                 var adminUser = sp.GetRequiredService<CurrentUser>().User!;
-                foreach (var w in new Window[]
+                foreach (var create in new Func<Window>[]
                          {
-                             new LoginWindow(sp.GetRequiredService<UserService>(), sp.GetRequiredService<AppInfo>()),
-                             new ChangePasswordWindow(sp.GetRequiredService<UserService>(), adminUser, forced: true),
-                             new DialogWindow("Тест", "Съобщение", DialogKind.Question, "Да", "Не"),
-                             new UpdateAvailableWindow(sp.GetRequiredService<UpdateManager>(),
+                             () => new LoginWindow(sp.GetRequiredService<UserService>(), sp.GetRequiredService<AppInfo>()),
+                             () => new ChangePasswordWindow(sp.GetRequiredService<UserService>(), adminUser, forced: true),
+                             () => new DialogWindow("Тест", "Съобщение", DialogKind.Question, "Да", "Не"),
+                             () => new UpdateAvailableWindow(sp.GetRequiredService<UpdateManager>(),
                                  new ReleaseInfo(SemVersion.Parse("9.9.9"), UpdateChannel.Stable) { Notes = "* Промяна", Size = 42_000_000, PublishedAt = DateTime.Today, CanInstall = false },
                                  sp.GetRequiredService<MainViewModel>())
                          })
                 {
+                    var w = create();
                     Step("прозорец " + w.GetType().Name);
                     w.Left = -20000;
                     w.ShowActivated = false;
                     w.Show();
                     await Pump();
                     Check(errors, bindingErrors, dialogs, w.GetType().Name);
+                    Step("затваряне " + w.GetType().Name);
                     w.Close();
+                    await Pump();
+                    if (w.IsVisible) lock (errors) errors.Add($"Прозорецът {w.GetType().Name} не се затваря.");
                 }
+                Step("край");
             }
             catch (Exception ex)
             {
@@ -157,6 +162,7 @@ public class UiSmokeTests
             }
         });
         Dispatcher.PushFrame(frame);
+        watchdog.Dispose();
         app.Shutdown();
         sp.Dispose();
         PresentationTraceSources.DataBindingSource.Listeners.Remove(bindingErrors);
