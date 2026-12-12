@@ -81,6 +81,21 @@ public partial class App : Application
         FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(culture.IetfLanguageTag)));
 
         var dataDir = Environment.GetEnvironmentVariable("CHITALIUM_DATA");
+        DataMigrationResult? migration = null;
+        if (string.IsNullOrWhiteSpace(dataDir))
+        {
+            // До 1.3.0 данните бяха в инсталационната папка – премества ги, преди да бъдат отворени.
+            try
+            {
+                migration = DataMigration.Run(AppPaths.LegacyRoot, AppPaths.DefaultRoot);
+            }
+            catch (Exception ex)
+            {
+                new DialogService().Error(ex.Message, "Преместване на данните");
+                Shutdown(1);
+                return;
+            }
+        }
         var paths = string.IsNullOrWhiteSpace(dataDir) ? AppPaths.Default() : new AppPaths(dataDir);
 
         Log.Logger = new LoggerConfiguration()
@@ -99,6 +114,10 @@ public partial class App : Application
         };
 
         _log.LogInformation("Стартиране на CHITALIUM {Version}", _services.GetRequiredService<AppInfo>().Version);
+        if (migration is { Moved: true })
+            _log.LogInformation("Данните са преместени от {Old} в {New}: {Items}", AppPaths.LegacyRoot, paths.Root, string.Join(", ", migration.Items));
+        else if (migration?.Note is { } note)
+            _log.LogWarning("{Note}", note);
         try
         {
             await StartAsync();

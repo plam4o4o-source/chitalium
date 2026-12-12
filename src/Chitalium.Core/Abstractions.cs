@@ -34,8 +34,16 @@ public sealed class AppPaths : IAppPaths
             Directory.CreateDirectory(d);
     }
 
-    public static AppPaths Default() => new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Chitalium"));
+    /// <summary>
+    /// Папката с данни. НЕ трябва да съвпада с инсталационната папка на Velopack (%LOCALAPPDATA%\Chitalium):
+    /// деинсталирането и „поправката“ от инсталатора изтриват цялото ѝ съдържание.
+    /// </summary>
+    public static string DefaultRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ChitaliumData");
+
+    /// <summary>Папката с данни до версия 1.3.0 – съвпада с инсталационната папка и се премества при стартиране.</summary>
+    public static string LegacyRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Chitalium");
+
+    public static AppPaths Default() => new(DefaultRoot);
 
     public string Root { get; }
     public string DatabaseFile => Path.Combine(Root, "chitalium.db");
