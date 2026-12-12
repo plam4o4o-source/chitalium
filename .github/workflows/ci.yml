@@ -38,7 +38,18 @@ jobs:
         run: dotnet test tests/Chitalium.Tests -c Release --no-build --logger "trx;LogFileName=core.trx" --results-directory TestResults
 
       - name: Тестове на интерфейса (всички екрани в двете теми)
+        env:
+          CHITALIUM_SCREENSHOTS: ${{ github.workspace }}/TestResults/screens
         run: dotnet test tests/Chitalium.App.Tests -c Release --no-build --logger "trx;LogFileName=ui.trx" --results-directory TestResults
+
+      - name: Снимки на екраните в дневника (временно, за преглед на дизайна)
+        if: always()
+        shell: pwsh
+        run: |
+          Get-ChildItem TestResults/screens -Filter *.jpg -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {
+            Write-Output "===SCREEN $($_.Name)"
+            Write-Output ([Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)))
+          }
 
       - name: Резултати от тестовете
         if: always()

@@ -110,6 +110,8 @@ public class UiSmokeTests
                         Step($"{theme}/{nav.Title}");
                         await main.NavigateAsync(nav.ViewModel, nav.Parameter);
                         await Pump();
+                        await Task.Delay(500);
+                        Screenshot(window, $"{theme}-{main.NavItems.IndexOf(nav):00}");
                         Check(errors, bindingErrors, dialogs, $"{theme}/{nav.Title}");
 
                         // Отваряне на редактора (нов запис) и затварянето му без промени.
@@ -193,6 +195,20 @@ public class UiSmokeTests
         var outDoc = await docs.RegisterAsync(new Document { Direction = DocumentDirection.Outgoing, Subject = "Отговор", Correspondent = c.Name, RelatedDocumentId = inc.Id });
         await sp.GetRequiredService<ReceiptService>().SaveAsync(new ReturnReceipt { DocumentId = outDoc.Id, Recipient = c.Name, TrackingNumber = "RR000000001BG", SentDate = DateTime.Today });
         await sp.GetRequiredService<TaskService>().SaveAsync(new WorkTask { Title = "Подготовка на отговор", DocumentId = inc.Id, DueDate = DateTime.Today.AddDays(-1) });
+    }
+
+    /// <summary>Снимка на прозореца в папката от CHITALIUM_SCREENSHOTS (ако е зададена) – за преглед на дизайна.</summary>
+    private static void Screenshot(Window window, string name)
+    {
+        var dir = Environment.GetEnvironmentVariable("CHITALIUM_SCREENSHOTS");
+        if (string.IsNullOrWhiteSpace(dir) || window.Content is not FrameworkElement root) return;
+        Directory.CreateDirectory(dir);
+        var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+        bmp.Render(root);
+        var enc = new System.Windows.Media.Imaging.JpegBitmapEncoder { QualityLevel = 80 };
+        enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+        using var f = File.Create(Path.Combine(dir, name + ".jpg"));
+        enc.Save(f);
     }
 
     private static string Describe(Window w) =>
