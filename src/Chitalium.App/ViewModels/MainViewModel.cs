@@ -60,6 +60,7 @@ public partial class MainViewModel : ObservableObject, IShell
             new("Срокове и напомняния", Icons.Calendar, typeof(DeadlinesViewModel), null, "ОРГАНИЗАЦИЯ"),
             new("Резолюции и задачи", Icons.CheckList, typeof(TasksViewModel)),
             new("Номенклатура на делата", Icons.List, typeof(NomenclatureViewModel)),
+            new("Инвентарна книга", Icons.Bank, typeof(InventoryViewModel)),
             new("Справки и отчети", Icons.Report, typeof(ReportsViewModel)),
             new("Потребители и права", Icons.Shield, typeof(UsersViewModel), null, "СИСТЕМА"),
             new("Резервни копия", Icons.SaveCopy, typeof(BackupViewModel)),

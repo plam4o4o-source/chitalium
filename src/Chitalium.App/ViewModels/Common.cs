@@ -25,6 +25,15 @@ public static class Options
     public static IReadOnlyList<Option<ContactType?>> ContactTypeFilter { get; } =
         [new(null, "Всички"), .. Enum.GetValues<ContactType>().Select(s => new Option<ContactType?>(s, s.Text()))];
 
+    public static IReadOnlyList<Option<InventoryStatus>> InventoryStatuses { get; } =
+        Enum.GetValues<InventoryStatus>().Where(s => s != InventoryStatus.WrittenOff).Select(s => new Option<InventoryStatus>(s, s.Text())).ToList();
+
+    public static IReadOnlyList<Option<InventoryStatus?>> InventoryStatusFilter { get; } =
+        [new(null, "Всички на отчет"), .. Enum.GetValues<InventoryStatus>().Select(s => new Option<InventoryStatus?>(s, s.Text()))];
+
+    public static IReadOnlyList<Option<InventorySource>> InventorySources { get; } =
+        Enum.GetValues<InventorySource>().Select(s => new Option<InventorySource>(s, s.Text())).ToList();
+
     public static IReadOnlyList<Option<ReceiptStatus>> ReceiptStatuses { get; } =
         Enum.GetValues<ReceiptStatus>().Select(s => new Option<ReceiptStatus>(s, s.Text())).ToList();
 

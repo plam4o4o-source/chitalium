@@ -44,9 +44,9 @@ public sealed class TestEnvironment : IDisposable
         foreach (var t in new[]
                  {
                      typeof(AuditService), typeof(UserService), typeof(SettingsService), typeof(DocumentService), typeof(AttachmentService),
-                     typeof(ContactService), typeof(ReceiptService), typeof(TaskService), typeof(ReminderService), typeof(CaseFileService),
+                     typeof(ContactService), typeof(InventoryService), typeof(ReceiptService), typeof(TaskService), typeof(ReminderService), typeof(CaseFileService),
                      typeof(DashboardService), typeof(BackupService), typeof(DatabaseInitializer), typeof(UpdateManager),
-                     typeof(ReportService), typeof(DocumentGenerator)
+                     typeof(ReportService), typeof(DocumentGenerator), typeof(LetterheadService), typeof(DocumentStamper), typeof(ExternalDocumentService)
                  })
             sc.AddSingleton(t);
         Services = sc.BuildServiceProvider();

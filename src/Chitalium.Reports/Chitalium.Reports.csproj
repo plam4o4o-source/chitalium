@@ -8,5 +8,7 @@
     <ProjectReference Include="..\Chitalium.Services\Chitalium.Services.csproj" />
     <PackageReference Include="ClosedXML" />
     <PackageReference Include="DocumentFormat.OpenXml" />
+    <PackageReference Include="PDFsharp" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
   </ItemGroup>
 </Project>

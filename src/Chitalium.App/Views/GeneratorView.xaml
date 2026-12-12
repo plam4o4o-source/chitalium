@@ -20,7 +20,7 @@
             </Border>
             <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
                 <TextBlock Text="{Binding Title}" Style="{StaticResource H1}" />
-                <TextBlock Style="{StaticResource Muted}" Text="Шаблони на бланка на организацията – писма, удостоверения, покани, заповеди, протоколи" />
+                <TextBlock Style="{StaticResource Muted}" Text="Документи на бланка на организацията и регистриране на готови документи (Word/PDF) с вписване на номера" />
             </StackPanel>
             <TextBlock Style="{StaticResource Spinner}" Margin="16,0,0,0" Foreground="{DynamicResource Brush.Accent}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
         </StackPanel>
@@ -66,6 +66,7 @@
                     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                         <TextBlock Text="{Binding SelectedTemplate.Name, FallbackValue=Изберете шаблон}" Style="{StaticResource H2}" />
                         <TextBlock Text="{Binding SelectedTemplate.Description}" Style="{StaticResource Muted}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding LetterheadText}" Style="{StaticResource Muted}" TextWrapping="Wrap" FontSize="11" Margin="0,2,0,0" />
                     </StackPanel>
                     <StackPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
                         <StackPanel>
@@ -104,8 +105,33 @@
                 </DockPanel>
             </Border>
 
-            <!-- Последни -->
-            <Border Grid.Column="4" Style="{StaticResource Card}" Padding="14">
+            <!-- Готов документ + последни -->
+            <DockPanel Grid.Column="4">
+            <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="14" Margin="0,0,0,16" AllowDrop="True" Drop="OnExternalDrop"
+                    Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <TextBlock Text="Готов документ" Style="{StaticResource H2}" Margin="4,0,0,2" />
+                    <TextBlock Text="Регистрира Word или PDF файл и вписва номера в него." Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="4,0,0,8" />
+                    <Button ui:Ui.Icon="&#xE8E5;" Command="{Binding PickExternalCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                            ToolTip="{Binding ExternalFile}">
+                        <TextBlock Text="{Binding ExternalFileName}" TextTrimming="CharacterEllipsis" />
+                    </Button>
+                    <StackPanel Visibility="{Binding HasExternalFile, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <RadioButton Content="Изходящ" IsChecked="{Binding ExternalIncoming, Converter={StaticResource InverseBool}}" Margin="0,0,14,0" />
+                            <RadioButton Content="Входящ" IsChecked="{Binding ExternalIncoming}" />
+                        </StackPanel>
+                        <TextBlock Text="Относно" Style="{StaticResource Label}" />
+                        <TextBox Text="{Binding ExternalSubject, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Text="Получател / подател" Style="{StaticResource Label}" />
+                        <ComboBox ItemsSource="{Binding ContactOptions}" DisplayMemberPath="Name" SelectedItem="{Binding ExternalContact}" ToolTip="От контактния регистър" />
+                        <TextBox Text="{Binding ExternalCorrespondent, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,0,0" ui:Ui.Placeholder="или въведете име" />
+                        <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE73E;" Content="Регистрирай и впиши №" Command="{Binding RegisterExternalCommand}"
+                                HorizontalAlignment="Stretch" Margin="0,10,0,0" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}" Padding="14">
                 <DockPanel>
                     <Grid DockPanel.Dock="Top" Margin="4,0,0,10">
                         <TextBlock Text="Последно генерирани" Style="{StaticResource H2}" />
@@ -125,6 +151,7 @@
                     </ItemsControl>
                 </DockPanel>
             </Border>
+            </DockPanel>
         </Grid>
     </Grid>
 </UserControl>

@@ -72,6 +72,7 @@ public partial class RegisterViewModel : ViewModelBase
     private readonly TaskService _tasks;
     private readonly ContactService _contacts;
     private readonly CaseFileService _caseFiles;
+    private readonly Chitalium.Reports.ExternalDocumentService _external;
     private readonly UserService _users;
     private readonly AuditService _audit;
     private readonly ReportService _reports;
@@ -80,7 +81,8 @@ public partial class RegisterViewModel : ViewModelBase
     private bool _loading;
 
     public RegisterViewModel(IShell shell, ILogger<RegisterViewModel> log, DocumentService docs, AttachmentService files, TaskService tasks,
-        ContactService contacts, CaseFileService caseFiles, UserService users, AuditService audit, ReportService reports, IClock clock)
+        ContactService contacts, CaseFileService caseFiles, UserService users, AuditService audit, ReportService reports, IClock clock,
+        Chitalium.Reports.ExternalDocumentService external)
         : base(shell, log)
     {
         _docs = docs;
@@ -88,6 +90,7 @@ public partial class RegisterViewModel : ViewModelBase
         _tasks = tasks;
         _contacts = contacts;
         _caseFiles = caseFiles;
+        _external = external;
         _users = users;
         _audit = audit;
         _reports = reports;
@@ -454,6 +457,26 @@ public partial class RegisterViewModel : ViewModelBase
         var target = Dialogs.SaveFile(a.FileName, "Всички файлове|*.*");
         if (target is null) return;
         await RunAsync(async () => await Task.Run(() => File.Copy(_files.GetFullPath(a), target, true)), "Файлът е записан.");
+    }
+
+    /// <summary>Създава копие на прикачения Word/PDF файл с вписан регистрационен номер.</summary>
+    [RelayCommand]
+    private async Task StampAttachmentAsync(Attachment? a)
+    {
+        if (a is null || _current is null || IsNew) return;
+        if (!Chitalium.Reports.DocumentStamper.IsSupported(a.FileName))
+        {
+            Dialogs.Warn("Номер може да се впише само в документи Word (.docx) и PDF.");
+            return;
+        }
+        await RunAsync(async () =>
+        {
+            var (stamped, warning) = await _external.StampAttachmentAsync(_current, a);
+            Attachments.Add(stamped);
+            if (warning is not null) Dialogs.Warn(warning, "Електронен подпис");
+            Shell.Toast($"Номерът {_current.RegIndex} е вписан в „{stamped.FileName}“.");
+            Dialogs.OpenPath(_files.GetFullPath(stamped));
+        });
     }
 
     [RelayCommand]

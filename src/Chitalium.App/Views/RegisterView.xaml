@@ -292,6 +292,9 @@
                                                 <StackPanel Orientation="Horizontal">
                                                     <Button Style="{StaticResource Btn.Link}" Content="Отвори" ui:Ui.Icon="&#xE8A7;" Command="{Binding Data.OpenAttachmentCommand, Source={StaticResource Proxy}}" CommandParameter="{Binding}" />
                                                     <Button Style="{StaticResource Btn.Link}" Content="Запиши като" ui:Ui.Icon="&#xE896;" Command="{Binding Data.SaveAttachmentAsCommand, Source={StaticResource Proxy}}" CommandParameter="{Binding}" />
+                                                    <Button Style="{StaticResource Btn.Link}" Content="Впиши №" ui:Ui.Icon="&#xE70F;" ToolTip="Копие на файла (Word/PDF) с вписан регистрационен номер"
+                                                            Visibility="{Binding Data.CanEdit, Source={StaticResource Proxy}, Converter={StaticResource BoolToVis}}"
+                                                            Command="{Binding Data.StampAttachmentCommand, Source={StaticResource Proxy}}" CommandParameter="{Binding}" />
                                                     <Button Style="{StaticResource Btn.Link}" Foreground="{DynamicResource Brush.Danger}" Content="Премахни" ui:Ui.Icon="&#xE74D;"
                                                             Visibility="{Binding Data.CanEdit, Source={StaticResource Proxy}, Converter={StaticResource BoolToVis}}"
                                                             Command="{Binding Data.RemoveAttachmentCommand, Source={StaticResource Proxy}}" CommandParameter="{Binding}" />

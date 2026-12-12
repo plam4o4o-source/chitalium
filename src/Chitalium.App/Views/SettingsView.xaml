@@ -79,6 +79,33 @@
                 <Border Style="{StaticResource Card}" Padding="22,18" Margin="0,0,0,16">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <TextBlock Text="&#xE8A5;" Style="{StaticResource Icon}" FontSize="17" Foreground="{DynamicResource Brush.Accent}" />
+                            <TextBlock Text="Бланка на документите" Style="{StaticResource H2}" Margin="10,0,0,0" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                   Text="Вашата бланка от Word (.docx) – с лого, колонтитули и шрифтове. Всички генерирани документи се създават върху нея." />
+                        <Border CornerRadius="10" Padding="14,10" Margin="0,0,0,10" Background="{DynamicResource Brush.AccentSoft}">
+                            <TextBlock Text="{Binding LetterheadStatus}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" />
+                        </Border>
+                        <WrapPanel IsEnabled="{Binding IsAdmin}">
+                            <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE8E5;" Content="Зареди бланка (.docx)…" Command="{Binding ImportLetterheadCommand}" />
+                            <Button ui:Ui.Icon="&#xE8A5;" Content="Създай от данните на организацията" Command="{Binding CreateLetterheadCommand}" />
+                            <Button ui:Ui.Icon="&#xE70F;" Content="Редактирай в Word" Command="{Binding EditLetterheadCommand}"
+                                    Visibility="{Binding HasLetterhead, Converter={StaticResource BoolToVis}}" />
+                            <Button Style="{StaticResource Btn.Danger}" ui:Ui.Icon="&#xE74D;" Content="Премахни" Command="{Binding RemoveLetterheadCommand}"
+                                    Visibility="{Binding HasLetterhead, Converter={StaticResource BoolToVis}}" />
+                        </WrapPanel>
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="19">
+                            <Run Text="Полета, които можете да напишете в бланката:" FontWeight="SemiBold" />
+                            <LineBreak /><Run Text="{}{НОМЕР} – номер и дата (0001/12.12.2026 г.)    {}{РЕГ_ИНДЕКС} – пълен индекс (ИЗХ-0001/12.12.2026 г.)" />
+                            <LineBreak /><Run Text="{}{ДАТА} – дата на регистрация    {}{СЪДЪРЖАНИЕ} – мястото на текста на документа" />
+                            <LineBreak /><Run Text="Същите полета работят и в готови Word документи, на които програмата вписва номер." />
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Padding="22,18" Margin="0,0,0,16">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                             <TextBlock Text="&#xE790;" Style="{StaticResource Icon}" FontSize="17" Foreground="{DynamicResource Brush.Accent}" />
                             <TextBlock Text="Външен вид" Style="{StaticResource H2}" Margin="10,0,0,0" />
                         </StackPanel>

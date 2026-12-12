@@ -40,8 +40,8 @@ public partial class App : Application
         foreach (var t in new[]
                  {
                      typeof(AuditService), typeof(UserService), typeof(SettingsService), typeof(DocumentService), typeof(AttachmentService),
-                     typeof(ContactService), typeof(ReceiptService), typeof(TaskService), typeof(ReminderService), typeof(CaseFileService),
-                     typeof(DashboardService), typeof(BackupService), typeof(DatabaseInitializer), typeof(ReportService), typeof(DocumentGenerator),
+                     typeof(ContactService), typeof(InventoryService), typeof(ReceiptService), typeof(TaskService), typeof(ReminderService), typeof(CaseFileService),
+                     typeof(DashboardService), typeof(BackupService), typeof(DatabaseInitializer), typeof(ReportService), typeof(DocumentGenerator), typeof(LetterheadService), typeof(DocumentStamper), typeof(ExternalDocumentService),
                      typeof(GitHubReleaseClient), typeof(UpdateManager), typeof(ToastHost)
                  })
             sc.AddSingleton(t);

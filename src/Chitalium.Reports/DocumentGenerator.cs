@@ -11,7 +11,7 @@ public record TemplateField(string Key, string Label, bool Multiline = false, st
 public record DocumentTemplate(string Id, string Name, string Description, string Heading, IReadOnlyList<TemplateField> Fields, string Body, bool HasRecipient = true);
 
 /// <summary>Генерира официални документи във формат Word (.docx) с бланката на организацията.</summary>
-public class DocumentGenerator(SettingsService settings, IAppPaths paths, IClock clock)
+public class DocumentGenerator(SettingsService settings, IAppPaths paths, IClock clock, LetterheadService letterhead)
 {
     public static readonly IReadOnlyList<DocumentTemplate> Templates =
     [
@@ -75,77 +75,88 @@ public class DocumentGenerator(SettingsService settings, IAppPaths paths, IClock
         var file = targetFile ?? Path.Combine(paths.GeneratedDir, $"{template.Name} {clock.Now:yyyy-MM-dd HHmmss}.docx");
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
 
-        using var doc = WordprocessingDocument.Create(file, WordprocessingDocumentType.Document);
-        var main = doc.AddMainDocumentPart();
-        var b = new Body();
-        main.Document = new DocumentFormat.OpenXml.Wordprocessing.Document(b);
-
-        // Бланка на организацията
-        b.Append(Para(org.Name.ToUpperInvariant(), bold: true, size: 30, align: JustificationValues.Center));
-        var contact = string.Join("  •  ", new[]
-        {
-            string.Join(", ", new[] { org.City, org.Address }.Where(s => s.Length > 0)),
-            org.Phone.Length > 0 ? "тел. " + org.Phone : "",
-            org.Email,
-            org.Eik.Length > 0 ? "ЕИК " + org.Eik : ""
-        }.Where(s => s.Length > 0));
-        if (contact.Length > 0) b.Append(Para(contact, size: 18, align: JustificationValues.Center));
-        b.Append(Rule());
-
-        b.Append(Para(regIndex is { Length: > 0 } ? "Изх. № " + regIndex.Replace(RegistryIndex.OutgoingPrefix + "-", "") : $"Изх. № ………… / {clock.Today:dd.MM.yyyy} г.", size: 22, spaceBefore: 200));
-
+        // Съдържание на документа (без бланката).
+        var numberLine = WordText.Para("Изх. № " + NumberText(regIndex), size: 22, spaceBefore: 200);
+        var content = new List<OpenXmlElement>();
         if (template.HasRecipient)
         {
-            b.Append(Para("ДО", bold: true, spaceBefore: 300));
-            foreach (var line in Lines(V("recipient"))) b.Append(Para(line, bold: true));
+            content.Add(WordText.Para("ДО", bold: true, spaceBefore: 300));
+            foreach (var line in Lines(V("recipient"))) content.Add(WordText.Para(line, bold: true));
         }
         if (template.Heading.Length > 0)
-            b.Append(Para(template.Heading, bold: true, size: 32, align: JustificationValues.Center, spaceBefore: 500, spaceAfter: 300));
+            content.Add(WordText.Para(template.Heading, bold: true, size: 32, align: JustificationValues.Center, spaceBefore: 500, spaceAfter: 300));
 
         var first = true;
         foreach (var line in Lines(body, keepEmpty: true))
         {
             if (line.Length == 0)
             {
-                b.Append(Para(""));
+                content.Add(WordText.Para(""));
                 continue;
             }
-            b.Append(Para(line, align: JustificationValues.Both, firstLineIndent: true, spaceBefore: first ? 300 : 0));
+            content.Add(WordText.Para(line, align: JustificationValues.Both, firstLineIndent: true, spaceBefore: first ? 300 : 0));
             first = false;
         }
+        content.Add(WordText.Para(org.HeadTitle.ToUpperInvariant() + ":  ……………………", bold: true, spaceBefore: 700));
+        if (org.Head.Length > 0) content.Add(WordText.Para("/" + org.Head + "/", indentLeft: 2200));
 
-        b.Append(Para(org.HeadTitle.ToUpperInvariant() + ":  ……………………", bold: true, spaceBefore: 700));
-        if (org.Head.Length > 0) b.Append(Para("/" + org.Head + "/", indentLeft: 2200));
+        if (letterhead.Exists)
+        {
+            // Бланка от Word: копие на файла (с лого, колонтитули и стилове) + съдържанието на мястото на {СЪДЪРЖАНИЕ}.
+            File.Copy(letterhead.FilePath, file, true);
+            using var doc = WordPlaceholders.OpenEditable(file);
+            if (!WordPlaceholders.Contains(doc, WordPlaceholders.Number) && !WordPlaceholders.Contains(doc, WordPlaceholders.RegIndex))
+                content.Insert(0, numberLine);
+            WordPlaceholders.InsertContent(doc, content);
+            WordPlaceholders.ReplaceAll(doc, Values(regIndex));
+            return file;
+        }
 
-        b.Append(new SectionProperties(
-            new PageSize { Width = 11906, Height = 16838 },
-            new PageMargin { Top = 1134, Bottom = 1134, Left = 1417, Right = 1134 }));
-        main.Document.Save();
+        using (var doc = WordprocessingDocument.Create(file, WordprocessingDocumentType.Document))
+        {
+            var main = doc.AddMainDocumentPart();
+            var b = new Body();
+            main.Document = new DocumentFormat.OpenXml.Wordprocessing.Document(b);
+
+            // Вградена бланка от данните на организацията
+            b.Append(WordText.Para(org.Name.ToUpperInvariant(), bold: true, size: 30, align: JustificationValues.Center));
+            var contact = string.Join("  •  ", new[]
+            {
+                string.Join(", ", new[] { org.City, org.Address }.Where(s => s.Length > 0)),
+                org.Phone.Length > 0 ? "тел. " + org.Phone : "",
+                org.Email,
+                org.Eik.Length > 0 ? "ЕИК " + org.Eik : ""
+            }.Where(s => s.Length > 0));
+            if (contact.Length > 0) b.Append(WordText.Para(contact, size: 18, align: JustificationValues.Center));
+            b.Append(WordText.Rule());
+            b.Append(numberLine);
+            foreach (var e in content) b.Append(e);
+
+            b.Append(new SectionProperties(
+                new PageSize { Width = 11906, Height = 16838 },
+                new PageMargin { Top = 1134, Bottom = 1134, Left = 1417, Right = 1134 }));
+            main.Document.Save();
+        }
         return file;
     }
 
+    /// <summary>„0001/12.12.2026 г.“ от индекса или празно място за ръчно попълване.</summary>
+    private string NumberText(string? regIndex) =>
+        regIndex is { Length: > 0 } ? NumberPart(regIndex) : $"………… / {clock.Today:dd.MM.yyyy} г.";
+
+    private Dictionary<string, string> Values(string? regIndex) => new()
+    {
+        [WordPlaceholders.Number] = NumberText(regIndex),
+        [WordPlaceholders.RegIndex] = regIndex ?? $"………… / {clock.Today:dd.MM.yyyy} г.",
+        [WordPlaceholders.Date] = DatePart(regIndex) ?? $"{clock.Today:dd.MM.yyyy} г.",
+    };
+
+    /// <summary>„ИЗХ-0001/12.12.2026 г.“ → „0001/12.12.2026 г.“.</summary>
+    public static string NumberPart(string regIndex) => regIndex.IndexOf('-') is var i and > 0 ? regIndex[(i + 1)..] : regIndex;
+
+    /// <summary>„ИЗХ-0001/12.12.2026 г.“ → „12.12.2026 г.“.</summary>
+    public static string? DatePart(string? regIndex) => regIndex?.IndexOf('/') is { } i and > 0 ? regIndex[(i + 1)..] : null;
+
     private static IEnumerable<string> Lines(string text, bool keepEmpty = false) =>
         text.Replace("\r\n", "\n").Split('\n').Select(l => l.TrimEnd()).Where(l => keepEmpty || l.Length > 0);
-
-    private static Paragraph Para(string text, bool bold = false, int size = 24, JustificationValues? align = null,
-        int spaceBefore = 0, int spaceAfter = 80, bool firstLineIndent = false, int indentLeft = 0)
-    {
-        var props = new ParagraphProperties(
-            new SpacingBetweenLines { Before = spaceBefore.ToString(), After = spaceAfter.ToString(), Line = "300", LineRule = LineSpacingRuleValues.Auto });
-        if (firstLineIndent || indentLeft > 0)
-            props.Append(new Indentation { FirstLine = firstLineIndent ? "709" : null, Left = indentLeft > 0 ? indentLeft.ToString() : null });
-        if (align is { } a) props.Append(new Justification { Val = a });
-
-        var runProps = new RunProperties(
-            new RunFonts { Ascii = "Times New Roman", HighAnsi = "Times New Roman", ComplexScript = "Times New Roman" });
-        if (bold) runProps.Append(new Bold());
-        runProps.Append(new FontSize { Val = size.ToString() });
-        runProps.Append(new Languages { Val = "bg-BG" });
-
-        return new Paragraph(props, new Run(runProps, new Text(text) { Space = SpaceProcessingModeValues.Preserve }));
-    }
-
-    private static Paragraph Rule() => new(new ParagraphProperties(
-        new ParagraphBorders(new BottomBorder { Val = BorderValues.Single, Size = 12, Space = 1, Color = "1F4E79" }),
-        new SpacingBetweenLines { After = "120" }));
 }

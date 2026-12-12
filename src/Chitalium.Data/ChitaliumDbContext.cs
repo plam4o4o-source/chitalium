@@ -17,6 +17,7 @@ public class ChitaliumDbContext(DbContextOptions<ChitaliumDbContext> options) : 
     public DbSet<Setting> Settings => Set<Setting>();
     public DbSet<NumberCounter> Counters => Set<NumberCounter>();
     public DbSet<UpdateHistoryEntry> UpdateHistory => Set<UpdateHistoryEntry>();
+    public DbSet<InventoryItem> Inventory => Set<InventoryItem>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -52,6 +53,13 @@ public class ChitaliumDbContext(DbContextOptions<ChitaliumDbContext> options) : 
             e.HasIndex(x => x.Index).IsUnique();
             e.Ignore(x => x.RetentionText);
             e.Ignore(x => x.Display);
+        });
+        b.Entity<InventoryItem>(e =>
+        {
+            e.HasIndex(x => x.InventoryNumber).IsUnique();
+            e.HasIndex(x => x.Category);
+            e.Ignore(x => x.TotalValue);
+            e.Ignore(x => x.IsWrittenOff);
         });
         b.Entity<User>().HasIndex(x => x.UserName).IsUnique();
         b.Entity<Setting>().HasKey(x => x.Key);

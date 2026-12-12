@@ -196,3 +196,38 @@ public class UpdateHistoryEntry : Entity
     public UpdateHistoryStatus Status { get; set; }
     public string? Message { get; set; }
 }
+
+/// <summary>Позиция от инвентарната книга на имуществото (техника, обзавеждане, инструменти и др.).</summary>
+public class InventoryItem : Entity
+{
+    /// <summary>Инвентарен номер, напр. „ИНВ-0001“. Уникален.</summary>
+    public string InventoryNumber { get; set; } = "";
+    public string Name { get; set; } = "";
+    /// <summary>Група: Техника, Обзавеждане, Музикални инструменти, Носии и костюми…</summary>
+    public string Category { get; set; } = "";
+    /// <summary>Марка, модел, сериен номер, описание.</summary>
+    public string? Description { get; set; }
+    public int Quantity { get; set; } = 1;
+    public string Unit { get; set; } = "бр.";
+    /// <summary>Единична стойност в евро.</summary>
+    public decimal UnitPrice { get; set; }
+    public DateTime AcquiredOn { get; set; }
+    public InventorySource Source { get; set; }
+    /// <summary>Документ за придобиване: фактура, договор за дарение, протокол.</summary>
+    public string? AcquisitionDocument { get; set; }
+    /// <summary>Местонахождение: зала, кабинет, склад.</summary>
+    public string? Location { get; set; }
+    /// <summary>Материално отговорно лице.</summary>
+    public string? ResponsiblePerson { get; set; }
+    public InventoryStatus Status { get; set; }
+    public DateTime? WrittenOffOn { get; set; }
+    /// <summary>Основание за бракуване: № и дата на протокола, причина.</summary>
+    public string? WriteOffReason { get; set; }
+    public string? Notes { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+    public string SearchText { get; set; } = "";
+
+    public decimal TotalValue => UnitPrice * Quantity;
+    public bool IsWrittenOff => Status == InventoryStatus.WrittenOff;
+}

@@ -20,8 +20,85 @@ public partial class TemplateFieldValue(TemplateField field) : ObservableObject
 }
 
 public partial class GeneratorViewModel(IShell shell, ILogger<GeneratorViewModel> log, DocumentGenerator generator, DocumentService docs,
-    AttachmentService files, ContactService contacts, IAppPaths paths) : ViewModelBase(shell, log)
+    AttachmentService files, ContactService contacts, IAppPaths paths, ExternalDocumentService external, LetterheadService letterhead)
+    : ViewModelBase(shell, log)
 {
+    // ---------------------------------------------------------------- Готов документ (Word/PDF)
+
+    [ObservableProperty] private string? _externalFile;
+    [ObservableProperty] private bool _externalIncoming;
+    [ObservableProperty] private string _externalSubject = "";
+    [ObservableProperty] private string _externalCorrespondent = "";
+    [ObservableProperty] private Contact? _externalContact;
+
+    public string ExternalFileName => ExternalFile is null ? "Не е избран файл" : Path.GetFileName(ExternalFile);
+    public bool HasExternalFile => ExternalFile is not null;
+    public string LetterheadText => letterhead.Exists ? "Документите се създават върху вашата бланка." : "Използва се вградената бланка (може да заредите своя в Настройки).";
+
+    partial void OnExternalFileChanged(string? value)
+    {
+        OnPropertyChanged(nameof(ExternalFileName));
+        OnPropertyChanged(nameof(HasExternalFile));
+        if (value is not null && ExternalSubject.Length == 0) ExternalSubject = Path.GetFileNameWithoutExtension(value);
+    }
+
+    partial void OnExternalContactChanged(Contact? value)
+    {
+        if (value is not null) ExternalCorrespondent = value.Name;
+    }
+
+    [RelayCommand]
+    private void PickExternal()
+    {
+        var f = Dialogs.OpenFile("Word и PDF (*.docx;*.pdf)|*.docx;*.pdf", "Изберете готовия документ");
+        if (f is not null) ExternalFile = f;
+    }
+
+    /// <summary>Плъзгане на файл върху картата.</summary>
+    public void DropExternal(string file)
+    {
+        if (DocumentStamper.IsSupported(file)) ExternalFile = file;
+        else Dialogs.Warn("Номер може да се впише в документи Word (.docx) и PDF.");
+    }
+
+    [RelayCommand]
+    private async Task RegisterExternalAsync()
+    {
+        if (ExternalFile is null)
+        {
+            Dialogs.Warn("Изберете документа (Word или PDF).");
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(ExternalCorrespondent))
+        {
+            Dialogs.Warn(ExternalIncoming ? "Въведете подателя." : "Въведете получателя.");
+            return;
+        }
+        ExternalRegistration? result = null;
+        await RunAsync(async () => result = await external.RegisterAsync(ExternalFile, new Document
+        {
+            Direction = ExternalIncoming ? DocumentDirection.Incoming : DocumentDirection.Outgoing,
+            Subject = ExternalSubject.Trim(),
+            Correspondent = ExternalCorrespondent.Trim(),
+            ContactId = ExternalContact?.Id
+        }));
+        if (result is null) return;
+
+        if (result.StampedFile is null)
+        {
+            Dialogs.Warn(result.Message!, "Номерът не е вписан");
+            return;
+        }
+        if (result.Message is not null) Dialogs.Warn(result.Message, "Електронен подпис");
+        Shell.Toast($"Документът е регистриран с № {result.Document.RegIndex} и номерът е вписан.");
+        ExternalFile = null;
+        ExternalSubject = "";
+        ExternalCorrespondent = "";
+        ExternalContact = null;
+        LoadRecent();
+        Dialogs.OpenPath(result.StampedFile);
+    }
+
     public override string Title => "Генериране на официални документи";
     public IReadOnlyList<DocumentTemplate> Templates => DocumentGenerator.Templates;
     public ObservableCollection<TemplateFieldValue> Fields { get; } = [];
@@ -121,7 +198,8 @@ public partial class GeneratorViewModel(IShell shell, ILogger<GeneratorViewModel
     {
         RecentFiles.Clear();
         if (!Directory.Exists(paths.GeneratedDir)) return;
-        foreach (var f in new DirectoryInfo(paths.GeneratedDir).GetFiles("*.docx").OrderByDescending(f => f.LastWriteTime).Take(12))
+        foreach (var f in new DirectoryInfo(paths.GeneratedDir).EnumerateFiles().Where(f => f.Extension is ".docx" or ".pdf")
+                     .OrderByDescending(f => f.LastWriteTime).Take(12))
             RecentFiles.Add(f.FullName);
     }
 }

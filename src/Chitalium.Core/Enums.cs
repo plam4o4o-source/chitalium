@@ -17,6 +17,10 @@ public enum UserRole { Reader = 0, Clerk = 1, Administrator = 2 }
 
 public enum UpdateChannel { Stable = 0, Beta = 1 }
 
+public enum InventoryStatus { InUse = 0, InStorage = 1, InRepair = 2, WrittenOff = 3 }
+
+public enum InventorySource { Purchase = 0, Donation = 1, Project = 2, Other = 3 }
+
 public enum UpdateHistoryStatus { Checked = 0, Downloaded = 1, Installed = 2, Failed = 3, RolledBack = 4 }
 
 /// <summary>Български наименования на изброимите типове за показване в интерфейса и справките.</summary>
@@ -41,6 +45,22 @@ public static class EnumText
         DeliveryMethod.InPerson => "На ръка",
         DeliveryMethod.SecureEDelivery => "ССЕВ (е-връчване)",
         _ => "Друго"
+    };
+
+    public static string Text(this InventoryStatus v) => v switch
+    {
+        InventoryStatus.InUse => "В употреба",
+        InventoryStatus.InStorage => "На склад",
+        InventoryStatus.InRepair => "В ремонт",
+        _ => "Бракуван",
+    };
+
+    public static string Text(this InventorySource v) => v switch
+    {
+        InventorySource.Purchase => "Покупка",
+        InventorySource.Donation => "Дарение",
+        InventorySource.Project => "По проект",
+        _ => "Друго",
     };
 
     public static string Text(this ContactType v) => v switch

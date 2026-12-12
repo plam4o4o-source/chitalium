@@ -10,6 +10,7 @@
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="DocumentFormat.OpenXml" />
+    <PackageReference Include="PDFsharp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Chitalium.Core\Chitalium.Core.csproj" />

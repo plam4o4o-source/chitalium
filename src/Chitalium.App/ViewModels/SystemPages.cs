@@ -13,7 +13,8 @@ namespace Chitalium.App.ViewModels;
 
 // ---------------------------------------------------------------- Настройки
 
-public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> log, SettingsService settings, IAppPaths paths, AppInfo app)
+public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> log, SettingsService settings, IAppPaths paths, AppInfo app,
+    Chitalium.Reports.LetterheadService letterhead)
     : ViewModelBase(shell, log)
 {
     private string _loaded = "";
@@ -48,6 +49,60 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
         OrgHeadTitle = o.HeadTitle;
         _loaded = State;
         IsDark = ThemeManager.Current == ThemeManager.Dark;
+        RefreshLetterhead();
+    }
+
+    // ---------------------------------------------------------------- Бланка
+
+    public bool HasLetterhead => letterhead.Exists;
+
+    public string LetterheadStatus => letterhead.Modified is { } m
+        ? $"Използва се вашата бланка (последна промяна {m:dd.MM.yyyy HH:mm})."
+        : "Използва се вградената бланка (наименование и контакти на организацията). Заредете своя бланка от Word, за да добавите лого.";
+
+    private void RefreshLetterhead()
+    {
+        OnPropertyChanged(nameof(HasLetterhead));
+        OnPropertyChanged(nameof(LetterheadStatus));
+    }
+
+    [RelayCommand]
+    private async Task ImportLetterheadAsync()
+    {
+        var file = Dialogs.OpenFile("Документ на Word (*.docx;*.dotx)|*.docx;*.dotx", "Изберете бланката");
+        if (file is null) return;
+        if (letterhead.Exists && !Dialogs.Confirm("Текущата бланка ще бъде заменена. Продължаване?", "Бланка", yes: "Замени")) return;
+        await RunAsync(() => letterhead.ImportAsync(file), "Бланката е заредена.");
+        RefreshLetterhead();
+    }
+
+    [RelayCommand]
+    private async Task CreateLetterheadAsync()
+    {
+        if (letterhead.Exists && !Dialogs.Confirm("Текущата бланка ще бъде заменена с нова, създадена от данните на организацията. Продължаване?",
+                "Бланка", danger: true, yes: "Замени")) return;
+        if (await RunAsync(() => letterhead.CreateFromOrganizationAsync()))
+        {
+            RefreshLetterhead();
+            Dialogs.Info("Бланката е създадена и ще се отвори в Word. Добавете логото си в горния колонтитул (Вмъкване → Картина), " +
+                         "запишете файла и го затворете – промените се използват веднага.", "Бланка");
+            Dialogs.OpenPath(letterhead.FilePath);
+        }
+    }
+
+    [RelayCommand]
+    private void EditLetterhead()
+    {
+        if (!letterhead.Exists) return;
+        Dialogs.OpenPath(letterhead.FilePath);
+    }
+
+    [RelayCommand]
+    private async Task RemoveLetterheadAsync()
+    {
+        if (!Dialogs.Confirm("Бланката ще бъде премахната и документите ще се създават с вградената бланка.", "Бланка", danger: true, yes: "Премахни")) return;
+        await RunAsync(() => letterhead.RemoveAsync(), "Бланката е премахната.");
+        RefreshLetterhead();
     }
 
     [RelayCommand]

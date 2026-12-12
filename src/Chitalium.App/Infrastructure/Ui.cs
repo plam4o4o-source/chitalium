@@ -77,6 +77,8 @@ public sealed class EnumTextConverter : IValueConverter
         DeliveryMethod v => v.Text(),
         ContactType v => v.Text(),
         ReceiptStatus v => v.Text(),
+        InventoryStatus v => v.Text(),
+        InventorySource v => v.Text(),
         TaskState v => v.Text(),
         UserRole v => v.Text(),
         UpdateChannel v => v.Text(),

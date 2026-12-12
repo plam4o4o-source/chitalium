@@ -11,7 +11,8 @@ namespace Chitalium.Reports;
 
 public enum ReportKind
 {
-    IncomingRegister, OutgoingRegister, ByCaseFile, ByCorrespondent, Overdue, Receipts, Tasks, MonthlySummary, AuditLog
+    IncomingRegister, OutgoingRegister, ByCaseFile, ByCorrespondent, Overdue, Receipts, Tasks, MonthlySummary, AuditLog,
+    Inventory, InventoryByCategory, InventoryWrittenOff
 }
 
 public record ReportDefinition(ReportKind Kind, string Title, string Description, bool UsesPeriod = true);
@@ -42,6 +43,9 @@ public class ReportService(IDbFactory dbFactory, SettingsService settings, ICloc
         new(ReportKind.Tasks, "Резолюции и задачи", "Задачи, изпълнители, срокове и състояние"),
         new(ReportKind.MonthlySummary, "Обобщение по месеци", "Брой регистрирани документи по месеци"),
         new(ReportKind.AuditLog, "История на действията", "Журнал на действията на потребителите"),
+        new(ReportKind.Inventory, "Инвентарна книга", "Всички активи на отчет с местонахождение, отговорно лице и стойност", false),
+        new(ReportKind.InventoryByCategory, "Имущество по групи", "Брой и стойност на активите по групи", false),
+        new(ReportKind.InventoryWrittenOff, "Бракувани активи", "Активи, бракувани през периода, с основанието"),
     ];
 
     public async Task<ReportTable> BuildAsync(ReportKind kind, DateTime from, DateTime to)
@@ -149,6 +153,39 @@ public class ReportService(IDbFactory dbFactory, SettingsService settings, ICloc
                 t.Rows.Add(["ОБЩО", totalInc.ToString(), (docs.Count - totalInc).ToString(), docs.Count.ToString()]);
                 return t;
             }
+            case ReportKind.Inventory:
+            {
+                var t = T("Инв. №", "Наименование", "Група", "Описание", "К-во", "Мярка", "Ед. стойност (€)", "Стойност (€)",
+                    "Придобит", "Начин", "Документ", "Местонахождение", "МОЛ", "Състояние");
+                var items = (await db.Inventory.AsNoTracking().Where(i => i.Status != InventoryStatus.WrittenOff).ToListAsync())
+                    .OrderBy(i => InventoryService.NumberKey(i.InventoryNumber)).ThenBy(i => i.InventoryNumber, StringComparer.Ordinal).ToList();
+                foreach (var i in items)
+                    t.Rows.Add([i.InventoryNumber, i.Name, i.Category, i.Description ?? "", i.Quantity.ToString(CultureInfo.InvariantCulture), i.Unit,
+                        Money(i.UnitPrice), Money(i.TotalValue), D(i.AcquiredOn), i.Source.Text(), i.AcquisitionDocument ?? "", i.Location ?? "",
+                        i.ResponsiblePerson ?? "", i.Status.Text()]);
+                t.Rows.Add(["ОБЩО", $"{items.Count} позиции", "", "", items.Sum(i => i.Quantity).ToString(CultureInfo.InvariantCulture), "", "",
+                    Money(items.Sum(i => i.TotalValue)), "", "", "", "", "", ""]);
+                return t;
+            }
+            case ReportKind.InventoryByCategory:
+            {
+                var t = T("Група", "Позиции", "Количество", "Стойност (€)");
+                var items = await db.Inventory.AsNoTracking().Where(i => i.Status != InventoryStatus.WrittenOff).ToListAsync();
+                foreach (var g in items.GroupBy(i => i.Category).OrderByDescending(g => g.Sum(i => i.TotalValue)))
+                    t.Rows.Add([g.Key, g.Count().ToString(CultureInfo.InvariantCulture), g.Sum(i => i.Quantity).ToString(CultureInfo.InvariantCulture), Money(g.Sum(i => i.TotalValue))]);
+                t.Rows.Add(["ОБЩО", items.Count.ToString(CultureInfo.InvariantCulture), items.Sum(i => i.Quantity).ToString(CultureInfo.InvariantCulture), Money(items.Sum(i => i.TotalValue))]);
+                return t;
+            }
+            case ReportKind.InventoryWrittenOff:
+            {
+                var t = T("Инв. №", "Наименование", "Група", "К-во", "Стойност (€)", "Придобит", "Бракуван", "Основание");
+                var items = (await db.Inventory.AsNoTracking().Where(i => i.Status == InventoryStatus.WrittenOff).ToListAsync())
+                    .Where(i => i.WrittenOffOn >= from && i.WrittenOffOn < toExclusive).OrderBy(i => i.WrittenOffOn).ToList();
+                foreach (var i in items)
+                    t.Rows.Add([i.InventoryNumber, i.Name, i.Category, i.Quantity.ToString(CultureInfo.InvariantCulture), Money(i.TotalValue),
+                        D(i.AcquiredOn), D(i.WrittenOffOn), i.WriteOffReason ?? ""]);
+                return t;
+            }
             default:
             {
                 var t = T("Дата и час", "Потребител", "Действие", "Подробности");
@@ -180,6 +217,12 @@ public class ReportService(IDbFactory dbFactory, SettingsService settings, ICloc
             var text = table.Rows[r][c];
             var cell = ws.Cell(6 + r, c + 1);
             if (int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) cell.Value = n;
+            else if (text.Contains(',') && decimal.TryParse(text, NumberStyles.Number, Bg, out var money))
+            {
+                // Суми („1 234,56“) – като числа, за да могат да се сумират в Excel.
+                cell.Value = money;
+                cell.Style.NumberFormat.Format = "#,##0.00";
+            }
             else cell.Value = text;
         }
         if (table.Rows.Count > 0)
@@ -236,6 +279,8 @@ public class ReportService(IDbFactory dbFactory, SettingsService settings, ICloc
         // UTF-8 с BOM и разделител „;“ – отваря се директно в Excel с български настройки.
         File.WriteAllText(file, sb.ToString(), new UTF8Encoding(true));
     }
+
+    public static string Money(decimal v) => v.ToString("N2", Bg);
 
     private static string D(DateTime? d) => d?.ToString("dd.MM.yyyy") ?? "";
     private static string Join(string? a, string b) => string.Join(" / ", new[] { a, b }.Where(s => !string.IsNullOrWhiteSpace(s)));

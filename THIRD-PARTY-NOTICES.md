@@ -16,6 +16,8 @@ CHITALIUM използва следните компоненти с отворе
 | RBush.Signed | 4.0.0 | MIT | viceroypenguin |
 | SixLabors.Fonts | 1.0.0 | Apache-2.0 | Six Labors |
 | Newtonsoft.Json | 13.0.4 | MIT | James Newton-King |
+| PDFsharp | 6.2.4 | MIT | empira Software GmbH |
+| System.Security.Cryptography.Pkcs | 10.0.16 | MIT | .NET Foundation and Contributors |
 
 Пълните текстове на лицензите:
 
