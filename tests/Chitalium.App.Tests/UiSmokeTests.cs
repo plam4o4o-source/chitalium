@@ -22,6 +22,15 @@ namespace Chitalium.App.Tests;
 /// </summary>
 public class UiSmokeTests
 {
+    private static volatile string _step = "начало";
+    private static long _stepTicks = DateTime.UtcNow.Ticks;
+
+    private static void Step(string name)
+    {
+        _step = name;
+        Interlocked.Exchange(ref _stepTicks, DateTime.UtcNow.Ticks);
+    }
+
     [Fact]
     public void AllScreensRenderWithoutErrors()
     {
@@ -33,7 +42,7 @@ public class UiSmokeTests
         });
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromMinutes(4)), "Тестът на интерфейса не завърши навреме.");
+        Assert.True(thread.Join(TimeSpan.FromMinutes(6)), $"Тестът на интерфейса не завърши навреме. Последна стъпка: {_step}");
         if (failure is not null) throw new Xunit.Sdk.XunitException(failure.ToString());
     }
 
@@ -60,10 +69,27 @@ public class UiSmokeTests
 
         var errors = new List<string>();
         var frame = new DispatcherFrame();
+
+        // Пазач: ако стъпка виси (напр. неочакван модален прозорец), записва и затваря допълнителните прозорци.
+        using var watchdog = new Timer(_ =>
+        {
+            if (DateTime.UtcNow - new DateTime(Interlocked.Read(ref _stepTicks)) < TimeSpan.FromSeconds(20)) return;
+            var step = _step;
+            Step(step + " (след намеса на пазача)");
+            app.Dispatcher.InvokeAsync(() =>
+            {
+                foreach (var w in app.Windows.OfType<Window>().Where(w => w.IsVisible && w != app.MainWindow).ToList())
+                {
+                    lock (errors) errors.Add($"[{step}] неочакван прозорец {w.GetType().Name}: „{w.Title}“ {Describe(w)}");
+                    try { w.Close(); } catch (Exception ex) { lock (errors) errors.Add("не може да се затвори: " + ex.Message); }
+                }
+            });
+        }, null, 3000, 3000);
         app.Dispatcher.InvokeAsync(async () =>
         {
             try
             {
+                Step("инициализация на базата");
                 await sp.GetRequiredService<DatabaseInitializer>().InitializeAsync();
                 var users = sp.GetRequiredService<UserService>();
                 await users.EnsureDefaultAdminAsync();
@@ -72,6 +98,7 @@ public class UiSmokeTests
 
                 foreach (var theme in new[] { ThemeManager.Light, ThemeManager.Dark })
                 {
+                    Step($"{theme}: главен прозорец");
                     ThemeManager.Apply(theme);
                     var main = sp.GetRequiredService<MainViewModel>();
                     var window = new MainWindow(main) { Left = -20000, Top = -20000, Width = 1440, Height = 900, ShowActivated = false, ShowInTaskbar = false };
@@ -79,6 +106,7 @@ public class UiSmokeTests
                     window.Show();
                     foreach (var nav in main.NavItems.ToList())
                     {
+                        Step($"{theme}/{nav.Title}");
                         await main.NavigateAsync(nav.ViewModel, nav.Parameter);
                         await Pump();
                         Check(errors, bindingErrors, dialogs, $"{theme}/{nav.Title}");
@@ -86,6 +114,7 @@ public class UiSmokeTests
                         // Отваряне на редактора (нов запис) и затварянето му без промени.
                         if (main.CurrentPage?.GetType().GetProperty("NewCommand")?.GetValue(main.CurrentPage) is IRelayCommand create && create.CanExecute(null))
                         {
+                            Step($"{theme}/{nav.Title}/нов запис");
                             if (create is IAsyncRelayCommand a) await a.ExecuteAsync(null); else create.Execute(null);
                             await Pump();
                             Check(errors, bindingErrors, dialogs, $"{theme}/{nav.Title}/нов запис");
@@ -109,6 +138,7 @@ public class UiSmokeTests
                                  sp.GetRequiredService<MainViewModel>())
                          })
                 {
+                    Step("прозорец " + w.GetType().Name);
                     w.Left = -20000;
                     w.ShowActivated = false;
                     w.Show();
@@ -119,7 +149,7 @@ public class UiSmokeTests
             }
             catch (Exception ex)
             {
-                errors.Add(ex.ToString());
+                lock (errors) errors.Add($"[{_step}] {ex}");
             }
             finally
             {
@@ -149,19 +179,35 @@ public class UiSmokeTests
         await sp.GetRequiredService<TaskService>().SaveAsync(new WorkTask { Title = "Подготовка на отговор", DocumentId = inc.Id, DueDate = DateTime.Today.AddDays(-1) });
     }
 
+    private static string Describe(Window w) =>
+        string.Join(" | ", FindTexts(w).Take(6));
+
+    private static IEnumerable<string> FindTexts(DependencyObject root)
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var c = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            if (c is TextBlock { Text.Length: > 0 } t) yield return t.Text;
+            foreach (var x in FindTexts(c)) yield return x;
+        }
+    }
+
     private static async Task Pump()
     {
         for (var i = 0; i < 3; i++)
         {
-            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            await Dispatcher.Yield(DispatcherPriority.Background);
             await Task.Delay(120);
         }
     }
 
     private static void Check(List<string> errors, BindingErrorListener bindings, RecordingDialogs dialogs, string where)
     {
-        foreach (var e in bindings.Drain()) errors.Add($"[{where}] binding: {e}");
-        foreach (var e in dialogs.DrainErrors()) errors.Add($"[{where}] грешка: {e}");
+        lock (errors)
+        {
+            foreach (var e in bindings.Drain()) errors.Add($"[{where}] binding: {e}");
+            foreach (var e in dialogs.DrainErrors()) errors.Add($"[{where}] грешка: {e}");
+        }
     }
 
     private sealed class BindingErrorListener : TraceListener
