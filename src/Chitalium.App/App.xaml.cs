@@ -41,7 +41,7 @@ public partial class App : Application
                  {
                      typeof(AuditService), typeof(UserService), typeof(SettingsService), typeof(DocumentService), typeof(AttachmentService),
                      typeof(ContactService), typeof(InventoryService), typeof(ReceiptService), typeof(TaskService), typeof(ReminderService), typeof(CaseFileService),
-                     typeof(DashboardService), typeof(BackupService), typeof(DatabaseInitializer), typeof(ReportService), typeof(DocumentGenerator), typeof(LetterheadService), typeof(DocumentStamper), typeof(ExternalDocumentService),
+                     typeof(DashboardService), typeof(BackupService), typeof(BackupMirrorService), typeof(DatabaseInitializer), typeof(ReportService), typeof(DocumentGenerator), typeof(LetterheadService), typeof(DocumentStamper), typeof(ExternalDocumentService),
                      typeof(GitHubReleaseClient), typeof(UpdateManager), typeof(ToastHost)
                  })
             sc.AddSingleton(t);
@@ -184,6 +184,25 @@ public partial class App : Application
             {
                 _log!.LogError(ex, "Автоматичното резервно копие е неуспешно");
                 sp.GetRequiredService<ToastHost>().Show("Автоматичното резервно копие е неуспешно: " + ex.Message, ToastKind.Warning);
+            }
+
+            // Копие извън компютъра: синхронизира се при всяко стартиране (ако носителят е включен).
+            var mirror = sp.GetRequiredService<BackupMirrorService>();
+            try
+            {
+                await mirror.SyncAsync();
+            }
+            catch (MirrorUnavailableException)
+            {
+                var status = await mirror.GetStatusAsync();
+                if (status.Overdue)
+                    sp.GetRequiredService<ToastHost>().Show(status.LastSuccess is { } last
+                        ? $"Копието извън компютъра не е обновявано от {status.DaysSinceSuccess} дни (последно {last:dd.MM.yyyy}). Включете USB паметта или проверете папката в „Резервни копия“."
+                        : "Копието извън компютъра още не е създадено. Включете USB паметта или проверете папката в „Резервни копия“.", ToastKind.Warning);
+            }
+            catch (Exception ex)
+            {
+                _log!.LogError(ex, "Копието извън компютъра е неуспешно");
             }
         });
         updates.StartPeriodicChecks();

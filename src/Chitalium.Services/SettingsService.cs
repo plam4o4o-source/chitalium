@@ -23,6 +23,11 @@ public static class SettingKeys
     public const string BackupIntervalDays = "backup.intervalDays";
     public const string BackupKeep = "backup.keep";
     public const string BackupLastAuto = "backup.lastAuto";
+    /// <summary>Папка за копие извън компютъра (USB, мрежова папка, OneDrive).</summary>
+    public const string BackupMirrorDir = "backup.mirror.dir";
+    public const string BackupMirrorKeep = "backup.mirror.keep";
+    public const string BackupMirrorLast = "backup.mirror.last";
+    public const string BackupMirrorError = "backup.mirror.error";
     public const string UpdateOwner = "update.owner";
     public const string UpdateRepo = "update.repo";
     public const string UpdateChannel = "update.channel";

@@ -221,7 +221,8 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
 
 // ---------------------------------------------------------------- Резервни копия
 
-public partial class BackupViewModel(IShell shell, ILogger<BackupViewModel> log, BackupService backups, SettingsService settings, IAppPaths paths)
+public partial class BackupViewModel(IShell shell, ILogger<BackupViewModel> log, BackupService backups, SettingsService settings, IAppPaths paths,
+    BackupMirrorService mirror)
     : ViewModelBase(shell, log)
 {
     public override string Title => "Резервни копия";
@@ -237,8 +238,93 @@ public partial class BackupViewModel(IShell shell, ILogger<BackupViewModel> log,
     [ObservableProperty] private string? _integrity;
     [ObservableProperty] private bool _integrityOk = true;
 
+    // Копие извън компютъра
+    [ObservableProperty] private string _mirrorFolder = "";
+    [ObservableProperty] private int _mirrorKeep = 10;
+    [ObservableProperty] private string _mirrorStatus = "";
+    [ObservableProperty] private bool _mirrorOk;
+    [ObservableProperty] private bool _mirrorConfigured;
+    public string? MirrorWarning => mirror.Warning(MirrorFolder);
+
+    partial void OnMirrorFolderChanged(string value) => OnPropertyChanged(nameof(MirrorWarning));
+
+    private async Task LoadMirrorAsync()
+    {
+        var st = await mirror.GetStatusAsync();
+        MirrorFolder = st.Folder ?? "";
+        MirrorKeep = await settings.GetIntAsync(SettingKeys.BackupMirrorKeep, 10);
+        MirrorConfigured = st.Configured;
+        MirrorOk = st.Configured && st.LastError is null && !st.Overdue;
+        MirrorStatus = !st.Configured ? "Не е настроено. Резервните копия са само на този диск."
+            : st.LastError is { } e ? e + (st.LastSuccess is { } l ? $" Последно успешно: {l:dd.MM.yyyy HH:mm}." : "")
+            : st.LastSuccess is { } last ? $"Последно синхронизиране: {last:dd.MM.yyyy HH:mm}."
+            : "Още не е синхронизирано.";
+    }
+
+    [RelayCommand]
+    private void PickMirrorFolder()
+    {
+        if (Dialogs.PickFolder("Папка за копие извън компютъра (USB памет, външен диск, мрежова папка, OneDrive)") is { } f) MirrorFolder = f;
+    }
+
+    [RelayCommand]
+    private async Task SaveMirrorAsync()
+    {
+        if (!IsAdmin)
+        {
+            Dialogs.Warn("Само администратор може да променя настройките за резервни копия.");
+            return;
+        }
+        if (MirrorWarning is { } w && !Dialogs.Confirm(w + "\n\nДа бъде ли запазена въпреки това?", "Копие извън компютъра")) return;
+        if (await RunAsync(() => mirror.SetFolderAsync(MirrorFolder, MirrorKeep)))
+        {
+            if (!string.IsNullOrWhiteSpace(MirrorFolder)) await SyncMirrorAsync();
+            else
+            {
+                Shell.Toast("Копието извън компютъра е изключено.");
+                await LoadMirrorAsync();
+            }
+        }
+    }
+
+    [RelayCommand]
+    private async Task SyncMirrorAsync()
+    {
+        MirrorResult? r = null;
+        try
+        {
+            IsBusy = true;
+            r = await mirror.SyncAsync();
+        }
+        catch (MirrorUnavailableException ex)
+        {
+            Dialogs.Warn(ex.Message, "Копие извън компютъра");
+        }
+        catch (Exception ex)
+        {
+            Dialogs.Error(ErrorText.Describe(ex));
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+        if (r is not null)
+            Shell.Toast(r.BackupsCopied + r.AttachmentsCopied == 0
+                ? "Копието извън компютъра е актуално."
+                : $"Копирани: {r.BackupsCopied} резервни копия и {r.AttachmentsCopied} прикачени файла.");
+        await LoadMirrorAsync();
+    }
+
+    [RelayCommand]
+    private void OpenMirrorFolder()
+    {
+        if (!string.IsNullOrWhiteSpace(MirrorFolder))
+            Dialogs.OpenPath(Directory.Exists(Path.Combine(MirrorFolder, BackupMirrorService.FolderName)) ? Path.Combine(MirrorFolder, BackupMirrorService.FolderName) : MirrorFolder);
+    }
+
     public override async Task OnNavigatedToAsync(object? parameter)
     {
+        await LoadMirrorAsync();
         AutoBackup = await settings.GetBoolAsync(SettingKeys.BackupAuto, true);
         IntervalDays = await settings.GetIntAsync(SettingKeys.BackupIntervalDays, 1);
         Keep = await settings.GetIntAsync(SettingKeys.BackupKeep, 30);
@@ -260,6 +346,7 @@ public partial class BackupViewModel(IShell shell, ILogger<BackupViewModel> log,
         {
             Load();
             Shell.Toast($"Създадено е резервно копие ({info!.SizeText}).");
+            if (MirrorConfigured) await SyncMirrorAsync();
         }
     }
 

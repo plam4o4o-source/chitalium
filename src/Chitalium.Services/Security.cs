@@ -49,6 +49,12 @@ public static class Hashing
 {
     public static string Sha256Hex(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
+    public static string Sha256File(string path)
+    {
+        using var s = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(s));
+    }
+
     public static async Task<string> Sha256FileAsync(string path, CancellationToken ct = default)
     {
         await using var s = File.OpenRead(path);

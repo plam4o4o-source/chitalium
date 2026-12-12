@@ -110,9 +110,15 @@ public class VelopackUpdateBackend(GitHubReleaseClient github, ILogger<VelopackU
         }
     }
 
-    public async Task VerifyAsync(UpdateSettings settings, ReleaseInfo release, CancellationToken ct)
+    public Task VerifyAsync(UpdateSettings settings, ReleaseInfo release, CancellationToken ct) =>
+        VerifyDownloadedAsync((UpdateInfo)release.Native!, log, ct);
+
+    /// <summary>
+    /// Проверка на изтегления пакет – общата за програмата и за теста на реално обновяване в CI.
+    /// Отхвърленият пакет се изтрива, иначе Velopack го намира на диска и не го изтегля отново.
+    /// </summary>
+    public static async Task VerifyDownloadedAsync(UpdateInfo update, ILogger log, CancellationToken ct)
     {
-        var update = (UpdateInfo)release.Native!;
         var asset = update.TargetFullRelease;
         var packagesDir = VelopackLocator.Current.PackagesDir ?? "";
         var path = Path.Combine(packagesDir, asset.FileName);
@@ -124,17 +130,16 @@ public class VelopackUpdateBackend(GitHubReleaseClient github, ILogger<VelopackU
         try
         {
             await PackageIntegrity.VerifyAsync(path, new PackageIntegrity.Part(path, asset.SHA256, asset.SHA1), deltas, ct);
-            VerifySignature(path);
+            VerifySignature(path, log);
         }
         catch (UpdateIntegrityException)
         {
-            // Отхвърленият пакет се изтрива – иначе Velopack го намира на диска и не го изтегля отново.
-            TryDelete(path);
+            TryDelete(path, log);
             throw;
         }
     }
 
-    private void TryDelete(string path)
+    private static void TryDelete(string path, ILogger log)
     {
         try
         {
@@ -150,7 +155,7 @@ public class VelopackUpdateBackend(GitHubReleaseClient github, ILogger<VelopackU
     /// Ако работещата програма е с цифров подпис, новата версия трябва да е валидно подписана от същия издател.
     /// При неподписано разпространение проверката се пропуска (остава проверката на контролната сума).
     /// </summary>
-    private void VerifySignature(string packagePath)
+    private static void VerifySignature(string packagePath, ILogger log)
     {
         if (!OperatingSystem.IsWindows()) return;
         var currentExe = Environment.ProcessPath;

@@ -12,6 +12,13 @@ public static class Program
         // чието съдържание Velopack изтрива при деинсталиране и „поправка“.
         VelopackApp.Build().Run();
 
+        // Тест на реално обновяване в CI (без интерфейс): виж Chitalium.Updater.UpdateSelfTest.
+        if (args.Length == 4 && args[0] == Chitalium.Updater.UpdateSelfTest.Argument)
+        {
+            using var output = File.CreateText(args[3]);
+            return Chitalium.Updater.UpdateSelfTest.RunAsync(args[1], args[2], output).GetAwaiter().GetResult();
+        }
+
         var app = new App();
         app.InitializeComponent();
         return app.Run();

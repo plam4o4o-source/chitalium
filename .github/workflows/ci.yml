@@ -83,6 +83,75 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "vpk pack завърши с грешка." }
           Get-ChildItem Releases | Format-Table Name, Length
 
+      # Истински цикъл на живот: инсталиране → обновяване (delta) → инсталиране отгоре → деинсталиране.
+      # След всяка стъпка данните трябва да са непокътнати (те са в %LOCALAPPDATA%\ChitaliumData, извън папката на програмата).
+      - name: Тест на реално обновяване и деинсталиране
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $verA = "1.0.0-ci.${{ github.run_number }}"
+          $verB = "1.0.1-ci.${{ github.run_number }}"
+          $root = Join-Path $env:LOCALAPPDATA 'Chitalium'
+          $data = Join-Path $env:LOCALAPPDATA 'ChitaliumData'
+          $db = Join-Path $data 'chitalium.db'
+          $sentinel = Join-Path $data 'Attachments\ci-sentinel.txt'
+          function Wait-Until([scriptblock]$cond, [int]$seconds, [string]$what) {
+            for ($i = 0; $i -lt $seconds; $i++) { if (& $cond) { return }; Start-Sleep 1 }
+            throw "Изтече времето: $what"
+          }
+          function Stop-App { Get-Process Chitalium -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2 }
+          function Assert-Data([string]$step) {
+            if (-not (Test-Path $db)) { throw "${step}: базата данни липсва!" }
+            if ((Get-Content $sentinel) -ne 'CI') { throw "${step}: прикаченият файл липсва!" }
+            Write-Host "✔ ${step}: данните са непокътнати"
+          }
+          function Installed-Version { ([xml](Get-Content (Join-Path $root 'current\sq.version'))).package.metadata.version }
+
+          # Инсталатор на версия A (vpk pack за B ще го презапише).
+          Copy-Item Releases\Chitalium-beta-Setup.exe setupA.exe
+          "Пробна версия B." | Set-Content notesB.md -Encoding UTF8
+          vpk pack --packId Chitalium --packVersion $verB --packDir publish --mainExe Chitalium.exe `
+            --packTitle CHITALIUM --packAuthors 'Пламен Христов' --icon src/Chitalium.App/Assets/chitalium.ico --channel beta --releaseNotes notesB.md -o Releases
+          if ($LASTEXITCODE -ne 0) { throw "vpk pack (B) завърши с грешка." }
+          if (-not (Get-ChildItem Releases -Filter "*$verB*-delta.nupkg")) { throw "Не е създаден delta пакет." }
+
+          # 1. Инсталиране на A и първо стартиране (създава базата данни).
+          Start-Process .\setupA.exe -ArgumentList '--silent' -Wait
+          if ((Installed-Version) -ne $verA) { throw "Инсталирана е $(Installed-Version), очаква се $verA" }
+          if (-not (Get-Process Chitalium -ErrorAction SilentlyContinue)) { Start-Process (Join-Path $root 'current\Chitalium.exe') }
+          Wait-Until { Test-Path $db } 90 'създаване на базата данни'
+          Start-Sleep 5
+          Stop-App
+          New-Item -ItemType Directory -Force (Split-Path $sentinel) | Out-Null
+          'CI' | Set-Content $sentinel
+          Assert-Data 'След инсталиране'
+
+          # 2. Обновяване A → B от самата програма (delta пакет + проверката от клиента).
+          $p = Start-Process (Join-Path $root 'current\Chitalium.exe') -ArgumentList '--self-test-update', (Resolve-Path Releases), 'beta', "$pwd\selftest.log" -Wait -PassThru
+          Get-Content selftest.log
+          if ($p.ExitCode -ne 0) { throw "Самотестът на обновяването завърши с код $($p.ExitCode)" }
+          Wait-Until { (Installed-Version) -eq $verB } 120 "прилагане на обновяването до $verB"
+          Assert-Data 'След обновяване'
+
+          # Новата версия стартира и не пада.
+          Start-Process (Join-Path $root 'current\Chitalium.exe')
+          Start-Sleep 15
+          if (-not (Get-Process Chitalium -ErrorAction SilentlyContinue)) { throw "Обновената програма не работи." }
+          Stop-App
+          Assert-Data 'След стартиране на новата версия'
+
+          # 3. Инсталиране отгоре („поправка“) – инсталаторът изчиства своята папка.
+          Start-Process Releases\Chitalium-beta-Setup.exe -ArgumentList '--silent' -Wait
+          Start-Sleep 5
+          Stop-App
+          Assert-Data 'След инсталиране отгоре'
+
+          # 4. Деинсталиране.
+          Start-Process (Join-Path $root 'Update.exe') -ArgumentList '--silent', 'uninstall' -Wait
+          Start-Sleep 3
+          if (Test-Path (Join-Path $root 'current\Chitalium.exe')) { throw "Програмата не е деинсталирана." }
+          Assert-Data 'След деинсталиране'
+
       # Инструментът за издаване на ключове – САМО за издателя, отделно от инсталатора на програмата.
       - name: CHITALIUM KeyGen
         run: dotnet publish tools/Chitalium.KeyGen/Chitalium.KeyGen.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o keygen
