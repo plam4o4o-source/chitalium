@@ -112,27 +112,38 @@ public class VelopackUpdateBackend(GitHubReleaseClient github, ILogger<VelopackU
 
     public async Task VerifyAsync(UpdateSettings settings, ReleaseInfo release, CancellationToken ct)
     {
-        var asset = ((UpdateInfo)release.Native!).TargetFullRelease;
-        var path = Path.Combine(VelopackLocator.Current.PackagesDir ?? "", asset.FileName);
+        var update = (UpdateInfo)release.Native!;
+        var asset = update.TargetFullRelease;
+        var packagesDir = VelopackLocator.Current.PackagesDir ?? "";
+        var path = Path.Combine(packagesDir, asset.FileName);
         if (!File.Exists(path)) throw new UpdateIntegrityException("Изтегленият пакет не е намерен: " + asset.FileName);
 
-        await using (var s = File.OpenRead(path))
+        var deltas = update.BaseRelease is null
+            ? []
+            : update.DeltasToTarget.Select(d => new PackageIntegrity.Part(Path.Combine(packagesDir, d.FileName), d.SHA256, d.SHA1)).ToList();
+        try
         {
-            if (!string.IsNullOrEmpty(asset.SHA256))
-            {
-                var actual = Convert.ToHexString(await SHA256.HashDataAsync(s, ct));
-                if (!actual.Equals(asset.SHA256, StringComparison.OrdinalIgnoreCase))
-                    throw new UpdateIntegrityException("SHA-256 на пакета не съвпада с публикуваната контролна сума.");
-            }
-            else if (!string.IsNullOrEmpty(asset.SHA1))
-            {
-                var actual = Convert.ToHexString(await SHA1.HashDataAsync(s, ct));
-                if (!actual.Equals(asset.SHA1, StringComparison.OrdinalIgnoreCase))
-                    throw new UpdateIntegrityException("SHA-1 на пакета не съвпада с публикуваната контролна сума.");
-            }
+            await PackageIntegrity.VerifyAsync(path, new PackageIntegrity.Part(path, asset.SHA256, asset.SHA1), deltas, ct);
+            VerifySignature(path);
         }
+        catch (UpdateIntegrityException)
+        {
+            // Отхвърленият пакет се изтрива – иначе Velopack го намира на диска и не го изтегля отново.
+            TryDelete(path);
+            throw;
+        }
+    }
 
-        VerifySignature(path);
+    private void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning(ex, "Отхвърленият пакет не може да бъде изтрит: {Path}", path);
+        }
     }
 
     /// <summary>

@@ -11,6 +11,11 @@ on:
       tag:
         description: 'Версия за публикуване от избрания клон (напр. v1.0.0)'
         required: true
+      delta:
+        description: 'Delta пакети (None = само пълен пакет; нужно, когато старите версии не могат да прилагат delta)'
+        type: choice
+        options: [BestSpeed, None]
+        default: BestSpeed
 
 permissions:
   contents: read   # версиите се качват в отделното публично хранилище с RELEASES_TOKEN
@@ -121,7 +126,8 @@ jobs:
             'pack', '--packId', 'Chitalium', '--packVersion', '${{ steps.ver.outputs.version }}',
             '--packDir', 'publish', '--mainExe', 'Chitalium.exe', '--packTitle', 'CHITALIUM',
             '--packAuthors', 'Пламен Христов', '--icon', 'src/Chitalium.App/Assets/chitalium.ico',
-            '--channel', '${{ steps.ver.outputs.channel }}', '--releaseNotes', 'release-notes.md', '-o', 'Releases'
+            '--channel', '${{ steps.ver.outputs.channel }}', '--releaseNotes', 'release-notes.md', '-o', 'Releases',
+            '--delta', $(if ('${{ inputs.delta }}') { '${{ inputs.delta }}' } else { 'BestSpeed' })
           )
           # Подписване с Authenticode – само ако е зададен таен ключ SIGN_PARAMS (параметри за signtool).
           if ($env:SIGN_PARAMS) { $vpkArgs += @('--signParams', $env:SIGN_PARAMS) }
