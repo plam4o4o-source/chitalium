@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Съществуващ таг за публикуване (напр. v1.0.0)'
+        description: 'Версия за публикуване от избрания клон (напр. v1.0.0)'
         required: true
 
 permissions:
@@ -38,9 +38,9 @@ jobs:
           if (-not $env:RELEASES_REPO) { throw "Не е зададена променливата RELEASES_REPO (Settings → Secrets and variables → Actions → Variables), напр. plam4o4o-source/chitalium-releases." }
           if (-not $env:RELEASES_TOKEN) { throw "Не е зададен таен ключ RELEASES_TOKEN – fine-grained токен с право Contents: Read and write само за $env:RELEASES_REPO." }
 
+      # При таг – кодът от тага; при ръчно стартиране – от избрания клон (тагът се създава в хранилището с версиите).
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
           fetch-depth: 0
 
       - uses: actions/setup-dotnet@v4
