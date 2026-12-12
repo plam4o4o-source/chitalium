@@ -41,11 +41,12 @@ public partial class App : Application
                  {
                      typeof(AuditService), typeof(UserService), typeof(SettingsService), typeof(DocumentService), typeof(AttachmentService),
                      typeof(ContactService), typeof(InventoryService), typeof(MemberService), typeof(MeetingService), typeof(ActivityService), typeof(ChitalishteDocuments), typeof(ReceiptService), typeof(TaskService), typeof(ReminderService), typeof(CaseFileService),
-                     typeof(DashboardService), typeof(BackupService), typeof(BackupMirrorService), typeof(DatabaseInitializer), typeof(ReportService), typeof(DocumentGenerator), typeof(LetterheadService), typeof(DocumentStamper), typeof(ExternalDocumentService),
+                     typeof(DashboardService), typeof(BackupService), typeof(BackupMirrorService), typeof(DatabaseInitializer), typeof(ReportService), typeof(DocumentGenerator), typeof(LetterheadService), typeof(CustomTemplateService), typeof(EmailImportService), typeof(EmailSender), typeof(DocumentStamper), typeof(ExternalDocumentService),
                      typeof(GitHubReleaseClient), typeof(UpdateManager), typeof(ToastHost)
                  })
             sc.AddSingleton(t);
         sc.AddSingleton<IUpdateBackend, VelopackUpdateBackend>();
+        sc.AddSingleton<ITextExtractor, TextExtractor>();
         sc.AddSingleton(new LicenseOptions(LicensingConfig.PublicKey));
         sc.AddSingleton<ILicenseStore, WindowsLicenseStore>();
         sc.AddSingleton<IMachineFingerprint, WindowsMachineFingerprint>();
@@ -205,6 +206,17 @@ public partial class App : Application
             catch (Exception ex)
             {
                 _log!.LogError(ex, "Копието извън компютъра е неуспешно");
+            }
+
+            // Търсене по съдържание: текстът на файловете, прикачени преди версия 1.6.
+            try
+            {
+                var indexed = await sp.GetRequiredService<AttachmentService>().IndexPendingAsync();
+                if (indexed > 0) _log!.LogInformation("Обработени за търсене по съдържание: {Count} файла", indexed);
+            }
+            catch (Exception ex)
+            {
+                _log!.LogError(ex, "Обработката на файловете за търсене е неуспешна");
             }
         });
         updates.StartPeriodicChecks();

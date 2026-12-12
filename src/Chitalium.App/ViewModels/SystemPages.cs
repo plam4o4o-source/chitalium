@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Windows;
 using Chitalium.App.Infrastructure;
 using Chitalium.Core;
@@ -14,7 +15,7 @@ namespace Chitalium.App.ViewModels;
 // ---------------------------------------------------------------- Настройки
 
 public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> log, SettingsService settings, IAppPaths paths, AppInfo app,
-    Chitalium.Reports.LetterheadService letterhead, AuditService audit)
+    Chitalium.Reports.LetterheadService letterhead, AuditService audit, Chitalium.Reports.EmailSender mail)
     : ViewModelBase(shell, log)
 {
     private string _loaded = "";
@@ -90,6 +91,67 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
         ReducedMotion = ThemeManager.ReadReducedMotion();
         _loadingLook = false;
         RefreshLetterhead();
+        await LoadMailAsync();
+    }
+
+    // ---------------------------------------------------------------- Имейл (SMTP)
+
+    public static IReadOnlyList<Option<Chitalium.Reports.MailSecurity>> MailSecurities { get; } =
+    [
+        new(Chitalium.Reports.MailSecurity.Auto, "Автоматично според порта"),
+        new(Chitalium.Reports.MailSecurity.StartTls, "STARTTLS (обикновено порт 587)"),
+        new(Chitalium.Reports.MailSecurity.SslOnConnect, "SSL/TLS (обикновено порт 465)")
+    ];
+
+    [ObservableProperty] private string _mailHost = "";
+    [ObservableProperty] private string _mailPort = "587";
+    [ObservableProperty] private Option<Chitalium.Reports.MailSecurity> _mailSecurity = MailSecurities[0];
+    [ObservableProperty] private string _mailUser = "";
+    [ObservableProperty] private string _mailFrom = "";
+    [ObservableProperty] private string _mailFromName = "";
+    [ObservableProperty] private string _mailStatus = "";
+    /// <summary>Нова парола от полето (празно = остава запазената).</summary>
+    public string MailPassword { get; set; } = "";
+    private string _storedMailPassword = "";
+
+    private async Task LoadMailAsync()
+    {
+        var m = await mail.LoadSettingsAsync();
+        MailHost = m.Host;
+        MailPort = m.Port.ToString(CultureInfo.InvariantCulture);
+        MailSecurity = MailSecurities.FirstOrDefault(o => o.Value == m.Security) ?? MailSecurities[0];
+        MailUser = m.User;
+        MailFrom = m.FromAddress;
+        MailFromName = m.FromName.Length > 0 ? m.FromName : OrgName;
+        _storedMailPassword = m.Password;
+        MailStatus = m.IsConfigured
+            ? $"Настроено: документите се изпращат от {m.FromAddress}." + (m.Password.Length > 0 ? " Паролата е запазена шифрована." : "")
+            : "Не е настроено. Попълнете данните от вашия доставчик на поща.";
+    }
+
+    private Chitalium.Reports.MailSettings MailFromForm()
+    {
+        if (!int.TryParse(MailPort.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var port))
+            throw new ValidationException("Портът трябва да е число (обикновено 587 или 465).");
+        return new(MailHost.Trim(), port, MailSecurity.Value, MailUser.Trim(), MailPassword.Length > 0 ? MailPassword : _storedMailPassword,
+            MailFrom.Trim(), MailFromName.Trim());
+    }
+
+    [RelayCommand]
+    private async Task SaveMailAsync()
+    {
+        if (await RunAsync(() => mail.SaveSettingsAsync(MailFromForm()), "Настройките на пощата са запазени."))
+        {
+            MailPassword = "";
+            await LoadMailAsync();
+        }
+    }
+
+    [RelayCommand]
+    private async Task TestMailAsync()
+    {
+        if (await RunAsync(() => mail.TestAsync(MailFromForm())))
+            Dialogs.Info("Връзката със сървъра и паролата са наред.", "Проверка на пощата");
     }
 
     // ---------------------------------------------------------------- Вход

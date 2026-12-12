@@ -435,7 +435,7 @@ public class DashboardService(IDbFactory dbFactory, IClock clock)
         var contacts = db.Contacts.AsNoTracking().AsQueryable();
         foreach (var t in terms)
         {
-            docs = docs.Where(d => d.SearchText.Contains(t));
+            docs = docs.Where(d => d.SearchText.Contains(t) || db.Attachments.Any(a => a.DocumentId == d.Id && a.ContentText != null && a.ContentText.Contains(t)));
             contacts = contacts.Where(c => c.SearchText.Contains(t));
         }
         foreach (var d in await docs.OrderByDescending(d => d.RegDate).Take(takePerKind).ToListAsync())

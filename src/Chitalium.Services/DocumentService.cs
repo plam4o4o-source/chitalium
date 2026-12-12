@@ -26,6 +26,8 @@ public class DocumentFilter
     /// <summary>false – само текущи; true – само архивирани; null – всички.</summary>
     public bool? Archived { get; set; } = false;
     public bool OverdueOnly { get; set; }
+    /// <summary>Търси и в текста на прикачените файлове.</summary>
+    public bool SearchContent { get; set; } = true;
     public int Take { get; set; } = 2000;
 }
 
@@ -147,7 +149,9 @@ public class DocumentService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
             q = q.Where(d => d.DueDate != null && d.DueDate < today && d.Status != DocumentStatus.Completed && !d.IsArchived);
         }
         foreach (var term in SearchNormalizer.Terms(f.Text))
-            q = q.Where(d => d.SearchText.Contains(term));
+            q = f.SearchContent
+                ? q.Where(d => d.SearchText.Contains(term) || db.Attachments.Any(a => a.DocumentId == d.Id && a.ContentText != null && a.ContentText.Contains(term)))
+                : q.Where(d => d.SearchText.Contains(term));
         return await q.OrderByDescending(d => d.Year).ThenByDescending(d => d.Direction).ThenByDescending(d => d.Number)
             .Take(f.Take).ToListAsync();
     }
@@ -234,8 +238,48 @@ public class DocumentService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
 }
 
 /// <summary>Съхранение на прикачените файлове в хранилището на приложението с проверка на целостта (SHA-256).</summary>
-public class AttachmentService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser currentUser, AuditService audit, IClock clock)
+public class AttachmentService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser currentUser, AuditService audit, IClock clock, ITextExtractor extractor)
 {
+    /// <summary>Най-много толкова символа текст от един файл се пазят за търсене.</summary>
+    public const int MaxContentChars = 300_000;
+
+    /// <summary>Текстът на файла, подготвен за търсене; "" – ако няма текст или не може да се прочете.</summary>
+    public string ContentFor(string file)
+    {
+        try
+        {
+            var text = extractor.Extract(file);
+            if (string.IsNullOrWhiteSpace(text)) return "";
+            text = System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ").Trim();
+            if (text.Length > MaxContentChars) text = text[..MaxContentChars];
+            return text.ToLowerInvariant();
+        }
+        catch (Exception)
+        {
+            return "";
+        }
+    }
+
+    /// <summary>Обработва прикачените файлове без извлечен текст (добавени преди версия 1.6). Връща броя обработени.</summary>
+    public async Task<int> IndexPendingAsync(CancellationToken ct = default)
+    {
+        var done = 0;
+        while (!ct.IsCancellationRequested)
+        {
+            await using var db = dbFactory.Create();
+            var batch = await db.Attachments.Where(a => a.ContentText == null).OrderBy(a => a.Id).Take(20).ToListAsync(ct);
+            if (batch.Count == 0) break;
+            foreach (var a in batch)
+            {
+                var path = GetFullPath(a);
+                a.ContentText = File.Exists(path) ? await Task.Run(() => ContentFor(path), ct) : "";
+                done++;
+            }
+            await db.SaveChangesAsync(ct);
+        }
+        return done;
+    }
+
     public async Task<Attachment> AddAsync(int documentId, string sourceFile)
     {
         if (!currentUser.CanEdit) throw new AccessDeniedException("Нямате права за прикачване на файлове.");
@@ -267,7 +311,8 @@ public class AttachmentService(IDbFactory dbFactory, IAppPaths paths, ICurrentUs
             StoredPath = stored.Replace('\\', '/'),
             Sha256 = sha,
             Size = new FileInfo(target).Length,
-            AddedAt = clock.Now
+            AddedAt = clock.Now,
+            ContentText = await Task.Run(() => ContentFor(target))
         };
         db.Attachments.Add(att);
         await db.SaveChangesAsync();

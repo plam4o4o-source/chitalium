@@ -34,6 +34,24 @@
         <WrapPanel Grid.Row="1" Margin="0,0,0,12">
             <Button Style="{StaticResource Btn.Success}" ui:Ui.Icon="&#xE710;" Content="{Binding NewLabel}" Command="{Binding NewCommand}"
                     Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" />
+            <Button ui:Ui.Icon="&#xE715;" Content="От имейл…" Command="{Binding ImportEmailCommand}"
+                    ToolTip="Регистрира получено писмо (.eml) – подател, тема, дата, писмото и прикачените файлове. Може и с плъзгане на .eml файла тук.">
+                <Button.Visibility>
+                    <MultiBinding Converter="{x:Static ui:AllTrueToVisibility.Instance}">
+                        <Binding Path="IsIncoming" />
+                        <Binding Path="CanEdit" />
+                    </MultiBinding>
+                </Button.Visibility>
+            </Button>
+            <Button ui:Ui.Icon="&#xE724;" Content="Изпрати по имейл" Command="{Binding SendEmailCommand}" IsEnabled="{Binding HasCurrent}"
+                    ToolTip="Изпраща документа с прикачените му файлове по имейл">
+                <Button.Visibility>
+                    <MultiBinding Converter="{x:Static ui:AllTrueToVisibility.Instance}">
+                        <Binding Path="IsOutgoing" />
+                        <Binding Path="CanEdit" />
+                    </MultiBinding>
+                </Button.Visibility>
+            </Button>
             <Button ui:Ui.Icon="&#xE97A;" Content="Отговор" Command="{Binding ReplyCommand}" ToolTip="Регистрирай изходящ документ в отговор"
                     IsEnabled="{Binding HasCurrent}">
                 <Button.Visibility>
@@ -129,10 +147,13 @@
         <GridSplitter Grid.Row="4" Height="12" HorizontalAlignment="Stretch" Background="Transparent" ResizeDirection="Rows" ShowsPreview="False" />
 
         <!-- Празно състояние -->
-        <Border Grid.Row="5" Style="{StaticResource Card}" Visibility="{Binding IsEditorOpen, Converter={StaticResource InvBoolToVis}}">
+        <Border Grid.Row="5" Style="{StaticResource Card}" Visibility="{Binding IsEditorOpen, Converter={StaticResource InvBoolToVis}}"
+                AllowDrop="True" Drop="OnDropEmail">
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                 <TextBlock Text="&#xE8A5;" Style="{StaticResource Icon}" FontSize="40" Foreground="{DynamicResource Brush.TextMuted}" />
                 <TextBlock Text="Изберете документ от регистъра или регистрирайте нов." Style="{StaticResource Muted}" FontSize="14" Margin="0,12,0,0" />
+                <TextBlock Text="Получено писмо (.eml) може да плъзнете тук – ще бъде регистрирано с файловете си." Style="{StaticResource Muted}"
+                           HorizontalAlignment="Center" Margin="0,4,0,0" Visibility="{Binding IsIncoming, Converter={StaticResource BoolToVis}}" />
             </StackPanel>
         </Border>
 
@@ -279,7 +300,10 @@
                             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
                                 <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE723;" Content="Прикачи файлове" Command="{Binding AddAttachmentsCommand}"
                                         Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" />
-                                <TextBlock Text="или плъзнете файловете тук (напр. сканиран документ в PDF)" Style="{StaticResource Muted}" VerticalAlignment="Center" />
+                                <Button ui:Ui.Icon="&#xE8FE;" Content="Сканирай" Command="{Binding ScanCommand}"
+                                        ToolTip="Сканиране от скенера – страниците се прикачват като един PDF файл"
+                                        Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" />
+                                <TextBlock Text="или плъзнете файловете тук" Style="{StaticResource Muted}" VerticalAlignment="Center" />
                             </StackPanel>
                             <DataGrid ItemsSource="{Binding Attachments}" RowHeight="34">
                                 <DataGrid.Columns>

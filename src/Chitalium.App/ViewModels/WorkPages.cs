@@ -20,7 +20,8 @@ public partial class TemplateFieldValue(TemplateField field) : ObservableObject
 }
 
 public partial class GeneratorViewModel(IShell shell, ILogger<GeneratorViewModel> log, DocumentGenerator generator, DocumentService docs,
-    AttachmentService files, ContactService contacts, IAppPaths paths, ExternalDocumentService external, LetterheadService letterhead)
+    AttachmentService files, ContactService contacts, IAppPaths paths, ExternalDocumentService external, LetterheadService letterhead,
+    CustomTemplateService customTemplates)
     : ViewModelBase(shell, log)
 {
     // ---------------------------------------------------------------- Готов документ (Word/PDF)
@@ -100,7 +101,54 @@ public partial class GeneratorViewModel(IShell shell, ILogger<GeneratorViewModel
     }
 
     public override string Title => "Генериране на официални документи";
-    public IReadOnlyList<DocumentTemplate> Templates => DocumentGenerator.Templates;
+    public ObservableCollection<DocumentTemplate> Templates { get; } = [];
+    public bool CanManageTemplates => Shell.User.IsAdmin;
+    public bool CanRemoveTemplate => SelectedTemplate?.IsCustom == true && CanManageTemplates;
+
+    private void LoadTemplates(string? select = null)
+    {
+        var current = select ?? SelectedTemplate?.Id;
+        Templates.Clear();
+        foreach (var t in DocumentGenerator.Templates.Concat(customTemplates.List())) Templates.Add(t);
+        SelectedTemplate = Templates.FirstOrDefault(t => t.Id == current) ?? Templates[0];
+    }
+
+    [RelayCommand]
+    private async Task AddTemplateAsync()
+    {
+        var f = Dialogs.OpenFile("Word (*.docx;*.dotx)|*.docx;*.dotx", "Изберете Word файл с полета, напр. {ИМЕ_НА_УЧАСТНИКА}");
+        if (f is null) return;
+        await RunAsync(async () =>
+        {
+            var t = await customTemplates.ImportAsync(f);
+            LoadTemplates(t.Id);
+            Shell.Toast(t.Fields.Count == 0
+                ? "Шаблонът е добавен, но в него няма полета във фигурни скоби – ще се създава копие без промени."
+                : $"Шаблонът „{t.Name}“ е добавен с {t.Fields.Count} {(t.Fields.Count == 1 ? "поле" : "полета")}.");
+        });
+    }
+
+    [RelayCommand]
+    private async Task RemoveTemplateAsync()
+    {
+        if (SelectedTemplate is not { IsCustom: true } t) return;
+        if (!Dialogs.Confirm($"Да се премахне ли шаблонът „{t.Name}“? Създадените от него документи остават.", "Премахване на шаблон", true, "Премахни")) return;
+        await RunAsync(async () =>
+        {
+            await customTemplates.DeleteAsync(t);
+            LoadTemplates(DocumentGenerator.Templates[0].Id);
+            Shell.Toast("Шаблонът е премахнат.");
+        });
+    }
+
+    [RelayCommand]
+    private void EditTemplate()
+    {
+        if (SelectedTemplate?.SourceFile is { } f) Dialogs.OpenPath(f);
+    }
+
+    [RelayCommand]
+    private void ReloadTemplates() => LoadTemplates();
     public ObservableCollection<TemplateFieldValue> Fields { get; } = [];
     public ObservableCollection<string> RecentFiles { get; } = [];
 
@@ -122,13 +170,14 @@ public partial class GeneratorViewModel(IShell shell, ILogger<GeneratorViewModel
             RegisterAsOutgoing = false;
             OnPropertyChanged(nameof(HasLinkedDocument));
         }
-        SelectedTemplate = Templates[0];
+        LoadTemplates(DocumentGenerator.Templates[0].Id);
         LoadRecent();
     }
 
     partial void OnSelectedTemplateChanged(DocumentTemplate? value)
     {
         Fields.Clear();
+        OnPropertyChanged(nameof(CanRemoveTemplate));
         if (value is null) return;
         foreach (var f in value.Fields) Fields.Add(new TemplateFieldValue(f));
         RegisterAsOutgoing = value.HasRecipient && LinkedDocument is null;

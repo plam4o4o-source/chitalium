@@ -145,6 +145,9 @@ public class UiSmokeTests
                              () => new DialogWindow("Тест", "Съобщение", DialogKind.Question, "Да", "Не"),
                              () => new CommandPaletteWindow(new CommandPaletteViewModel(sp.GetRequiredService<MainViewModel>().BuildPaletteCommands(),
                                  _ => Task.FromResult<IReadOnlyList<SearchHit>>([]), _ => Task.CompletedTask)),
+                             () => new SendEmailWindow(sp.GetRequiredService<Chitalium.Reports.EmailSender>(),
+                                 new Document { RegIndex = "ИЗХ-0001/12.12.2026 г.", Subject = "Покана", Attachments = [new Attachment { FileName = "покана.pdf" }] },
+                                 "a@example.org", "Читалище"),
                              () => new UpdateAvailableWindow(sp.GetRequiredService<UpdateManager>(),
                                  new ReleaseInfo(SemVersion.Parse("9.9.9"), UpdateChannel.Stable) { Notes = "* Промяна", Size = 42_000_000, PublishedAt = DateTime.Today, CanInstall = false },
                                  sp.GetRequiredService<MainViewModel>())

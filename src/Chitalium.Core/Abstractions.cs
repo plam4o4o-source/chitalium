@@ -90,3 +90,10 @@ public class ValidationException(string message) : Exception(message);
 
 /// <summary>Версия на работещото приложение (Semantic Versioning).</summary>
 public sealed record AppInfo(string Version);
+
+/// <summary>Извлича текста от прикачен файл (Word, Excel, PDF с текст, имейл, текстов файл) за търсене по съдържание.</summary>
+public interface ITextExtractor
+{
+    /// <returns>Текстът или null, ако форматът не се поддържа (напр. снимка или сканиран PDF без текст).</returns>
+    string? Extract(string file);
+}

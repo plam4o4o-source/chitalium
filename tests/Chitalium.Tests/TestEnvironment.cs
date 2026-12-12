@@ -41,12 +41,13 @@ public sealed class TestEnvironment : IDisposable
         sc.AddSingleton<IDbFactory>(new DbFactory(paths.DatabaseFile));
         sc.AddSingleton<ISecretProtector, PlainProtector>();
         sc.AddSingleton<IUpdateBackend>(Backend);
+        sc.AddSingleton<ITextExtractor, TextExtractor>();
         foreach (var t in new[]
                  {
                      typeof(AuditService), typeof(UserService), typeof(SettingsService), typeof(DocumentService), typeof(AttachmentService),
                      typeof(ContactService), typeof(InventoryService), typeof(MemberService), typeof(MeetingService), typeof(ActivityService), typeof(ReceiptService), typeof(TaskService), typeof(ReminderService), typeof(CaseFileService),
                      typeof(DashboardService), typeof(BackupService), typeof(BackupMirrorService), typeof(DatabaseInitializer), typeof(UpdateManager),
-                     typeof(ReportService), typeof(DocumentGenerator), typeof(LetterheadService), typeof(DocumentStamper), typeof(ExternalDocumentService), typeof(ChitalishteDocuments)
+                     typeof(ReportService), typeof(DocumentGenerator), typeof(LetterheadService), typeof(CustomTemplateService), typeof(EmailImportService), typeof(EmailSender), typeof(DocumentStamper), typeof(ExternalDocumentService), typeof(ChitalishteDocuments)
                  })
             sc.AddSingleton(t);
         Services = sc.BuildServiceProvider();

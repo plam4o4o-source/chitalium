@@ -63,6 +63,9 @@ public class Attachment : Entity
     public string Sha256 { get; set; } = "";
     public long Size { get; set; }
     public DateTime AddedAt { get; set; }
+    /// <summary>Текстът на файла (с малки букви) за търсене по съдържание. null – още не е обработен.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? ContentText { get; set; }
 }
 
 /// <summary>Обратна разписка (известие за доставяне) към изходящ документ.</summary>

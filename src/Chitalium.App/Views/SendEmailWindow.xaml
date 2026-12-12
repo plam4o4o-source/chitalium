@@ -1,0 +1,39 @@
+<Window x:Class="Chitalium.App.Views.SendEmailWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:Chitalium.App.Infrastructure"
+        xmlns:vm="clr-namespace:Chitalium.App.Views"
+        Title="Изпращане по имейл" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        SizeToContent="Height" Width="580" WindowStartupLocation="CenterOwner" FontFamily="{StaticResource Font.Ui}" FontSize="13">
+    <Border Style="{StaticResource Card}" Margin="20" Padding="28,24" Effect="{StaticResource Shadow.Popup}">
+        <StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                <Border Width="40" Height="40" CornerRadius="20" Background="{DynamicResource Brush.AccentSoft}">
+                    <TextBlock Text="&#xE715;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brush.Accent}" />
+                </Border>
+                <TextBlock Text="Изпращане по имейл" Style="{StaticResource H2}" FontSize="17" Margin="14,0,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock x:Name="Hint" Style="{StaticResource Muted}" Margin="0,4,0,14" TextWrapping="Wrap" />
+            <TextBlock Text="До (няколко адреса се разделят със запетая)" Style="{StaticResource Label}" />
+            <TextBox x:Name="ToBox" />
+            <TextBlock Text="Тема" Style="{StaticResource Label}" />
+            <TextBox x:Name="SubjectBox" />
+            <TextBlock Text="Текст на писмото" Style="{StaticResource Label}" />
+            <TextBox x:Name="BodyBox" AcceptsReturn="True" TextWrapping="Wrap" Height="130" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" />
+            <TextBlock Text="Прикачени файлове" Style="{StaticResource Label}" />
+            <ItemsControl x:Name="FilesList" Margin="0,0,0,10">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:MailFileChoice}">
+                        <CheckBox IsChecked="{Binding Selected}" Content="{Binding Name}" Margin="0,2" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock x:Name="NoFiles" Text="Документът няма прикачени файлове." Style="{StaticResource Muted}" Margin="0,0,0,10" Visibility="Collapsed" />
+            <TextBlock x:Name="ErrorText" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap" Margin="0,0,0,10" Visibility="Collapsed" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                <Button x:Name="CancelButton" Content="Отказ" IsCancel="True" Click="OnCancel" />
+                <Button x:Name="SendButton" Style="{StaticResource Btn.Primary}" Content="Изпрати" ui:Ui.Icon="&#xE724;" IsDefault="True" Margin="0" Click="OnSend" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

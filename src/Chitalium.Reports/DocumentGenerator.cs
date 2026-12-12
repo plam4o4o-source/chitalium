@@ -8,7 +8,12 @@ namespace Chitalium.Reports;
 
 public record TemplateField(string Key, string Label, bool Multiline = false, string Default = "");
 
-public record DocumentTemplate(string Id, string Name, string Description, string Heading, IReadOnlyList<TemplateField> Fields, string Body, bool HasRecipient = true);
+public record DocumentTemplate(string Id, string Name, string Description, string Heading, IReadOnlyList<TemplateField> Fields, string Body, bool HasRecipient = true,
+    string? SourceFile = null)
+{
+    /// <summary>Собствен шаблон на читалището (Word файл с полета).</summary>
+    public bool IsCustom => SourceFile is not null;
+}
 
 /// <summary>Генерира официални документи във формат Word (.docx) с бланката на организацията.</summary>
 public class DocumentGenerator(SettingsService settings, IAppPaths paths, IClock clock, LetterheadService letterhead)
@@ -65,6 +70,8 @@ public class DocumentGenerator(SettingsService settings, IAppPaths paths, IClock
         var missing = template.Fields.FirstOrDefault(f => f.Default.Length == 0 && string.IsNullOrWhiteSpace(values.GetValueOrDefault(f.Key)));
         if (missing is not null) throw new ValidationException($"Попълнете полето „{missing.Label}“.");
 
+        if (template.SourceFile is not null) return FromWord(template, values, regIndex, targetFile, org);
+
         string V(string key) => values.TryGetValue(key, out var v) && !string.IsNullOrWhiteSpace(v)
             ? v.Trim()
             : template.Fields.FirstOrDefault(f => f.Key == key)?.Default ?? "";
@@ -101,6 +108,21 @@ public class DocumentGenerator(SettingsService settings, IAppPaths paths, IClock
         if (org.Head.Length > 0) content.Add(WordText.Para("/" + org.Head + "/", indentLeft: 2200));
 
         return WriteWithLetterhead(file, content, numberLine, regIndex, org);
+    }
+
+    /// <summary>Собствен шаблон: копие на Word файла със заместени полета (без бланката – шаблонът е цял документ).</summary>
+    private string FromWord(DocumentTemplate template, IReadOnlyDictionary<string, string> values, string? regIndex, string? targetFile, OrganizationInfo org)
+    {
+        if (!File.Exists(template.SourceFile)) throw new ValidationException("Файлът на шаблона липсва. Добавете шаблона отново.");
+        var file = targetFile ?? Path.Combine(paths.GeneratedDir, $"{template.Name} {clock.Now:yyyy-MM-dd HHmmss}.docx");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.Copy(template.SourceFile!, file, true);
+        using var doc = WordPlaceholders.OpenEditable(file);
+        var all = CustomTemplateService.Values(template, values, org, clock.Today);
+        foreach (var (k, v) in Values(regIndex)) all[k] = v;
+        WordPlaceholders.ReplaceAll(doc, all);
+        WordPlaceholders.ExpandLineBreaks(doc);
+        return file;
     }
 
     /// <summary>Записва съдържанието върху бланката (Word файл на читалището или вградена бланка от данните му).</summary>

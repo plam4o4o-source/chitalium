@@ -18,6 +18,8 @@ CHITALIUM използва следните компоненти с отворе
 | Newtonsoft.Json | 13.0.4 | MIT | James Newton-King |
 | PDFsharp | 6.2.4 | MIT | empira Software GmbH |
 | System.Security.Cryptography.Pkcs | 10.0.16 | MIT | .NET Foundation and Contributors |
+| PdfPig | 0.1.16 | Apache-2.0 | UglyToad (Eliot Jones) and contributors |
+| MailKit, MimeKit.Core | 5.0.0 | MIT | .NET Foundation and Contributors (Jeffrey Stedfast) |
 
 Пълните текстове на лицензите:
 

@@ -95,6 +95,29 @@ public static class WordPlaceholders
         doc.MainDocumentPart.Document.Save();
     }
 
+    /// <summary>Нов ред в заместен текст („\n“) става истински нов ред в Word.</summary>
+    public static void ExpandLineBreaks(WordprocessingDocument doc)
+    {
+        foreach (var root in Roots(doc).ToList())
+        {
+            var changed = false;
+            foreach (var t in root.Descendants<Text>().Where(t => t.Text.Contains('\n')).ToList())
+            {
+                var parts = t.Text.Replace("\r\n", "\n").Split('\n');
+                t.Text = parts[0];
+                t.Space = SpaceProcessingModeValues.Preserve;
+                OpenXmlElement after = t;
+                foreach (var part in parts.Skip(1))
+                {
+                    after = after.InsertAfterSelf(new Break());
+                    after = after.InsertAfterSelf(new Text(part) { Space = SpaceProcessingModeValues.Preserve });
+                }
+                changed = true;
+            }
+            if (changed) root.Save();
+        }
+    }
+
     public static string TextOf(Paragraph p) => string.Concat(p.Descendants<Text>().Select(t => t.Text));
 
     private static int Occurrences(string s, string k)

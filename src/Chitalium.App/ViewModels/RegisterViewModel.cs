@@ -73,6 +73,8 @@ public partial class RegisterViewModel : ViewModelBase
     private readonly ContactService _contacts;
     private readonly CaseFileService _caseFiles;
     private readonly Chitalium.Reports.ExternalDocumentService _external;
+    private readonly Chitalium.Reports.EmailImportService _mailImport;
+    private readonly Chitalium.Reports.EmailSender _mailSender;
     private readonly UserService _users;
     private readonly AuditService _audit;
     private readonly ReportService _reports;
@@ -82,9 +84,11 @@ public partial class RegisterViewModel : ViewModelBase
 
     public RegisterViewModel(IShell shell, ILogger<RegisterViewModel> log, DocumentService docs, AttachmentService files, TaskService tasks,
         ContactService contacts, CaseFileService caseFiles, UserService users, AuditService audit, ReportService reports, IClock clock,
-        Chitalium.Reports.ExternalDocumentService external)
+        Chitalium.Reports.ExternalDocumentService external, Chitalium.Reports.EmailImportService mailImport, Chitalium.Reports.EmailSender mailSender)
         : base(shell, log)
     {
+        _mailImport = mailImport;
+        _mailSender = mailSender;
         _docs = docs;
         _files = files;
         _tasks = tasks;
@@ -418,6 +422,122 @@ public partial class RegisterViewModel : ViewModelBase
         var files = Dialogs.OpenFiles("Документи и изображения|*.pdf;*.doc;*.docx;*.xls;*.xlsx;*.odt;*.jpg;*.jpeg;*.png;*.tif;*.tiff|Всички файлове|*.*",
             "Прикачване на файлове");
         await AttachFilesAsync(files);
+    }
+
+    /// <summary>Сканира една или повече страници от скенера и ги прикачва като един PDF файл.</summary>
+    [RelayCommand]
+    private async Task ScanAsync()
+    {
+        if (_current is null || IsNew)
+        {
+            Dialogs.Info("Първо запишете (регистрирайте) документа, след това сканирайте.");
+            return;
+        }
+        var folder = Path.Combine(Path.GetTempPath(), "chitalium-scan-" + Guid.NewGuid().ToString("N"));
+        var pages = new List<string>();
+        try
+        {
+            while (true)
+            {
+                string? page;
+                try
+                {
+                    page = Scanner.ScanPage(folder);
+                }
+                catch (ValidationException ex)
+                {
+                    Dialogs.Warn(ex.Message, "Сканиране");
+                    if (pages.Count == 0) return;
+                    break;
+                }
+                if (page is null) break;
+                pages.Add(page);
+                if (!Dialogs.Confirm($"Сканирани страници: {pages.Count}. Ще сканирате ли още страница от същия документ?", "Сканиране",
+                        yes: "Още страница", no: "Готово")) break;
+            }
+            if (pages.Count == 0) return;
+            var pdf = Path.Combine(folder, $"Сканиран {string.Concat(_current.RegIndex.Split(Path.GetInvalidFileNameChars()))}.pdf");
+            await Task.Run(() => Chitalium.Reports.ScanPdf.ImagesToPdf(pages, pdf));
+            await AttachFilesAsync([pdf]);
+        }
+        finally
+        {
+            try { Directory.Delete(folder, true); } catch { /* временни файлове */ }
+        }
+    }
+
+    // ---------------------------------------------------------------- Имейл
+
+    [RelayCommand]
+    private async Task ImportEmailAsync()
+    {
+        var files = Dialogs.OpenFiles("Имейл писма (*.eml)|*.eml", "Изберете полученото писмо (.eml)");
+        await ImportEmailsAsync(files);
+    }
+
+    /// <summary>Регистрира получени писма (.eml) като входящи документи – с избор и при плъзгане.</summary>
+    public async Task ImportEmailsAsync(IEnumerable<string> files)
+    {
+        if (!CanEdit) return;
+        var list = files.Where(Chitalium.Reports.EmailImportService.IsEmail).ToList();
+        if (list.Count == 0) return;
+        if (HasUnsavedChanges && !Dialogs.Confirm("Имате незаписани промени. Да бъдат ли отхвърлени?", "Незаписани промени", true, "Отхвърли")) return;
+        Document? last = null;
+        foreach (var file in list)
+        {
+            Chitalium.Reports.ReceivedEmail? mail = null;
+            if (!await RunAsync(() => Task.Run(() => mail = Chitalium.Reports.EmailImportService.Read(file))) || mail is null) continue;
+            var info = $"От: {mail.Correspondent}" + (mail.FromName.Length > 0 && mail.FromAddress.Length > 0 ? $" <{mail.FromAddress}>" : "") +
+                       $"\nОтносно: {mail.Subject}" +
+                       (mail.Date is { } d ? $"\nДата: {d:dd.MM.yyyy HH:mm}" : "") +
+                       $"\nФайлове: писмото" + (mail.AttachmentNames.Count > 0 ? " + " + string.Join(", ", mail.AttachmentNames) : "");
+            if (!Dialogs.Confirm(info + "\n\nДа бъде ли регистрирано като входящ документ?", "Регистриране на имейл", yes: "Регистрирай")) continue;
+            await RunAsync(async () =>
+            {
+                last = await _mailImport.ImportAsync(file);
+                Shell.Toast($"Писмото е регистрирано с № {last.RegIndex}.");
+            });
+        }
+        if (last is null) return;
+        IsEditorOpen = false;
+        IsDirty = false;
+        await SearchAsync();
+        _loading = true;
+        SelectedDocument = Documents.FirstOrDefault(d => d.Id == last.Id);
+        _loading = false;
+        await OpenAsync(last.Id);
+    }
+
+    public void ShowDropHint() => Dialogs.Info("Изберете документ, за да прикачите файловете към него. Тук може да плъзнете само получено писмо (.eml).");
+
+    [RelayCommand]
+    private async Task SendEmailAsync()
+    {
+        if (_current is null || IsNew) return;
+        if (HasUnsavedChanges)
+        {
+            Dialogs.Info("Първо запишете промените в документа.");
+            return;
+        }
+        Chitalium.Reports.MailSettings? cfg = null;
+        Document? doc = null;
+        if (!await RunAsync(async () =>
+            {
+                cfg = await _mailSender.LoadSettingsAsync();
+                doc = await _docs.GetAsync(_current.Id);
+            }) || cfg is null || doc is null) return;
+        if (!cfg.IsConfigured)
+        {
+            Dialogs.Info("Пощата още не е настроена. Попълнете картата „Имейл“ в Настройки (SMTP сървър, потребител и парола).", "Изпращане по имейл");
+            return;
+        }
+        var w = new Views.SendEmailWindow(_mailSender, doc, doc.Contact?.Email?.Trim() ?? "", cfg.FromName.Length > 0 ? cfg.FromName : cfg.FromAddress)
+        {
+            Owner = System.Windows.Application.Current.MainWindow
+        };
+        if (w.ShowDialog() != true) return;
+        Shell.Toast("Писмото е изпратено.");
+        await OpenAsync(doc.Id);
     }
 
     /// <summary>Прикачва файлове (и при плъзгане с мишката).</summary>

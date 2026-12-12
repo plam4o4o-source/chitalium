@@ -52,6 +52,10 @@ public class BackupService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser c
     private const string DbEntry = "chitalium.db";
     private const string ManifestEntry = "manifest.json";
     private const string AttachmentsPrefix = "Attachments/";
+    private const string TemplatesPrefix = "Templates/";
+
+    /// <summary>Бланката и собствените шаблони на читалището.</summary>
+    private string TemplatesDir => Path.Combine(paths.Root, "Templates");
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
     /// <summary>Създава резервно копие по заявка на потребителя.</summary>
@@ -114,6 +118,11 @@ public class BackupService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser c
                         zip.CreateEntryFromFile(f, AttachmentsPrefix + rel, CompressionLevel.Fastest);
                         manifest.AttachmentCount++;
                     }
+                }
+                if (Directory.Exists(TemplatesDir))
+                {
+                    foreach (var f in Directory.EnumerateFiles(TemplatesDir, "*.docx", SearchOption.AllDirectories))
+                        zip.CreateEntryFromFile(f, TemplatesPrefix + Path.GetRelativePath(TemplatesDir, f).Replace('\\', '/'), CompressionLevel.Fastest);
                 }
                 var entry = zip.CreateEntry(ManifestEntry);
                 await using var es = entry.Open();
@@ -197,6 +206,17 @@ public class BackupService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser c
                 foreach (var e in zip.Entries.Where(e => e.FullName.StartsWith(AttachmentsPrefix) && e.Name.Length > 0))
                 {
                     var target = Path.GetFullPath(Path.Combine(paths.AttachmentsDir, e.FullName[AttachmentsPrefix.Length..]));
+                    if (!target.StartsWith(root, StringComparison.Ordinal)) continue; // защита от „zip slip“
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    e.ExtractToFile(target, true);
+                }
+            }
+            using (var zip = ZipFile.OpenRead(zipFile))
+            {
+                var root = Path.GetFullPath(TemplatesDir) + Path.DirectorySeparatorChar;
+                foreach (var e in zip.Entries.Where(e => e.FullName.StartsWith(TemplatesPrefix) && e.Name.Length > 0))
+                {
+                    var target = Path.GetFullPath(Path.Combine(TemplatesDir, e.FullName[TemplatesPrefix.Length..]));
                     if (!target.StartsWith(root, StringComparison.Ordinal)) continue; // защита от „zip slip“
                     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                     e.ExtractToFile(target, true);

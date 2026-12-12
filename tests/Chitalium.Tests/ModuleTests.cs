@@ -127,7 +127,7 @@ public class ModuleServiceTests
         Assert.Equal(1, stats.Monthly[11].Incoming);
 
         await tasks.SetStateAsync(t.Id, TaskState.Done);
-        Assert.Single((await env.Get<ReminderService>().GetDeadlinesAsync(30)).Where(d => d.Kind != DeadlineKind.Statutory));
+        Assert.Single(await env.Get<ReminderService>().GetDeadlinesAsync(30), d => d.Kind != DeadlineKind.Statutory);
         Assert.Equal(0, (await env.Get<DashboardService>().GetStatsAsync()).OpenTasks);
     }
 
