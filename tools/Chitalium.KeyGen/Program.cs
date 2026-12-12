@@ -29,6 +29,13 @@ public static class Program
             // пренасочен вход
         }
 
+        // Стартиране с двоен клик: меню, вместо прозорецът да се затвори веднага.
+        if (args.Length == 0 && !Console.IsInputRedirected) return Interactive();
+        return Run(args);
+    }
+
+    private static int Run(string[] args)
+    {
         try
         {
             var opts = Options.Parse(args);
@@ -52,6 +59,88 @@ public static class Program
             Error(ex.Message);
             return 1;
         }
+    }
+
+    private static int Interactive()
+    {
+        Console.Title = "CHITALIUM KeyGen";
+        while (true)
+        {
+            Console.WriteLine();
+            Console.WriteLine("==============  CHITALIUM KeyGen  ==============");
+            Console.WriteLine($" Папка: {new Options().Dir}");
+            Console.WriteLine();
+            Console.WriteLine("  1. Създай двойката ключове (еднократно, първи път)");
+            Console.WriteLine("  2. Издай лицензионен ключ за клиент");
+            Console.WriteLine("  3. Покажи публичния ключ");
+            Console.WriteLine("  4. Списък на издадените ключове");
+            Console.WriteLine("  5. Провери файл .lic");
+            Console.WriteLine("  6. Отвори папката с ключовете");
+            Console.WriteLine("  0. Изход");
+            Console.Write("Изберете: ");
+            var choice = Console.ReadLine()?.Trim();
+            Console.WriteLine();
+            switch (choice)
+            {
+                case "1":
+                    Run(["init"]);
+                    break;
+                case "2":
+                {
+                    var code = Ask("Код на инсталацията (напр. 7K2M-QX9D-4HFA-0RTB): ");
+                    var customer = Ask("Наименование на клиента: ");
+                    var expires = Ask("Валиден до (гггг-мм-дд, празно = безсрочен): ");
+                    var note = Ask("Бележка (напр. номер на фактура, може празно): ");
+                    var a = new List<string> { "issue", "--code", code, "--customer", customer };
+                    if (expires.Length > 0) a.AddRange(["--expires", expires]);
+                    if (note.Length > 0) a.AddRange(["--note", note]);
+                    if (Run([.. a]) != 0 && Ask("Ако за този код вече има издаден ключ и искате нов, напишете ДА: ").Equals("ДА", StringComparison.OrdinalIgnoreCase))
+                        Run([.. a, "--force"]);
+                    break;
+                }
+                case "3":
+                    Run(["pubkey"]);
+                    break;
+                case "4":
+                    Run(["list"]);
+                    break;
+                case "5":
+                {
+                    var file = Ask("Път до файла .lic (може да го провлачите тук): ").Trim('"');
+                    var code = Ask("Код на инсталацията за сверяване (може празно): ");
+                    Run(code.Length > 0 ? ["verify", "--file", file, "--code", code] : ["verify", "--file", file]);
+                    break;
+                }
+                case "6":
+                {
+                    var dir = new Options().Dir;
+                    Directory.CreateDirectory(dir);
+                    try
+                    {
+                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dir) { UseShellExecute = true });
+                    }
+                    catch (Exception)
+                    {
+                        Console.WriteLine(dir);
+                    }
+                    break;
+                }
+                case "0" or null:
+                    return 0;
+                default:
+                    Console.WriteLine("Непозната команда.");
+                    break;
+            }
+            Console.WriteLine();
+            Console.Write("Натиснете Enter за връщане в менюто...");
+            Console.ReadLine();
+        }
+    }
+
+    private static string Ask(string prompt)
+    {
+        Console.Write(prompt);
+        return (Console.ReadLine() ?? "").Trim();
     }
 
     private static int Help()

@@ -27,7 +27,7 @@
 
 1. Изтеглете `Chitalium.KeyGen.exe` от GitHub → Actions → последното успешно изпълнение на **CI** → артефакт **chitalium-keygen**. Друга възможност е да го компилирате сами:
    `dotnet publish tools/Chitalium.KeyGen -c Release -r win-x64 --self-contained -p:PublishSingleFile=true`
-2. Създайте двойката ключове **на своя компютър**:
+2. Създайте двойката ключове **на своя компютър**: стартирайте `Chitalium.KeyGen.exe` с двоен клик и изберете **1** от менюто, или от командния ред:
    ```
    Chitalium.KeyGen.exe init
    ```
