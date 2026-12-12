@@ -1,0 +1,513 @@
+using System.Collections.ObjectModel;
+using System.Data;
+using System.Globalization;
+using Chitalium.App.Infrastructure;
+using Chitalium.Core;
+using Chitalium.Reports;
+using Chitalium.Services;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+
+namespace Chitalium.App.ViewModels;
+
+// ---------------------------------------------------------------- Генериране на документи
+
+public partial class TemplateFieldValue(TemplateField field) : ObservableObject
+{
+    public TemplateField Field { get; } = field;
+    [ObservableProperty] private string _value = field.Default;
+}
+
+public partial class GeneratorViewModel(IShell shell, ILogger<GeneratorViewModel> log, DocumentGenerator generator, DocumentService docs,
+    AttachmentService files, ContactService contacts, IAppPaths paths) : ViewModelBase(shell, log)
+{
+    public override string Title => "Генериране на официални документи";
+    public IReadOnlyList<DocumentTemplate> Templates => DocumentGenerator.Templates;
+    public ObservableCollection<TemplateFieldValue> Fields { get; } = [];
+    public ObservableCollection<string> RecentFiles { get; } = [];
+
+    [ObservableProperty] private DocumentTemplate? _selectedTemplate;
+    [ObservableProperty] private bool _registerAsOutgoing = true;
+    [ObservableProperty] private string _recipientForRegister = "";
+    [ObservableProperty] private IReadOnlyList<Contact> _contactOptions = [];
+    [ObservableProperty] private Contact? _selectedContact;
+    [ObservableProperty] private Document? _linkedDocument;
+
+    public bool HasLinkedDocument => LinkedDocument is not null;
+
+    public override async Task OnNavigatedToAsync(object? parameter)
+    {
+        ContactOptions = await contacts.SearchAsync();
+        if (parameter is int docId)
+        {
+            LinkedDocument = await docs.GetAsync(docId);
+            RegisterAsOutgoing = false;
+            OnPropertyChanged(nameof(HasLinkedDocument));
+        }
+        SelectedTemplate = Templates[0];
+        LoadRecent();
+    }
+
+    partial void OnSelectedTemplateChanged(DocumentTemplate? value)
+    {
+        Fields.Clear();
+        if (value is null) return;
+        foreach (var f in value.Fields) Fields.Add(new TemplateFieldValue(f));
+        RegisterAsOutgoing = value.HasRecipient && LinkedDocument is null;
+        if (LinkedDocument is not null) Prefill(LinkedDocument.Correspondent, LinkedDocument.Contact?.FullAddress, LinkedDocument.Subject);
+    }
+
+    partial void OnSelectedContactChanged(Contact? value)
+    {
+        if (value is not null) Prefill(value.Name, value.FullAddress, null);
+    }
+
+    private void Prefill(string name, string? address, string? subject)
+    {
+        if (Fields.FirstOrDefault(f => f.Field.Key == "recipient") is { } r)
+            r.Value = string.IsNullOrWhiteSpace(address) ? name : name + "\n" + address;
+        if (subject is not null && Fields.FirstOrDefault(f => f.Field.Key == "subject") is { } s && s.Value.Length == 0) s.Value = subject;
+        RecipientForRegister = name;
+    }
+
+    [RelayCommand]
+    private async Task GenerateAsync()
+    {
+        if (SelectedTemplate is null) return;
+        var template = SelectedTemplate;
+        await RunAsync(async () =>
+        {
+            var values = Fields.ToDictionary(f => f.Field.Key, f => f.Value);
+            string? index = null;
+            Document? registered = null;
+            if (RegisterAsOutgoing && CanEdit)
+            {
+                var recipient = RecipientForRegister.Trim();
+                if (recipient.Length == 0) recipient = values.GetValueOrDefault("recipient")?.Split('\n')[0].Trim() ?? "";
+                registered = await docs.RegisterAsync(new Document
+                {
+                    Direction = DocumentDirection.Outgoing,
+                    Subject = values.GetValueOrDefault("subject") is { Length: > 0 } subj ? subj : template.Name,
+                    DocumentType = template.Name,
+                    Correspondent = recipient,
+                    ContactId = SelectedContact?.Id,
+                    DeliveryMethod = DeliveryMethod.Post
+                });
+                index = registered.RegIndex;
+            }
+
+            var file = await generator.GenerateAsync(template, values, index);
+            var target = registered ?? LinkedDocument;
+            if (target is not null && CanEdit) await files.AddAsync(target.Id, file);
+            LoadRecent();
+            Dialogs.OpenPath(file);
+            Shell.Toast(registered is not null
+                ? $"Документът е създаден и регистриран с № {registered.RegIndex}."
+                : target is not null ? $"Документът е създаден и прикачен към {target.RegIndex}." : "Документът е създаден.");
+        });
+    }
+
+    [RelayCommand]
+    private void OpenFolder() => Dialogs.OpenPath(paths.GeneratedDir);
+
+    [RelayCommand]
+    private void OpenRecent(string? file)
+    {
+        if (file is not null) Dialogs.OpenPath(file);
+    }
+
+    private void LoadRecent()
+    {
+        RecentFiles.Clear();
+        if (!Directory.Exists(paths.GeneratedDir)) return;
+        foreach (var f in new DirectoryInfo(paths.GeneratedDir).GetFiles("*.docx").OrderByDescending(f => f.LastWriteTime).Take(12))
+            RecentFiles.Add(f.FullName);
+    }
+}
+
+// ---------------------------------------------------------------- Електронен архив
+
+public partial class ArchiveNode(string title, int? year, DocumentDirection? direction, int? caseFileId = null) : ObservableObject
+{
+    public string Title { get; } = title;
+    public int? Year { get; } = year;
+    public DocumentDirection? Direction { get; } = direction;
+    public int? CaseFileId { get; } = caseFileId;
+    public ObservableCollection<ArchiveNode> Children { get; } = [];
+    [ObservableProperty] private int _count;
+    [ObservableProperty] private bool _isExpanded;
+    public string Icon => Children.Count > 0 || Year is null ? Icons.Library : Icons.Folder;
+}
+
+public partial class ArchiveViewModel(IShell shell, ILogger<ArchiveViewModel> log, DocumentService docs, AttachmentService files, IClock clock)
+    : ViewModelBase(shell, log)
+{
+    public override string Title => "Електронен архив";
+    public ObservableCollection<ArchiveNode> Tree { get; } = [];
+    public ObservableCollection<Document> Documents { get; } = [];
+    public ObservableCollection<Attachment> Attachments { get; } = [];
+
+    [ObservableProperty] private ArchiveNode? _selectedNode;
+    [ObservableProperty] private Document? _selectedDocument;
+    [ObservableProperty] private string _searchText = "";
+    [ObservableProperty] private int _archiveUpToYear;
+    [ObservableProperty] private string? _integrityResult;
+
+    public override async Task OnNavigatedToAsync(object? parameter)
+    {
+        ArchiveUpToYear = clock.Today.Year - 1;
+        await BuildTreeAsync();
+        if (parameter is int id)
+        {
+            SelectedNode = Tree.FirstOrDefault();
+            await LoadDocumentsAsync();
+            SelectedDocument = Documents.FirstOrDefault(d => d.Id == id);
+        }
+    }
+
+    private async Task BuildTreeAsync()
+    {
+        var all = await docs.SearchAsync(new DocumentFilter { Archived = true, Take = 100_000 });
+        Tree.Clear();
+        var root = new ArchiveNode("Архив", null, null) { Count = all.Count, IsExpanded = true };
+        foreach (var y in all.GroupBy(d => d.Year).OrderByDescending(g => g.Key))
+        {
+            var yn = new ArchiveNode($"{y.Key} г.", y.Key, null) { Count = y.Count(), IsExpanded = y.Key >= clock.Today.Year - 1 };
+            foreach (var dir in new[] { DocumentDirection.Incoming, DocumentDirection.Outgoing })
+            {
+                var n = y.Count(d => d.Direction == dir);
+                if (n > 0) yn.Children.Add(new ArchiveNode(dir == DocumentDirection.Incoming ? "Входяща кореспонденция" : "Изходяща кореспонденция", y.Key, dir) { Count = n });
+            }
+            foreach (var cf in y.Where(d => d.CaseFile is not null).GroupBy(d => d.CaseFile!).OrderBy(g => g.Key.Index))
+                yn.Children.Add(new ArchiveNode($"Дело {cf.Key.Display}", y.Key, null, cf.Key.Id) { Count = cf.Count() });
+            root.Children.Add(yn);
+        }
+        Tree.Add(root);
+        SelectedNode ??= root;
+        await LoadDocumentsAsync();
+    }
+
+    partial void OnSelectedNodeChanged(ArchiveNode? value) => _ = LoadDocumentsAsync();
+    partial void OnSearchTextChanged(string value) => _ = LoadDocumentsAsync();
+
+    private async Task LoadDocumentsAsync()
+    {
+        try
+        {
+            var n = SelectedNode;
+            var list = await docs.SearchAsync(new DocumentFilter
+            {
+                Archived = true, Year = n?.Year, Direction = n?.Direction, CaseFileId = n?.CaseFileId, Text = SearchText, Take = 5000
+            });
+            Documents.Clear();
+            foreach (var d in list) Documents.Add(d);
+        }
+        catch (Exception ex)
+        {
+            Log.LogError(ex, "Грешка при зареждане на архива");
+        }
+    }
+
+    partial void OnSelectedDocumentChanged(Document? value)
+    {
+        Attachments.Clear();
+        if (value is null) return;
+        foreach (var a in value.Attachments) Attachments.Add(a);
+    }
+
+    [RelayCommand]
+    private async Task OpenAttachmentAsync(Attachment? a)
+    {
+        if (a is null) return;
+        await RunAsync(async () =>
+        {
+            if (!await files.VerifyAsync(a)) Dialogs.Warn("Файлът липсва или е променен след архивирането. Проверете резервните копия.");
+            Dialogs.OpenPath(files.GetFullPath(a));
+        });
+    }
+
+    [RelayCommand]
+    private async Task RestoreAsync()
+    {
+        if (SelectedDocument is not { } d) return;
+        if (!Dialogs.Confirm($"Документ {d.RegIndex} ще бъде върнат в активния регистър. Продължавате ли?", "Връщане от архива", yes: "Върни")) return;
+        if (await RunAsync(() => docs.SetArchivedAsync(d.Id, false), "Документът е върнат в регистъра.")) await BuildTreeAsync();
+    }
+
+    [RelayCommand]
+    private Task OpenInRegisterAsync() => SelectedDocument is { } d
+        ? Shell.NavigateAsync(typeof(RegisterViewModel), new DocumentNavigation(d.Direction, d.Id))
+        : Task.CompletedTask;
+
+    [RelayCommand]
+    private async Task ArchiveCompletedAsync()
+    {
+        if (!Dialogs.Confirm($"Всички приключени документи до {ArchiveUpToYear} г. включително ще бъдат преместени в архива. Продължавате ли?",
+                "Архивиране", yes: "Архивирай")) return;
+        var n = 0;
+        if (await RunAsync(async () => n = await docs.ArchiveCompletedAsync(ArchiveUpToYear)))
+        {
+            Shell.Toast(n == 0 ? "Няма приключени документи за архивиране." : $"Архивирани са {n} документа.", n == 0 ? ToastKind.Info : ToastKind.Success);
+            await BuildTreeAsync();
+        }
+    }
+
+    [RelayCommand]
+    private async Task VerifyFilesAsync()
+    {
+        await RunAsync(async () =>
+        {
+            var (total, damaged) = await files.VerifyAllAsync();
+            IntegrityResult = damaged.Count == 0
+                ? $"Проверени са {total} файла – всички са налични и непроменени."
+                : $"Проверени са {total} файла. Проблем с {damaged.Count}: " +
+                  string.Join("; ", damaged.Take(10).Select(a => $"{a.Document?.RegIndex} – {a.FileName}")) +
+                  (damaged.Count > 10 ? " …" : "") + ". Възстановете ги от резервно копие.";
+            if (damaged.Count > 0) Dialogs.Warn(IntegrityResult, "Проверка на целостта на файловете");
+        });
+    }
+}
+
+// ---------------------------------------------------------------- Срокове и напомняния
+
+public partial class CalendarDay(DateTime date, bool inMonth, bool isToday, int count, bool hasOverdue) : ObservableObject
+{
+    public DateTime Date { get; } = date;
+    public int Day => Date.Day;
+    public bool InMonth { get; } = inMonth;
+    public bool IsToday { get; } = isToday;
+    public int Count { get; } = count;
+    public bool HasItems => Count > 0;
+    public bool HasOverdue { get; } = hasOverdue;
+    public bool IsWeekend => Date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
+    [ObservableProperty] private bool _isSelected;
+}
+
+public partial class DeadlinesViewModel(IShell shell, ILogger<DeadlinesViewModel> log, ReminderService reminders, IClock clock)
+    : ViewModelBase(shell, log)
+{
+    private List<DeadlineItem> _all = [];
+
+    public override string Title => "Срокове и напомняния";
+    public ObservableCollection<DeadlineItem> Items { get; } = [];
+    public ObservableCollection<CalendarDay> Days { get; } = [];
+    public IReadOnlyList<string> WeekDays { get; } = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"];
+
+    [ObservableProperty] private string _filter = "all";
+    [ObservableProperty] private DateTime _month;
+    [ObservableProperty] private DateTime? _selectedDay;
+    [ObservableProperty] private int _countAll;
+    [ObservableProperty] private int _countUpcoming;
+    [ObservableProperty] private int _countOverdue;
+    [ObservableProperty] private string _newTitle = "";
+    [ObservableProperty] private DateTime? _newDate;
+
+    public string MonthTitle => Month.ToString("MMMM yyyy", CultureInfo.GetCultureInfo("bg-BG"));
+    public bool FilterAll { get => Filter == "all"; set { if (value) Filter = "all"; } }
+    public bool FilterUpcoming { get => Filter == "upcoming"; set { if (value) Filter = "upcoming"; } }
+    public bool FilterOverdue { get => Filter == "overdue"; set { if (value) Filter = "overdue"; } }
+
+    public override async Task OnNavigatedToAsync(object? parameter)
+    {
+        Month = new DateTime(clock.Today.Year, clock.Today.Month, 1);
+        NewDate = clock.Today.AddDays(1);
+        if (parameter is "overdue") Filter = "overdue";
+        await RefreshAsync();
+    }
+
+    partial void OnFilterChanged(string value)
+    {
+        OnPropertyChanged(nameof(FilterAll));
+        OnPropertyChanged(nameof(FilterUpcoming));
+        OnPropertyChanged(nameof(FilterOverdue));
+        Apply();
+    }
+
+    partial void OnMonthChanged(DateTime value)
+    {
+        OnPropertyChanged(nameof(MonthTitle));
+        BuildCalendar();
+    }
+
+    partial void OnSelectedDayChanged(DateTime? value)
+    {
+        foreach (var d in Days) d.IsSelected = d.Date == value;
+        Apply();
+    }
+
+    [RelayCommand]
+    private async Task RefreshAsync()
+    {
+        await RunAsync(async () =>
+        {
+            _all = await reminders.GetDeadlinesAsync(365);
+            CountAll = _all.Count;
+            CountOverdue = _all.Count(d => d.IsOverdue);
+            CountUpcoming = CountAll - CountOverdue;
+            BuildCalendar();
+            Apply();
+        });
+    }
+
+    private void Apply()
+    {
+        IEnumerable<DeadlineItem> q = _all;
+        if (Filter == "overdue") q = q.Where(d => d.IsOverdue);
+        else if (Filter == "upcoming") q = q.Where(d => !d.IsOverdue);
+        if (SelectedDay is { } day) q = q.Where(d => d.DueDate.Date == day.Date);
+        Items.Clear();
+        foreach (var i in q) Items.Add(i);
+    }
+
+    private void BuildCalendar()
+    {
+        Days.Clear();
+        var first = Month;
+        var offset = ((int)first.DayOfWeek + 6) % 7;
+        var start = first.AddDays(-offset);
+        for (var i = 0; i < 42; i++)
+        {
+            var d = start.AddDays(i);
+            var items = _all.Where(x => x.DueDate.Date == d).ToList();
+            Days.Add(new CalendarDay(d, d.Month == Month.Month, d == clock.Today, items.Count, items.Any(x => x.IsOverdue))
+            {
+                IsSelected = d == SelectedDay
+            });
+        }
+    }
+
+    [RelayCommand]
+    private void PrevMonth() => Month = Month.AddMonths(-1);
+
+    [RelayCommand]
+    private void NextMonth() => Month = Month.AddMonths(1);
+
+    [RelayCommand]
+    private void SelectDay(CalendarDay? day) => SelectedDay = day is null || day.Date == SelectedDay ? null : day.Date;
+
+    [RelayCommand]
+    private async Task AddReminderAsync()
+    {
+        if (string.IsNullOrWhiteSpace(NewTitle) || NewDate is null) return;
+        if (await RunAsync(() => reminders.SaveAsync(new Reminder { Title = NewTitle.Trim(), DueAt = NewDate.Value.Date }), "Напомнянето е добавено."))
+        {
+            NewTitle = "";
+            await RefreshAsync();
+        }
+    }
+
+    [RelayCommand]
+    private async Task CompleteAsync(DeadlineItem? item)
+    {
+        if (item is not { Kind: DeadlineKind.Reminder }) return;
+        if (await RunAsync(() => reminders.CompleteAsync(item.RefId), "Напомнянето е приключено.")) await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private Task OpenAsync(DeadlineItem? item) => item is null ? Task.CompletedTask : OpenSourceAsync(Shell, item, Dialogs);
+
+    public static async Task OpenSourceAsync(IShell shell, DeadlineItem item, IDialogService? dialogs)
+    {
+        switch (item.Kind)
+        {
+            case DeadlineKind.Document:
+                var dir = item.Title.StartsWith(RegistryIndex.OutgoingPrefix) ? DocumentDirection.Outgoing : DocumentDirection.Incoming;
+                await shell.NavigateAsync(typeof(RegisterViewModel), new DocumentNavigation(dir, item.RefId));
+                break;
+            case DeadlineKind.Task:
+                await shell.NavigateAsync(typeof(TasksViewModel), item.RefId);
+                break;
+            default:
+                await shell.NavigateAsync(typeof(DeadlinesViewModel));
+                break;
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Справки
+
+public partial class ReportsViewModel(IShell shell, ILogger<ReportsViewModel> log, ReportService reports, IClock clock)
+    : ViewModelBase(shell, log)
+{
+    private ReportTable? _table;
+
+    public override string Title => "Справки и отчети";
+    public IReadOnlyList<ReportDefinition> Definitions => ReportService.Definitions;
+
+    [ObservableProperty] private ReportDefinition? _selected;
+    [ObservableProperty] private DateTime? _from;
+    [ObservableProperty] private DateTime? _to;
+    [ObservableProperty] private DataView? _preview;
+    [ObservableProperty] private int _rowCount;
+
+    public override async Task OnNavigatedToAsync(object? parameter)
+    {
+        From = new DateTime(clock.Today.Year, 1, 1);
+        To = clock.Today;
+        Selected = parameter is ReportKind k ? Definitions.First(d => d.Kind == k) : Definitions[0];
+        await BuildAsync();
+    }
+
+    partial void OnSelectedChanged(ReportDefinition? value) => _ = BuildAsync();
+
+    [RelayCommand]
+    private async Task BuildAsync()
+    {
+        if (Selected is null || From is null || To is null) return;
+        if (From > To)
+        {
+            Dialogs.Warn("Началната дата е след крайната.");
+            return;
+        }
+        await RunAsync(async () =>
+        {
+            _table = await reports.BuildAsync(Selected.Kind, From.Value, To.Value);
+            var dt = new DataTable();
+            foreach (var c in _table.Columns)
+            {
+                var name = c;
+                for (var i = 2; dt.Columns.Contains(name); i++) name = c + " " + i;
+                dt.Columns.Add(name);
+            }
+            foreach (var r in _table.Rows) dt.Rows.Add(r.Cast<object>().ToArray());
+            Preview = dt.DefaultView;
+            RowCount = _table.Rows.Count;
+        });
+    }
+
+    private string FileName(string ext) => $"{Selected?.Title} {clock.Today:yyyy-MM-dd}.{ext}";
+
+    [RelayCommand]
+    private async Task ExportExcelAsync()
+    {
+        if (_table is null) return;
+        var file = Dialogs.SaveFile(FileName("xlsx"), "Excel|*.xlsx");
+        if (file is null) return;
+        var table = _table;
+        if (await RunAsync(() => Task.Run(() => ReportService.ExportXlsx(table, file)), "Справката е записана.")) Dialogs.OpenPath(file);
+    }
+
+    [RelayCommand]
+    private async Task ExportCsvAsync()
+    {
+        if (_table is null) return;
+        var file = Dialogs.SaveFile(FileName("csv"), "CSV (разделител ;)|*.csv");
+        if (file is null) return;
+        var table = _table;
+        await RunAsync(() => Task.Run(() => ReportService.ExportCsv(table, file)), "Справката е записана.");
+    }
+
+    [RelayCommand]
+    private async Task PrintAsync()
+    {
+        if (_table is null) return;
+        var table = _table;
+        await RunAsync(async () =>
+        {
+            var file = Path.Combine(Path.GetTempPath(), $"chitalium-report-{Guid.NewGuid():N}.html");
+            await Task.Run(() => ReportService.ExportHtml(table, file));
+            Dialogs.OpenPath(file);
+        });
+    }
+}

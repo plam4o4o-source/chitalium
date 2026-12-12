@@ -1,0 +1,139 @@
+<UserControl x:Class="Chitalium.App.Views.UsersView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:Chitalium.App.Infrastructure"
+             xmlns:vm="clr-namespace:Chitalium.App.ViewModels"
+             xmlns:svc="clr-namespace:Chitalium.Services;assembly=Chitalium.Services"
+             xmlns:core="clr-namespace:Chitalium.Core;assembly=Chitalium.Core">
+    <UserControl.Resources>
+        <ui:BindingProxy x:Key="Proxy" Data="{Binding}" />
+    </UserControl.Resources>
+    <Grid Margin="28,20,28,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+        </Grid.RowDefinitions>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+            <Border Width="42" Height="42" CornerRadius="11" Background="{DynamicResource Brush.AccentSoft}">
+                <TextBlock Text="&#xE716;" Style="{StaticResource Icon}" FontSize="20" Foreground="{DynamicResource Brush.Accent}" />
+            </Border>
+            <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Title}" Style="{StaticResource H1}" />
+                <TextBlock Style="{StaticResource Muted}" Text="Потребителски профили, роли и защитена история на действията" />
+            </StackPanel>
+            <TextBlock Style="{StaticResource Spinner}" Margin="16,0,0,0" Foreground="{DynamicResource Brush.Accent}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+        </StackPanel>
+
+        <TabControl Grid.Row="1">
+            <TabItem Header="Потребители">
+                <Grid Margin="0,14,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition />
+                    </Grid.RowDefinitions>
+                    <Grid Margin="0,0,0,12">
+                        <Button Style="{StaticResource Btn.Success}" ui:Ui.Icon="&#xE710;" Content="Нов потребител" Command="{Binding NewCommand}" HorizontalAlignment="Left" />
+                        <TextBox HorizontalAlignment="Right" Width="260" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" ui:Ui.Placeholder="Търсене…" Margin="0" />
+                    </Grid>
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="3*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="2*" MinWidth="340" />
+                        </Grid.ColumnDefinitions>
+                        <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Потребител" Binding="{Binding UserName}" Width="*" ElementStyle="{StaticResource CellBold}" />
+                                <DataGridTextColumn Header="Име" Binding="{Binding FullName}" Width="1.5*" ElementStyle="{StaticResource CellText}" />
+                                <DataGridTemplateColumn Header="Роля" Width="140" SortMemberPath="Role">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border Style="{StaticResource Pill}" Background="{Binding Role, Converter={StaticResource StatusBg}}">
+                                                <TextBlock Text="{Binding Role, Converter={StaticResource EnumText}}" Style="{StaticResource PillText}" Foreground="{Binding Role, Converter={StaticResource StatusFg}}" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridCheckBoxColumn Header="Активен" Binding="{Binding IsActive}" Width="75" />
+                                <DataGridTextColumn Header="Последен вход" Binding="{Binding LastLoginAt, StringFormat=dd.MM.yyyy HH:mm}" Width="130" ElementStyle="{StaticResource CellText}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <Border Grid.Column="2" Style="{StaticResource Card}" Visibility="{Binding IsEditing, Converter={StaticResource InvBoolToVis}}">
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <TextBlock Text="&#xE77B;" Style="{StaticResource Icon}" FontSize="36" Foreground="{DynamicResource Brush.TextMuted}" />
+                                <TextBlock Text="Изберете потребител или създайте нов." Style="{StaticResource Muted}" Margin="0,12,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="2" Style="{StaticResource Card}" Padding="20,16" Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                                    <Button ui:Ui.Icon="&#xE711;" Content="Отказ" Command="{Binding CancelCommand}" />
+                                    <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE74E;" Content="Запази" Command="{Binding SaveCommand}" Margin="0" />
+                                </StackPanel>
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <StackPanel Margin="0,0,6,0" Style="{StaticResource FadeIn}">
+                                        <TextBlock Text="Профил" Style="{StaticResource H2}" FontSize="16" />
+                                        <TextBlock Text="Потребителско име" Style="{StaticResource Label}" />
+                                        <TextBox Text="{Binding Editing.UserName, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBlock Text="Име и фамилия" Style="{StaticResource Label}" />
+                                        <TextBox Text="{Binding Editing.FullName, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBlock Text="Роля" Style="{StaticResource Label}" />
+                                        <ComboBox ItemsSource="{Binding RoleOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Editing.Role}" />
+                                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,8"
+                                                   Text="Администратор – пълен достъп; Деловодител – регистрира и редактира; Наблюдател – само преглед." />
+                                        <CheckBox Style="{StaticResource Toggle}" Content="Профилът е активен" IsChecked="{Binding Editing.IsActive}" />
+                                        <CheckBox Style="{StaticResource Toggle}" Content="Смяна на паролата при следващ вход" IsChecked="{Binding Editing.MustChangePassword}" />
+                                        <TextBlock Text="Нова парола (оставете празно, ако не се сменя)" Style="{StaticResource Label}" />
+                                        <PasswordBox x:Name="NewPasswordBox" PasswordChanged="OnPasswordChanged" />
+                                        <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0" Text="Минимум 8 знака. Паролите се пазят само като защитен хеш (PBKDF2)." TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </TabItem>
+            <TabItem Header="История на действията">
+                <Grid Margin="0,14,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition />
+                    </Grid.RowDefinitions>
+                    <Grid Margin="0,0,0,12">
+                        <WrapPanel>
+                            <TextBox Width="240" Text="{Binding AuditFilter, UpdateSourceTrigger=PropertyChanged, Delay=300}" ui:Ui.Placeholder="Потребител, действие, детайли…" Margin="0,0,12,0" />
+                            <TextBlock Text="От" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource Brush.TextSecondary}" />
+                            <DatePicker Width="140" SelectedDate="{Binding AuditFrom}" Margin="0,0,12,0" />
+                            <TextBlock Text="до" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource Brush.TextSecondary}" />
+                            <DatePicker Width="140" SelectedDate="{Binding AuditTo}" />
+                        </WrapPanel>
+                        <Button HorizontalAlignment="Right" ui:Ui.Icon="&#xE72E;" Content="Проверка за намеса" Command="{Binding VerifyChainCommand}" Margin="0" />
+                    </Grid>
+                    <Border Grid.Row="1" CornerRadius="10" Padding="14,10" Margin="0,0,0,12" Visibility="{Binding ChainStatus, Converter={StaticResource BoolToVis}}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="#261E9E4A" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ChainOk}" Value="False">
+                                        <Setter Property="Background" Value="#33D93A3A" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding ChainStatus}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" />
+                    </Border>
+                    <DataGrid Grid.Row="2" ItemsSource="{Binding AuditLog}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Дата и час" Binding="{Binding Timestamp, StringFormat=dd.MM.yyyy HH:mm:ss}" Width="150" ElementStyle="{StaticResource CellText}" />
+                            <DataGridTextColumn Header="Потребител" Binding="{Binding UserName}" Width="120" ElementStyle="{StaticResource CellBold}" />
+                            <DataGridTextColumn Header="Действие" Binding="{Binding Action}" Width="*" ElementStyle="{StaticResource CellText}" />
+                            <DataGridTextColumn Header="Обект" Binding="{Binding EntityType}" Width="110" ElementStyle="{StaticResource CellText}" />
+                            <DataGridTextColumn Header="Детайли" Binding="{Binding Details}" Width="2*" ElementStyle="{StaticResource CellText}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

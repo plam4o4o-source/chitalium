@@ -1,0 +1,99 @@
+<UserControl x:Class="Chitalium.App.Views.BackupView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:Chitalium.App.Infrastructure"
+             xmlns:vm="clr-namespace:Chitalium.App.ViewModels"
+             xmlns:svc="clr-namespace:Chitalium.Services;assembly=Chitalium.Services"
+             xmlns:core="clr-namespace:Chitalium.Core;assembly=Chitalium.Core">
+    <UserControl.Resources>
+        <ui:BindingProxy x:Key="Proxy" Data="{Binding}" />
+    </UserControl.Resources>
+    <Grid Margin="28,20,28,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+        </Grid.RowDefinitions>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+            <Border Width="42" Height="42" CornerRadius="11" Background="{DynamicResource Brush.AccentSoft}">
+                <TextBlock Text="&#xE8F7;" Style="{StaticResource Icon}" FontSize="20" Foreground="{DynamicResource Brush.Accent}" />
+            </Border>
+            <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Title}" Style="{StaticResource H1}" />
+                <TextBlock Style="{StaticResource Muted}" Text="Резервни копия на базата данни и сканираните файлове с проверка на целостта" />
+            </StackPanel>
+            <TextBlock Style="{StaticResource Spinner}" Margin="16,0,0,0" Foreground="{DynamicResource Brush.Accent}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+        </StackPanel>
+
+        <WrapPanel Grid.Row="1" Margin="0,0,0,12">
+            <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE8F7;" Content="Създай резервно копие" Command="{Binding CreateCommand}" />
+            <CheckBox Content="с прикачените файлове" IsChecked="{Binding IncludeAttachments}" VerticalAlignment="Center" Margin="0,0,16,0" />
+            <Button ui:Ui.Icon="&#xE72E;" Content="Проверка на базата" Command="{Binding CheckIntegrityCommand}" />
+            <Button ui:Ui.Icon="&#xE838;" Content="Отвори папката" Command="{Binding OpenFolderCommand}" />
+        </WrapPanel>
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="340" />
+            </Grid.ColumnDefinitions>
+            <DockPanel>
+                <Border DockPanel.Dock="Top" CornerRadius="10" Padding="14,10" Margin="0,0,0,12" Visibility="{Binding Integrity, Converter={StaticResource BoolToVis}}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="#261E9E4A" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IntegrityOk}" Value="False">
+                                    <Setter Property="Background" Value="#33D93A3A" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock Text="{Binding Integrity}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" />
+                </Border>
+                <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                    <Button ui:Ui.Icon="&#xE777;" Content="Възстанови избраното" Command="{Binding RestoreCommand}" IsEnabled="{Binding Selected, Converter={StaticResource HasValue}}" />
+                    <Button ui:Ui.Icon="&#xE8E5;" Content="Възстанови от файл…" Command="{Binding RestoreFromFileCommand}" />
+                    <Button ui:Ui.Icon="&#xEDE1;" Content="Експорт (копирай на флашка)" Command="{Binding ExportCommand}" IsEnabled="{Binding Selected, Converter={StaticResource HasValue}}" />
+                    <Button Style="{StaticResource Btn.Danger}" ui:Ui.Icon="&#xE74D;" Content="Изтрий" Command="{Binding DeleteCommand}" IsEnabled="{Binding Selected, Converter={StaticResource HasValue}}" />
+                </WrapPanel>
+                <DataGrid ItemsSource="{Binding Backups}" SelectedItem="{Binding Selected}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Създадено" Binding="{Binding Manifest.CreatedAt, StringFormat=dd.MM.yyyy HH:mm}" Width="140" ElementStyle="{StaticResource CellBold}" />
+                        <DataGridTextColumn Header="Повод" Binding="{Binding ReasonText}" Width="*" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Съдържание" Binding="{Binding ContentText}" Width="*" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Версия" Binding="{Binding Manifest.AppVersion}" Width="80" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Размер" Binding="{Binding SizeText}" Width="90" ElementStyle="{StaticResource CellText}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+            <StackPanel Grid.Column="2">
+                <Border Style="{StaticResource Card}" Padding="18,16">
+                    <StackPanel IsEnabled="{Binding IsAdmin}">
+                        <TextBlock Text="Автоматично архивиране" Style="{StaticResource H2}" FontSize="16" />
+                        <CheckBox Style="{StaticResource Toggle}" Content="Автоматични резервни копия" IsChecked="{Binding AutoBackup}" Margin="0,10,0,0" />
+                        <TextBlock Text="На всеки (дни)" Style="{StaticResource Label}" />
+                        <TextBox Text="{Binding IntervalDays, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Text="Пазени автоматични копия" Style="{StaticResource Label}" />
+                        <TextBox Text="{Binding Keep, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" TextWrapping="Wrap">
+                            <Run Text="Последно автоматично копие:" /> <Run Text="{Binding LastAuto, Mode=OneWay}" FontWeight="SemiBold" />
+                        </TextBlock>
+                        <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE74E;" Content="Запази" Command="{Binding SaveSettingsCommand}" HorizontalAlignment="Right" Margin="0,12,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Padding="18,16" Margin="0,16,0,0">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE946;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brush.Accent}" />
+                            <TextBlock Text="Как работи" Style="{StaticResource H2}" FontSize="15" Margin="8,0,0,0" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                   Text="Всяко копие съдържа контролна сума (SHA-256) и се проверява преди възстановяване. Преди всяко възстановяване и преди всяко обновяване на програмата текущото състояние се архивира автоматично. Ръчно създадените копия никога не се изтриват автоматично. За максимална сигурност пазете копие и на външен носител." />
+                        <TextBlock Text="{Binding BackupFolder}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0" FontSize="11.5" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

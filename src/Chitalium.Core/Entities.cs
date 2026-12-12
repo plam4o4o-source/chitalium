@@ -47,6 +47,9 @@ public class Document : Entity
 
     public bool IsOverdue(DateTime today) =>
         DueDate is { } d && Status != DocumentStatus.Completed && !IsArchived && d.Date < today.Date;
+
+    /// <summary>За показване в таблиците.</summary>
+    public bool IsOverdueNow => IsOverdue(DateTime.Today);
 }
 
 /// <summary>Прикачен файл, съхранен в хранилището на приложението.</summary>
@@ -129,6 +132,7 @@ public class WorkTask : Entity
 
     public bool IsOpen => State is TaskState.New or TaskState.InProgress;
     public bool IsOverdue(DateTime today) => IsOpen && DueDate is { } d && d.Date < today.Date;
+    public bool IsOverdueNow => IsOverdue(DateTime.Today);
 }
 
 /// <summary>Свободно напомняне, създадено от потребител.</summary>

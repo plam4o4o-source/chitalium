@@ -1,0 +1,531 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using Chitalium.App.Infrastructure;
+using Chitalium.Core;
+using Chitalium.Reports;
+using Chitalium.Services;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+
+namespace Chitalium.App.ViewModels;
+
+/// <summary>Редактируемите полета на документ.</summary>
+public partial class DocumentEditor : ObservableObject
+{
+    [ObservableProperty] private DateTime _regDate = DateTime.Today;
+    [ObservableProperty] private string _subject = "";
+    [ObservableProperty] private string _documentType = "Писмо";
+    [ObservableProperty] private string _correspondent = "";
+    [ObservableProperty] private int? _contactId;
+    [ObservableProperty] private string? _externalNumber;
+    [ObservableProperty] private DateTime? _externalDate;
+    [ObservableProperty] private DeliveryMethod _deliveryMethod;
+    [ObservableProperty] private DocumentStatus _status;
+    [ObservableProperty] private DateTime? _dueDate;
+    [ObservableProperty] private int? _caseFileId;
+    [ObservableProperty] private int? _relatedDocumentId;
+    [ObservableProperty] private int _pageCount = 1;
+    [ObservableProperty] private string? _notes;
+
+    public void Load(Document d)
+    {
+        RegDate = d.RegDate;
+        Subject = d.Subject;
+        DocumentType = d.DocumentType;
+        Correspondent = d.Correspondent;
+        ContactId = d.ContactId;
+        ExternalNumber = d.ExternalNumber;
+        ExternalDate = d.ExternalDate;
+        DeliveryMethod = d.DeliveryMethod;
+        Status = d.Status;
+        DueDate = d.DueDate;
+        CaseFileId = d.CaseFileId;
+        RelatedDocumentId = d.RelatedDocumentId;
+        PageCount = d.PageCount;
+        Notes = d.Notes;
+    }
+
+    public void ApplyTo(Document d)
+    {
+        d.RegDate = RegDate;
+        d.Subject = Subject;
+        d.DocumentType = DocumentType;
+        d.Correspondent = Correspondent;
+        d.ContactId = ContactId;
+        d.ExternalNumber = ExternalNumber;
+        d.ExternalDate = ExternalDate;
+        d.DeliveryMethod = DeliveryMethod;
+        d.Status = Status;
+        d.DueDate = DueDate;
+        d.CaseFileId = CaseFileId;
+        d.RelatedDocumentId = RelatedDocumentId;
+        d.PageCount = PageCount;
+        d.Notes = Notes;
+    }
+}
+
+public partial class RegisterViewModel : ViewModelBase
+{
+    private readonly DocumentService _docs;
+    private readonly AttachmentService _files;
+    private readonly TaskService _tasks;
+    private readonly ContactService _contacts;
+    private readonly CaseFileService _caseFiles;
+    private readonly UserService _users;
+    private readonly AuditService _audit;
+    private readonly ReportService _reports;
+    private readonly IClock _clock;
+    private Document? _current;
+    private bool _loading;
+
+    public RegisterViewModel(IShell shell, ILogger<RegisterViewModel> log, DocumentService docs, AttachmentService files, TaskService tasks,
+        ContactService contacts, CaseFileService caseFiles, UserService users, AuditService audit, ReportService reports, IClock clock)
+        : base(shell, log)
+    {
+        _docs = docs;
+        _files = files;
+        _tasks = tasks;
+        _contacts = contacts;
+        _caseFiles = caseFiles;
+        _users = users;
+        _audit = audit;
+        _reports = reports;
+        _clock = clock;
+        Editor.PropertyChanged += OnEditorChanged;
+        From = new DateTime(clock.Today.Year, 1, 1);
+        To = clock.Today;
+    }
+
+    public DocumentDirection Direction { get; private set; }
+    public bool IsIncoming => Direction == DocumentDirection.Incoming;
+    public bool IsOutgoing => Direction == DocumentDirection.Outgoing;
+    public override string Title => IsIncoming ? "Входяща кореспонденция" : "Изходяща кореспонденция";
+    public string Icon => IsIncoming ? Icons.Mail : Icons.Send;
+    public string CorrespondentLabel => IsIncoming ? "Подател" : "Получател";
+    public string NewLabel => IsIncoming ? "Нов входящ" : "Нов изходящ";
+
+    public DocumentEditor Editor { get; } = new();
+    public ObservableCollection<Document> Documents { get; } = [];
+    public ObservableCollection<Attachment> Attachments { get; } = [];
+    public ObservableCollection<WorkTask> DocTasks { get; } = [];
+    public ObservableCollection<ReturnReceipt> Receipts { get; } = [];
+    public ObservableCollection<AuditEntry> History { get; } = [];
+    public IReadOnlyList<string> DocumentTypes => EnumText.DocumentTypes;
+    public IReadOnlyList<Option<DocumentStatus?>> StatusFilterOptions => Options.DocumentStatusFilter;
+    public IReadOnlyList<Option<DocumentStatus>> StatusOptions => Options.DocumentStatuses;
+    public IReadOnlyList<Option<DeliveryMethod>> DeliveryOptions => Options.DeliveryMethods;
+
+    [ObservableProperty] private IReadOnlyList<Option<int?>> _caseFileOptions = [];
+    [ObservableProperty] private IReadOnlyList<Option<int?>> _caseFileFilterOptions = [];
+    [ObservableProperty] private IReadOnlyList<Option<int?>> _assigneeOptions = [];
+    [ObservableProperty] private IReadOnlyList<Contact> _contactOptions = [];
+    [ObservableProperty] private IReadOnlyList<Option<int?>> _relatedOptions = [];
+
+    [ObservableProperty] private DateTime? _from;
+    [ObservableProperty] private DateTime? _to;
+    [ObservableProperty] private DocumentStatus? _statusFilter;
+    [ObservableProperty] private int? _caseFileFilter;
+    [ObservableProperty] private string _searchText = "";
+    [ObservableProperty] private bool _overdueOnly;
+
+    [ObservableProperty] private Document? _selectedDocument;
+    [ObservableProperty] private bool _isEditorOpen;
+    [ObservableProperty] private bool _isNew;
+    [ObservableProperty] private bool _isDirty;
+    [ObservableProperty] private string _regIndexText = "";
+    [ObservableProperty] private Contact? _selectedContact;
+
+    [ObservableProperty] private string _newTaskTitle = "";
+    [ObservableProperty] private int? _newTaskAssignee;
+    [ObservableProperty] private DateTime? _newTaskDue;
+
+    public int ResultCount => Documents.Count;
+    public override bool HasUnsavedChanges => IsEditorOpen && IsDirty;
+    public bool HasCurrent => _current is not null && !IsNew;
+
+    public override async Task OnNavigatedToAsync(object? parameter)
+    {
+        var nav = parameter as DocumentNavigation;
+        Direction = nav?.Direction ?? (parameter as DocumentDirection? ?? DocumentDirection.Incoming);
+        OnPropertyChanged(string.Empty);
+
+        await RunAsync(async () =>
+        {
+            var files = await _caseFiles.GetAllAsync(activeOnly: true);
+            CaseFileOptions = Options.WithNone(files);
+            CaseFileFilterOptions = Options.WithNone(files, "Всички дела");
+            AssigneeOptions = Options.WithNone(await _users.GetAllAsync());
+            ContactOptions = await _contacts.SearchAsync();
+            var opposite = await _docs.SearchAsync(new DocumentFilter
+            {
+                Direction = IsIncoming ? DocumentDirection.Outgoing : DocumentDirection.Incoming, Archived = null, Take = 300
+            });
+            RelatedOptions = [new Option<int?>(null, "— няма —"), .. opposite.Select(d => new Option<int?>(d.Id, $"{d.RegIndex} – {d.Subject}"))];
+        });
+
+        if (nav is { DocumentId: > 0 })
+        {
+            // Документ, отворен от търсенето или от началното табло – показваме го независимо от филтрите.
+            From = null;
+            To = null;
+        }
+        await SearchAsync();
+
+        if (nav is { CreateNew: true }) await NewAsync();
+        else if (nav is { DocumentId: > 0 })
+        {
+            SelectedDocument = Documents.FirstOrDefault(d => d.Id == nav.DocumentId);
+            if (SelectedDocument is null) await OpenAsync(nav.DocumentId);
+        }
+        if (nav is { CreateNew: true, ReplyTo: { } src })
+        {
+            SelectedContact = ContactOptions.FirstOrDefault(c => c.Id == src.ContactId);
+            Editor.Correspondent = src.Correspondent;
+            Editor.ContactId = src.ContactId;
+            Editor.RelatedDocumentId = src.Id;
+            Editor.CaseFileId = src.CaseFileId;
+            Editor.Subject = $"Отговор на {src.RegIndex} – {src.Subject}";
+        }
+    }
+
+    partial void OnSearchTextChanged(string value) => _ = SearchAsync();
+    partial void OnStatusFilterChanged(DocumentStatus? value) => _ = SearchAsync();
+    partial void OnCaseFileFilterChanged(int? value) => _ = SearchAsync();
+    partial void OnOverdueOnlyChanged(bool value) => _ = SearchAsync();
+    partial void OnFromChanged(DateTime? value) => _ = SearchAsync();
+    partial void OnToChanged(DateTime? value) => _ = SearchAsync();
+
+    [RelayCommand]
+    private async Task SearchAsync()
+    {
+        if (_loading) return;
+        try
+        {
+            var list = await _docs.SearchAsync(new DocumentFilter
+            {
+                Direction = Direction,
+                Text = SearchText,
+                From = From,
+                To = To,
+                Status = StatusFilter,
+                CaseFileId = CaseFileFilter,
+                OverdueOnly = OverdueOnly
+            });
+            var selectedId = SelectedDocument?.Id;
+            Documents.Clear();
+            foreach (var d in list) Documents.Add(d);
+            OnPropertyChanged(nameof(ResultCount));
+            if (selectedId is { } id && !IsNew)
+            {
+                _loading = true;
+                SelectedDocument = Documents.FirstOrDefault(d => d.Id == id);
+                _loading = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.LogError(ex, "Грешка при търсене в регистъра");
+        }
+    }
+
+    [RelayCommand]
+    private void ClearFilters()
+    {
+        _loading = true;
+        SearchText = "";
+        StatusFilter = null;
+        CaseFileFilter = null;
+        OverdueOnly = false;
+        From = new DateTime(_clock.Today.Year, 1, 1);
+        To = _clock.Today;
+        _loading = false;
+        _ = SearchAsync();
+    }
+
+    partial void OnSelectedDocumentChanged(Document? value)
+    {
+        if (_loading || value is null || value.Id == _current?.Id) return;
+        if (HasUnsavedChanges && !Dialogs.Confirm("Имате незаписани промени в документа. Да бъдат ли отхвърлени?", "Незаписани промени", true, "Отхвърли"))
+        {
+            _loading = true;
+            SelectedDocument = Documents.FirstOrDefault(d => d.Id == _current?.Id);
+            _loading = false;
+            return;
+        }
+        _ = OpenAsync(value.Id);
+    }
+
+    private async Task OpenAsync(int id)
+    {
+        await RunAsync(async () =>
+        {
+            var doc = await _docs.GetAsync(id) ?? throw new ValidationException("Документът не е намерен.");
+            _current = doc;
+            _loading = true;
+            Editor.Load(doc);
+            SelectedContact = ContactOptions.FirstOrDefault(c => c.Id == doc.ContactId);
+            _loading = false;
+            IsNew = false;
+            IsDirty = false;
+            RegIndexText = doc.RegIndex;
+            IsEditorOpen = true;
+            await LoadDetailsAsync(doc);
+            OnPropertyChanged(nameof(HasCurrent));
+        });
+    }
+
+    private async Task LoadDetailsAsync(Document doc)
+    {
+        Attachments.Clear();
+        foreach (var a in doc.Attachments.OrderBy(a => a.AddedAt)) Attachments.Add(a);
+        DocTasks.Clear();
+        foreach (var t in await _tasks.SearchAsync()) if (t.DocumentId == doc.Id) DocTasks.Add(t);
+        Receipts.Clear();
+        foreach (var r in doc.Receipts.OrderByDescending(r => r.SentDate)) Receipts.Add(r);
+        History.Clear();
+        foreach (var h in (await _audit.GetAsync(take: 5000)).Where(a => a.EntityType == "Document" && a.EntityId == doc.Id)) History.Add(h);
+    }
+
+    [RelayCommand]
+    private async Task NewAsync()
+    {
+        if (!CanEdit) return;
+        if (HasUnsavedChanges && !Dialogs.Confirm("Имате незаписани промени. Да бъдат ли отхвърлени?", "Незаписани промени", true, "Отхвърли")) return;
+        _current = null;
+        _loading = true;
+        SelectedDocument = null;
+        Editor.Load(new Document
+        {
+            Direction = Direction,
+            RegDate = _clock.Today,
+            DeliveryMethod = IsIncoming ? DeliveryMethod.Post : DeliveryMethod.RegisteredPost
+        });
+        SelectedContact = null;
+        _loading = false;
+        Attachments.Clear();
+        DocTasks.Clear();
+        Receipts.Clear();
+        History.Clear();
+        IsNew = true;
+        IsDirty = false;
+        IsEditorOpen = true;
+        await UpdatePreviewAsync();
+        OnPropertyChanged(nameof(HasCurrent));
+    }
+
+    /// <summary>Създава изходящ документ – отговор на избрания входящ.</summary>
+    [RelayCommand]
+    private async Task ReplyAsync()
+    {
+        if (_current is null || !IsIncoming) return;
+        var source = _current;
+        await Shell.NavigateAsync(typeof(RegisterViewModel), new DocumentNavigation(DocumentDirection.Outgoing, 0, true) { ReplyTo = source });
+    }
+
+    private async Task UpdatePreviewAsync()
+    {
+        if (IsNew) RegIndexText = "Ще получи № " + await _docs.PreviewNextIndexAsync(Direction, Editor.RegDate);
+    }
+
+    private void OnEditorChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_loading) return;
+        IsDirty = true;
+        if (e.PropertyName == nameof(DocumentEditor.RegDate)) _ = UpdatePreviewAsync();
+    }
+
+    partial void OnSelectedContactChanged(Contact? value)
+    {
+        if (_loading || value is null) return;
+        Editor.ContactId = value.Id;
+        Editor.Correspondent = value.Name;
+    }
+
+    [RelayCommand]
+    private async Task SaveAsync()
+    {
+        if (!IsEditorOpen) return;
+        await RunAsync(async () =>
+        {
+            Document saved;
+            if (IsNew)
+            {
+                var doc = new Document { Direction = Direction };
+                Editor.ApplyTo(doc);
+                saved = await _docs.RegisterAsync(doc);
+                Shell.Toast($"Документът е регистриран с № {saved.RegIndex}");
+            }
+            else
+            {
+                var doc = await _docs.GetAsync(_current!.Id) ?? throw new ValidationException("Документът вече не съществува.");
+                Editor.ApplyTo(doc);
+                saved = await _docs.UpdateAsync(doc);
+                Shell.Toast("Промените са записани.");
+            }
+            IsNew = false;
+            IsDirty = false;
+            await SearchAsync();
+            _loading = true;
+            SelectedDocument = Documents.FirstOrDefault(d => d.Id == saved.Id);
+            _loading = false;
+            await OpenAsync(saved.Id);
+        });
+    }
+
+    [RelayCommand]
+    private async Task CancelAsync()
+    {
+        if (IsDirty && !Dialogs.Confirm("Да бъдат ли отхвърлени промените?", "Отказ", true, "Отхвърли")) return;
+        IsDirty = false;
+        if (_current is not null) await OpenAsync(_current.Id);
+        else
+        {
+            IsEditorOpen = false;
+            IsNew = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task CompleteAsync()
+    {
+        if (_current is null) return;
+        await RunAsync(() => _docs.SetStatusAsync(_current.Id, DocumentStatus.Completed), "Документът е приключен.");
+        await SearchAsync();
+        await OpenAsync(_current.Id);
+    }
+
+    [RelayCommand]
+    private async Task ArchiveAsync()
+    {
+        if (_current is null) return;
+        if (!Dialogs.Confirm($"Документ {_current.RegIndex} ще бъде приключен и преместен в електронния архив. Продължавате ли?", "Архивиране", yes: "Архивирай")) return;
+        if (await RunAsync(() => _docs.SetArchivedAsync(_current.Id, true), "Документът е преместен в архива."))
+        {
+            _current = null;
+            IsEditorOpen = false;
+            IsDirty = false;
+            await SearchAsync();
+        }
+    }
+
+    [RelayCommand]
+    private async Task AddAttachmentsAsync()
+    {
+        var files = Dialogs.OpenFiles("Документи и изображения|*.pdf;*.doc;*.docx;*.xls;*.xlsx;*.odt;*.jpg;*.jpeg;*.png;*.tif;*.tiff|Всички файлове|*.*",
+            "Прикачване на файлове");
+        await AttachFilesAsync(files);
+    }
+
+    /// <summary>Прикачва файлове (и при плъзгане с мишката).</summary>
+    public async Task AttachFilesAsync(IEnumerable<string> files)
+    {
+        var list = files.Where(File.Exists).ToList();
+        if (_current is null || IsNew)
+        {
+            if (list.Count > 0) Dialogs.Info("Първо запишете (регистрирайте) документа, след това прикачете файловете.");
+            return;
+        }
+        if (list.Count == 0) return;
+        if (await RunAsync(async () =>
+            {
+                foreach (var f in list) Attachments.Add(await _files.AddAsync(_current.Id, f));
+            }, list.Count == 1 ? "Файлът е прикачен." : $"Прикачени са {list.Count} файла."))
+            await SearchAsync();
+    }
+
+    [RelayCommand]
+    private async Task OpenAttachmentAsync(Attachment? a)
+    {
+        if (a is null) return;
+        await RunAsync(async () =>
+        {
+            if (!await _files.VerifyAsync(a))
+                Dialogs.Warn("Файлът липсва или е променен след прикачването (контролната сума не съвпада). Проверете го или го възстановете от резервно копие.",
+                    "Проверка на целостта");
+            Dialogs.OpenPath(_files.GetFullPath(a));
+        });
+    }
+
+    [RelayCommand]
+    private async Task SaveAttachmentAsAsync(Attachment? a)
+    {
+        if (a is null) return;
+        var target = Dialogs.SaveFile(a.FileName, "Всички файлове|*.*");
+        if (target is null) return;
+        await RunAsync(async () => await Task.Run(() => File.Copy(_files.GetFullPath(a), target, true)), "Файлът е записан.");
+    }
+
+    [RelayCommand]
+    private async Task RemoveAttachmentAsync(Attachment? a)
+    {
+        if (a is null || !Dialogs.Confirm($"Да бъде ли премахнат файлът „{a.FileName}“?", "Премахване на файл", true, "Премахни")) return;
+        if (await RunAsync(() => _files.RemoveAsync(a.Id), "Файлът е премахнат.")) Attachments.Remove(a);
+    }
+
+    [RelayCommand]
+    private async Task AddTaskAsync()
+    {
+        if (_current is null || string.IsNullOrWhiteSpace(NewTaskTitle)) return;
+        await RunAsync(async () =>
+        {
+            var t = await _tasks.SaveAsync(new WorkTask
+            {
+                DocumentId = _current.Id,
+                Title = NewTaskTitle.Trim(),
+                Resolution = NewTaskTitle.Trim(),
+                AssigneeId = NewTaskAssignee,
+                DueDate = NewTaskDue,
+                Author = Shell.User.User?.FullName
+            });
+            NewTaskTitle = "";
+            NewTaskDue = null;
+            if (_current.Status == DocumentStatus.Registered) await _docs.SetStatusAsync(_current.Id, DocumentStatus.InProgress);
+            await OpenAsync(_current.Id);
+            await SearchAsync();
+        }, "Резолюцията е добавена.");
+    }
+
+    [RelayCommand]
+    private async Task CompleteTaskAsync(WorkTask? t)
+    {
+        if (t is null || _current is null) return;
+        if (await RunAsync(() => _tasks.SetStateAsync(t.Id, TaskState.Done), "Задачата е отбелязана като изпълнена."))
+            await OpenAsync(_current.Id);
+    }
+
+    [RelayCommand]
+    private Task AddReceiptAsync() =>
+        _current is null ? Task.CompletedTask : Shell.NavigateAsync(typeof(ReceiptsViewModel), new ReceiptNavigation(_current.Id));
+
+    [RelayCommand]
+    private Task GenerateAsync() =>
+        _current is null ? Task.CompletedTask : Shell.NavigateAsync(typeof(GeneratorViewModel), _current.Id);
+
+    [RelayCommand]
+    private async Task ExportAsync()
+    {
+        var file = Dialogs.SaveFile($"{(IsIncoming ? "Входящ" : "Изходящ")} регистър {_clock.Today:yyyy-MM-dd}.xlsx", "Excel|*.xlsx");
+        if (file is null) return;
+        await RunAsync(async () =>
+        {
+            var table = await _reports.BuildAsync(IsIncoming ? ReportKind.IncomingRegister : ReportKind.OutgoingRegister,
+                From ?? new DateTime(2000, 1, 1), To ?? _clock.Today);
+            await Task.Run(() => ReportService.ExportXlsx(table, file));
+            Dialogs.OpenPath(file);
+        }, "Регистърът е експортиран.");
+    }
+
+    [RelayCommand]
+    private async Task PrintAsync()
+    {
+        await RunAsync(async () =>
+        {
+            var table = await _reports.BuildAsync(IsIncoming ? ReportKind.IncomingRegister : ReportKind.OutgoingRegister,
+                From ?? new DateTime(2000, 1, 1), To ?? _clock.Today);
+            var file = Path.Combine(Path.GetTempPath(), $"chitalium-register-{Guid.NewGuid():N}.html");
+            ReportService.ExportHtml(table, file);
+            Dialogs.OpenPath(file);
+        });
+    }
+}

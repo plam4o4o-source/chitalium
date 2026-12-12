@@ -1,0 +1,252 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+using System.Windows;
+using System.Windows.Threading;
+using Chitalium.Core;
+using Chitalium.Services;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+using Microsoft.Win32;
+
+namespace Chitalium.App.Infrastructure;
+
+public enum ToastKind { Info, Success, Warning, Error }
+
+public partial class Toast : ObservableObject
+{
+    public required string Message { get; init; }
+    public ToastKind Kind { get; init; }
+    public string Icon => Kind switch
+    {
+        ToastKind.Success => Icons.Check,
+        ToastKind.Warning => Icons.Warning,
+        ToastKind.Error => Icons.Error,
+        _ => Icons.Info
+    };
+    public string Tone => Kind switch
+    {
+        ToastKind.Success => "green",
+        ToastKind.Warning => "amber",
+        ToastKind.Error => "red",
+        _ => "blue"
+    };
+}
+
+/// <summary>Общи услуги на интерфейса, достъпни за всички изгледи: навигация, известия и диалози.</summary>
+public interface IShell
+{
+    Task NavigateAsync(Type viewModel, object? parameter = null);
+    Task NavigateAsync<T>(object? parameter = null) where T : ViewModelBase => NavigateAsync(typeof(T), parameter);
+    void Toast(string message, ToastKind kind = ToastKind.Success);
+    IDialogService Dialogs { get; }
+    ICurrentUser User { get; }
+}
+
+public interface IDialogService
+{
+    bool Confirm(string message, string title = "Потвърждение", bool danger = false, string yes = "Да", string no = "Отказ");
+    void Info(string message, string title = "CHITALIUM");
+    void Warn(string message, string title = "Внимание");
+    void Error(string message, string title = "Грешка");
+    string? OpenFile(string filter = "Всички файлове|*.*", string? title = null);
+    string[] OpenFiles(string filter = "Всички файлове|*.*", string? title = null);
+    string? SaveFile(string fileName, string filter, string? title = null);
+    string? PickFolder(string? title = null);
+    void OpenPath(string path);
+    void OpenUrl(string url);
+}
+
+public sealed class DialogService : IDialogService
+{
+    private static Window? Owner => Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive) ?? Application.Current?.MainWindow;
+
+    private static bool Show(string title, string message, DialogKind kind, string yes, string? no)
+    {
+        var w = new Views.DialogWindow(title, message, kind, yes, no);
+        var owner = Owner;
+        if (owner is not null && owner != w && owner.IsVisible) w.Owner = owner;
+        else w.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        return w.ShowDialog() == true;
+    }
+
+    public bool Confirm(string message, string title = "Потвърждение", bool danger = false, string yes = "Да", string no = "Отказ") =>
+        Show(title, message, danger ? DialogKind.Danger : DialogKind.Question, yes, no);
+
+    public void Info(string message, string title = "CHITALIUM") => Show(title, message, DialogKind.Info, "OK", null);
+    public void Warn(string message, string title = "Внимание") => Show(title, message, DialogKind.Warning, "OK", null);
+    public void Error(string message, string title = "Грешка") => Show(title, message, DialogKind.Danger, "OK", null);
+
+    public string? OpenFile(string filter = "Всички файлове|*.*", string? title = null)
+    {
+        var d = new OpenFileDialog { Filter = filter, Title = title ?? "Избор на файл" };
+        return d.ShowDialog(Owner) == true ? d.FileName : null;
+    }
+
+    public string[] OpenFiles(string filter = "Всички файлове|*.*", string? title = null)
+    {
+        var d = new OpenFileDialog { Filter = filter, Title = title ?? "Избор на файлове", Multiselect = true };
+        return d.ShowDialog(Owner) == true ? d.FileNames : [];
+    }
+
+    public string? SaveFile(string fileName, string filter, string? title = null)
+    {
+        var d = new SaveFileDialog { FileName = fileName, Filter = filter, Title = title ?? "Запис като", AddExtension = true };
+        return d.ShowDialog(Owner) == true ? d.FileName : null;
+    }
+
+    public string? PickFolder(string? title = null)
+    {
+        var d = new OpenFolderDialog { Title = title ?? "Избор на папка" };
+        return d.ShowDialog(Owner) == true ? d.FolderName : null;
+    }
+
+    public void OpenPath(string path)
+    {
+        if (!File.Exists(path) && !Directory.Exists(path)) throw new FileNotFoundException("Файлът не е намерен: " + path);
+        Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+    }
+
+    public void OpenUrl(string url)
+    {
+        if (!url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return;
+        Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+    }
+}
+
+public enum DialogKind { Info, Question, Warning, Danger }
+
+/// <summary>Базов клас на изгледите с централизирана обработка на грешките.</summary>
+public abstract partial class ViewModelBase(IShell shell, ILogger logger) : ObservableObject
+{
+    protected IShell Shell { get; } = shell;
+    protected ILogger Log { get; } = logger;
+    protected IDialogService Dialogs => Shell.Dialogs;
+
+    [ObservableProperty] private bool _isBusy;
+
+    public bool CanEdit => Shell.User.CanEdit;
+    public bool IsAdmin => Shell.User.IsAdmin;
+    public abstract string Title { get; }
+
+    /// <summary>Извиква се при всяко отваряне на изгледа.</summary>
+    public virtual Task OnNavigatedToAsync(object? parameter) => Task.CompletedTask;
+
+    /// <summary>Дали има незаписани промени, които биха се загубили при напускане.</summary>
+    public virtual bool HasUnsavedChanges => false;
+
+    /// <summary>Изпълнява действие и показва разбираемо съобщение при грешка.</summary>
+    protected async Task<bool> RunAsync(Func<Task> action, string? success = null)
+    {
+        IsBusy = true;
+        try
+        {
+            await action();
+            if (success is not null) Shell.Toast(success);
+            return true;
+        }
+        catch (ValidationException ex)
+        {
+            Dialogs.Warn(ex.Message, "Проверете данните");
+        }
+        catch (AccessDeniedException ex)
+        {
+            Dialogs.Warn(ex.Message, "Нямате права");
+        }
+        catch (Exception ex)
+        {
+            Log.LogError(ex, "Грешка в {View}", GetType().Name);
+            Dialogs.Error(ErrorText.Describe(ex));
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+        return false;
+    }
+}
+
+public static class ErrorText
+{
+    public static string Describe(Exception ex) => ex switch
+    {
+        FileNotFoundException f => "Файлът не е намерен: " + (f.FileName ?? f.Message),
+        UnauthorizedAccessException => "Няма достъп до файла или папката. Проверете дали файлът не е отворен в друга програма.",
+        IOException io => "Грешка при работа с файл: " + io.Message,
+        Microsoft.EntityFrameworkCore.DbUpdateException db => "Грешка при запис в базата данни: " + (db.InnerException?.Message ?? db.Message),
+        _ => ex.Message
+    };
+}
+
+/// <summary>Шифроване на чувствителни настройки с Windows DPAPI (обвързано с потребителския профил).</summary>
+public sealed class DpapiProtector : ISecretProtector
+{
+    private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("Chitalium.Settings.v1");
+
+    public string Protect(string plain) =>
+        Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(plain), Entropy, DataProtectionScope.CurrentUser));
+
+    public string? Unprotect(string protectedText)
+    {
+        try
+        {
+            return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(protectedText), Entropy, DataProtectionScope.CurrentUser));
+        }
+        catch (Exception)
+        {
+            return null; // данните са от друг потребител/компютър – токенът трябва да се въведе отново
+        }
+    }
+}
+
+public static class ThemeManager
+{
+    public const string Light = "Light";
+    public const string Dark = "Dark";
+
+    public static string Current { get; private set; } = Light;
+
+    public static void Apply(string theme)
+    {
+        theme = theme == Dark ? Dark : Light;
+        var dicts = Application.Current.Resources.MergedDictionaries;
+        var existing = dicts.FirstOrDefault(d => d.Source?.OriginalString.Contains("/Themes/Light.xaml") == true
+                                                 || d.Source?.OriginalString.Contains("/Themes/Dark.xaml") == true);
+        var fresh = new ResourceDictionary { Source = new Uri($"pack://application:,,,/Chitalium;component/Themes/{theme}.xaml") };
+        if (existing is null) dicts.Insert(0, fresh);
+        else dicts[dicts.IndexOf(existing)] = fresh;
+        Current = theme;
+    }
+}
+
+/// <summary>Известия в долния десен ъгъл, които изчезват автоматично.</summary>
+public sealed partial class ToastHost
+{
+    public ObservableCollection<Toast> Items { get; } = [];
+
+    public void Show(string message, ToastKind kind)
+    {
+        void Add()
+        {
+            var t = new Toast { Message = message, Kind = kind };
+            Items.Add(t);
+            while (Items.Count > 4) Items.RemoveAt(0);
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(kind == ToastKind.Error ? 8 : 4) };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                Items.Remove(t);
+            };
+            timer.Start();
+        }
+
+        var d = Application.Current?.Dispatcher;
+        if (d is null || d.CheckAccess()) Add();
+        else d.BeginInvoke(Add);
+    }
+
+    [RelayCommand]
+    private void Dismiss(Toast t) => Items.Remove(t);
+}

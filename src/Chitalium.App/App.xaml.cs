@@ -1,13 +1,210 @@
-﻿using System.Configuration;
-using System.Data;
+using System.Globalization;
+using System.Net.Http;
 using System.Windows;
+using System.Windows.Markup;
+using System.Windows.Threading;
+using Chitalium.App.Infrastructure;
+using Chitalium.App.ViewModels;
+using Chitalium.App.Views;
+using Chitalium.Core;
+using Chitalium.Data;
+using Chitalium.Reports;
+using Chitalium.Services;
+using Chitalium.Updater;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Serilog;
 
 namespace Chitalium.App;
 
-/// <summary>
-/// Interaction logic for App.xaml
-/// </summary>
 public partial class App : Application
 {
-}
+    private ServiceProvider? _services;
+    private Microsoft.Extensions.Logging.ILogger? _log;
 
+    public static IServiceProvider Services => ((App)Current)._services ?? throw new InvalidOperationException("Услугите не са инициализирани.");
+
+    /// <summary>Регистрира всички услуги. Използва се и от тестовете на интерфейса.</summary>
+    public static ServiceProvider BuildServices(IAppPaths paths)
+    {
+        var sc = new ServiceCollection();
+        sc.AddLogging(b => b.AddSerilog(dispose: true).SetMinimumLevel(LogLevel.Information));
+        sc.AddSingleton(paths);
+        sc.AddSingleton<IClock, SystemClock>();
+        sc.AddSingleton<CurrentUser>();
+        sc.AddSingleton<ICurrentUser>(sp => sp.GetRequiredService<CurrentUser>());
+        sc.AddSingleton<IDbFactory>(new DbFactory(paths.DatabaseFile));
+        sc.AddSingleton<ISecretProtector, DpapiProtector>();
+        sc.AddSingleton(new HttpClient { Timeout = TimeSpan.FromSeconds(30) });
+
+        foreach (var t in new[]
+                 {
+                     typeof(AuditService), typeof(UserService), typeof(SettingsService), typeof(DocumentService), typeof(AttachmentService),
+                     typeof(ContactService), typeof(ReceiptService), typeof(TaskService), typeof(ReminderService), typeof(CaseFileService),
+                     typeof(DashboardService), typeof(BackupService), typeof(DatabaseInitializer), typeof(ReportService), typeof(DocumentGenerator),
+                     typeof(GitHubReleaseClient), typeof(UpdateManager), typeof(ToastHost)
+                 })
+            sc.AddSingleton(t);
+        sc.AddSingleton<IUpdateBackend, VelopackUpdateBackend>();
+        sc.AddSingleton(sp => new AppInfo(sp.GetRequiredService<IUpdateBackend>().CurrentVersion.ToString()));
+
+        sc.AddSingleton<IDialogService, DialogService>();
+        sc.AddSingleton<MainViewModel>();
+        sc.AddSingleton<IShell>(sp => sp.GetRequiredService<MainViewModel>());
+        foreach (var vm in typeof(ViewModelBase).Assembly.GetTypes()
+                     .Where(t => t.IsSubclassOf(typeof(ViewModelBase)) && !t.IsAbstract && t != typeof(MainViewModel)))
+            sc.AddTransient(vm);
+        return sc.BuildServiceProvider();
+    }
+
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        var culture = CultureInfo.GetCultureInfo("bg-BG");
+        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = culture;
+        Thread.CurrentThread.CurrentCulture = Thread.CurrentThread.CurrentUICulture = culture;
+        FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(culture.IetfLanguageTag)));
+
+        var dataDir = Environment.GetEnvironmentVariable("CHITALIUM_DATA");
+        var paths = string.IsNullOrWhiteSpace(dataDir) ? AppPaths.Default() : new AppPaths(dataDir);
+
+        Log.Logger = new LoggerConfiguration()
+            .MinimumLevel.Information()
+            .WriteTo.File(Path.Combine(paths.LogsDir, "chitalium-.log"), rollingInterval: RollingInterval.Day, retainedFileCountLimit: 30)
+            .CreateLogger();
+
+        _services = BuildServices(paths);
+        _log = _services.GetRequiredService<ILogger<App>>();
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += (_, a) => _log.LogCritical(a.ExceptionObject as Exception, "Необработена грешка");
+        TaskScheduler.UnobservedTaskException += (_, a) =>
+        {
+            _log.LogError(a.Exception, "Ненаблюдавана грешка във фонова задача");
+            a.SetObserved();
+        };
+
+        _log.LogInformation("Стартиране на CHITALIUM {Version}", _services.GetRequiredService<AppInfo>().Version);
+        try
+        {
+            await StartAsync();
+        }
+        catch (Exception ex)
+        {
+            _log.LogCritical(ex, "Програмата не може да стартира");
+            new DialogService().Error("Програмата не може да стартира:\n\n" + ex.Message + "\n\nПодробности има в дневника: " + paths.LogsDir);
+            Shutdown(1);
+        }
+    }
+
+    private async Task StartAsync()
+    {
+        var sp = _services!;
+        var settings = sp.GetRequiredService<SettingsService>();
+        var updates = sp.GetRequiredService<UpdateManager>();
+        var dialogs = sp.GetRequiredService<IDialogService>();
+
+        // 1. База данни: миграции с резервно копие и автоматично възстановяване при неуспех.
+        var rolledBack = false;
+        try
+        {
+            await sp.GetRequiredService<DatabaseInitializer>().InitializeAsync();
+        }
+        catch (DatabaseUpgradeException ex) when (ex.Restored)
+        {
+            rolledBack = true;
+            _log!.LogError(ex, "Неуспешна миграция – данните са възстановени");
+        }
+
+        ThemeManager.Apply(await settings.GetAsync(SettingKeys.Theme, ThemeManager.Light));
+
+        // 2. Резултат от обновяване, подготвено при предишното изпълнение.
+        var pending = await updates.CompletePendingAsync(rolledBack);
+        if (rolledBack)
+        {
+            dialogs.Error("Новата версия не успя да обнови базата данни. Данните са възстановени от резервното копие, " +
+                          "направено преди обновяването, и не са загубени.\n\nМоля, инсталирайте предишната версия от GitHub Releases " +
+                          "или изчакайте коригирана версия. Подробности има в „Обновяване на програмата“.", "Обновяването е отменено");
+            Shutdown(2);
+            return;
+        }
+
+        // 3. Вход.
+        if (!ShowLogin()) return;
+
+        if (pending is { Status: UpdateHistoryStatus.Installed })
+            sp.GetRequiredService<ToastHost>().Show($"CHITALIUM е обновен до версия {pending.ToVersion}.", ToastKind.Success);
+        else if (pending is { Status: UpdateHistoryStatus.Failed })
+            dialogs.Warn(pending.Message ?? "Обновяването не беше приложено.", "Обновяване");
+
+        // 4. Фонови задачи: автоматично резервно копие и проверка за обновявания.
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await sp.GetRequiredService<BackupService>().RunAutoBackupIfDueAsync();
+            }
+            catch (Exception ex)
+            {
+                _log!.LogError(ex, "Автоматичното резервно копие е неуспешно");
+                sp.GetRequiredService<ToastHost>().Show("Автоматичното резервно копие е неуспешно: " + ex.Message, ToastKind.Warning);
+            }
+        });
+        updates.StartPeriodicChecks();
+    }
+
+    /// <summary>Показва прозореца за вход и след успех – основния прозорец.</summary>
+    public bool ShowLogin()
+    {
+        var sp = _services!;
+        var login = new LoginWindow(sp.GetRequiredService<UserService>(), sp.GetRequiredService<AppInfo>());
+        if (login.ShowDialog() != true || login.User is null)
+        {
+            Shutdown();
+            return false;
+        }
+
+        sp.GetRequiredService<CurrentUser>().User = login.User;
+        if (login.User.MustChangePassword)
+        {
+            var change = new ChangePasswordWindow(sp.GetRequiredService<UserService>(), login.User, forced: true);
+            if (change.ShowDialog() != true)
+            {
+                Shutdown();
+                return false;
+            }
+        }
+
+        var main = new MainWindow(sp.GetRequiredService<MainViewModel>());
+        MainWindow = main;
+        ShutdownMode = ShutdownMode.OnMainWindowClose;
+        main.Show();
+        return true;
+    }
+
+    /// <summary>Изход от профила и показване на прозореца за вход.</summary>
+    public void Logout()
+    {
+        var sp = _services!;
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var old = MainWindow;
+        _ = sp.GetRequiredService<AuditService>().LogAsync("Изход от системата");
+        sp.GetRequiredService<CurrentUser>().User = null;
+        if (old is MainWindow mw) mw.CloseWithoutPrompt();
+        ShowLogin();
+    }
+
+    private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        _log?.LogError(e.Exception, "Грешка в интерфейса");
+        e.Handled = true;
+        new DialogService().Error("Възникна неочаквана грешка. Работата ви е запазена до последното записване.\n\n" + ErrorText.Describe(e.Exception));
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _services?.GetService<UpdateManager>()?.StopPeriodicChecks();
+        _services?.Dispose();
+        Log.CloseAndFlush();
+        base.OnExit(e);
+    }
+}

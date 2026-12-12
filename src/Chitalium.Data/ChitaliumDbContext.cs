@@ -25,6 +25,7 @@ public class ChitaliumDbContext(DbContextOptions<ChitaliumDbContext> options) : 
             e.HasIndex(x => new { x.Direction, x.Year, x.Number }).IsUnique();
             e.HasIndex(x => x.RegDate);
             e.HasIndex(x => x.DueDate);
+            e.Ignore(x => x.IsOverdueNow);
             e.Property(x => x.RegIndex).HasMaxLength(40);
             e.Property(x => x.Subject).HasMaxLength(1000);
             e.HasOne(x => x.Contact).WithMany().HasForeignKey(x => x.ContactId).OnDelete(DeleteBehavior.SetNull);
@@ -57,5 +58,6 @@ public class ChitaliumDbContext(DbContextOptions<ChitaliumDbContext> options) : 
         b.Entity<NumberCounter>().HasIndex(x => new { x.Direction, x.Year }).IsUnique();
         b.Entity<AuditEntry>().HasIndex(x => x.Timestamp);
         b.Entity<WorkTask>().Ignore(x => x.IsOpen);
+        b.Entity<WorkTask>().Ignore(x => x.IsOverdueNow);
     }
 }

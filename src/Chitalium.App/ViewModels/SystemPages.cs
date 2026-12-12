@@ -1,0 +1,402 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Windows;
+using Chitalium.App.Infrastructure;
+using Chitalium.Core;
+using Chitalium.Services;
+using Chitalium.Updater;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+
+namespace Chitalium.App.ViewModels;
+
+// ---------------------------------------------------------------- Настройки
+
+public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> log, SettingsService settings, IAppPaths paths, AppInfo app)
+    : ViewModelBase(shell, log)
+{
+    private string _loaded = "";
+
+    public override string Title => "Настройки";
+    public string DataFolder => paths.Root;
+    public string Version => app.Version;
+
+    [ObservableProperty] private string _orgName = "";
+    [ObservableProperty] private string _orgAddress = "";
+    [ObservableProperty] private string _orgCity = "";
+    [ObservableProperty] private string _orgPhone = "";
+    [ObservableProperty] private string _orgEmail = "";
+    [ObservableProperty] private string _orgEik = "";
+    [ObservableProperty] private string _orgHead = "";
+    [ObservableProperty] private string _orgHeadTitle = "";
+    [ObservableProperty] private bool _isDark;
+
+    private string State => string.Join('|', OrgName, OrgAddress, OrgCity, OrgPhone, OrgEmail, OrgEik, OrgHead, OrgHeadTitle);
+    public override bool HasUnsavedChanges => CanEdit && State != _loaded;
+
+    public override async Task OnNavigatedToAsync(object? parameter)
+    {
+        var o = await OrganizationInfo.LoadAsync(settings);
+        OrgName = o.Name;
+        OrgAddress = o.Address;
+        OrgCity = o.City;
+        OrgPhone = o.Phone;
+        OrgEmail = o.Email;
+        OrgEik = o.Eik;
+        OrgHead = o.Head;
+        OrgHeadTitle = o.HeadTitle;
+        _loaded = State;
+        IsDark = ThemeManager.Current == ThemeManager.Dark;
+    }
+
+    [RelayCommand]
+    private async Task SaveAsync()
+    {
+        if (!IsAdmin)
+        {
+            Dialogs.Warn("Само администратор може да променя данните на организацията.");
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(OrgName))
+        {
+            Dialogs.Warn("Въведете наименование на организацията.");
+            return;
+        }
+        await RunAsync(async () =>
+        {
+            await settings.SetAsync(SettingKeys.OrgName, OrgName.Trim());
+            await settings.SetAsync(SettingKeys.OrgAddress, OrgAddress.Trim());
+            await settings.SetAsync(SettingKeys.OrgCity, OrgCity.Trim());
+            await settings.SetAsync(SettingKeys.OrgPhone, OrgPhone.Trim());
+            await settings.SetAsync(SettingKeys.OrgEmail, OrgEmail.Trim());
+            await settings.SetAsync(SettingKeys.OrgEik, OrgEik.Trim());
+            await settings.SetAsync(SettingKeys.OrgHead, OrgHead.Trim());
+            await settings.SetAsync(SettingKeys.OrgHeadTitle, OrgHeadTitle.Trim());
+            _loaded = State;
+            if (Shell is MainViewModel m) m.Organization = OrgName.Trim();
+        }, "Данните на организацията са записани.");
+    }
+
+    partial void OnIsDarkChanged(bool value)
+    {
+        var theme = value ? ThemeManager.Dark : ThemeManager.Light;
+        if (theme == ThemeManager.Current) return;
+        if (Shell is MainViewModel m) m.ToggleThemeCommand.Execute(null);
+    }
+
+    [RelayCommand]
+    private void OpenDataFolder() => Dialogs.OpenPath(paths.Root);
+
+    [RelayCommand]
+    private void OpenLogs() => Dialogs.OpenPath(paths.LogsDir);
+
+    [RelayCommand]
+    private Task OpenUpdatesAsync() => Shell.NavigateAsync(typeof(UpdatesViewModel));
+
+    [RelayCommand]
+    private Task OpenBackupsAsync() => Shell.NavigateAsync(typeof(BackupViewModel));
+}
+
+// ---------------------------------------------------------------- Резервни копия
+
+public partial class BackupViewModel(IShell shell, ILogger<BackupViewModel> log, BackupService backups, SettingsService settings, IAppPaths paths)
+    : ViewModelBase(shell, log)
+{
+    public override string Title => "Резервни копия";
+    public ObservableCollection<BackupInfo> Backups { get; } = [];
+    public string BackupFolder => paths.BackupsDir;
+
+    [ObservableProperty] private BackupInfo? _selected;
+    [ObservableProperty] private bool _includeAttachments = true;
+    [ObservableProperty] private bool _autoBackup = true;
+    [ObservableProperty] private int _intervalDays = 1;
+    [ObservableProperty] private int _keep = 30;
+    [ObservableProperty] private string? _lastAuto;
+    [ObservableProperty] private string? _integrity;
+    [ObservableProperty] private bool _integrityOk = true;
+
+    public override async Task OnNavigatedToAsync(object? parameter)
+    {
+        AutoBackup = await settings.GetBoolAsync(SettingKeys.BackupAuto, true);
+        IntervalDays = await settings.GetIntAsync(SettingKeys.BackupIntervalDays, 1);
+        Keep = await settings.GetIntAsync(SettingKeys.BackupKeep, 30);
+        LastAuto = (await settings.GetDateAsync(SettingKeys.BackupLastAuto))?.ToString("dd.MM.yyyy HH:mm") ?? "още не е правено";
+        Load();
+    }
+
+    private void Load()
+    {
+        Backups.Clear();
+        foreach (var b in backups.List()) Backups.Add(b);
+    }
+
+    [RelayCommand]
+    private async Task CreateAsync()
+    {
+        BackupInfo? info = null;
+        if (await RunAsync(async () => info = await backups.CreateAsync(IncludeAttachments)))
+        {
+            Load();
+            Shell.Toast($"Създадено е резервно копие ({info!.SizeText}).");
+        }
+    }
+
+    [RelayCommand]
+    private async Task ExportAsync()
+    {
+        if (Selected is not { } b) return;
+        var target = Dialogs.SaveFile(b.FileName, "ZIP архив|*.zip", "Копиране на резервното копие (напр. на USB памет)");
+        if (target is null) return;
+        await RunAsync(() => Task.Run(() => File.Copy(b.FilePath, target, true)), "Копието е записано.");
+    }
+
+    [RelayCommand]
+    private async Task RestoreAsync()
+    {
+        if (Selected is not { } b) return;
+        await RestoreFromAsync(b.FilePath, b.Manifest.CreatedAt.ToString("dd.MM.yyyy HH:mm"));
+    }
+
+    [RelayCommand]
+    private async Task RestoreFromFileAsync()
+    {
+        var file = Dialogs.OpenFile("Резервно копие на CHITALIUM|*.zip", "Избор на резервно копие");
+        if (file is null) return;
+        BackupManifest m;
+        try
+        {
+            m = BackupService.ReadManifest(file);
+        }
+        catch (Exception ex)
+        {
+            Dialogs.Error("Файлът не е валидно резервно копие: " + ex.Message);
+            return;
+        }
+        await RestoreFromAsync(file, m.CreatedAt.ToString("dd.MM.yyyy HH:mm"));
+    }
+
+    private async Task RestoreFromAsync(string file, string when)
+    {
+        if (!Dialogs.Confirm($"Текущите данни ще бъдат заменени със състоянието от {when}.\n\nПреди това автоматично ще бъде направено копие на текущото състояние. " +
+                             "След възстановяването програмата ще се рестартира.\n\nПродължавате ли?", "Възстановяване от резервно копие", true, "Възстанови")) return;
+        if (await RunAsync(() => backups.RestoreAsync(file)))
+        {
+            Dialogs.Info("Данните са възстановени успешно. Програмата ще се стартира отново.");
+            if (Environment.ProcessPath is { } exe) Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
+            if (Application.Current.MainWindow is Views.MainWindow mw) mw.CloseWithoutPrompt();
+            Application.Current.Shutdown();
+        }
+    }
+
+    [RelayCommand]
+    private async Task DeleteAsync()
+    {
+        if (Selected is not { } b) return;
+        if (!Dialogs.Confirm($"Да бъде ли изтрито копието {b.FileName}?", "Изтриване", true, "Изтрий")) return;
+        if (await RunAsync(() => backups.DeleteAsync(b.FilePath), "Копието е изтрито.")) Load();
+    }
+
+    [RelayCommand]
+    private async Task SaveSettingsAsync()
+    {
+        if (!IsAdmin)
+        {
+            Dialogs.Warn("Само администратор може да променя настройките за резервни копия.");
+            return;
+        }
+        await RunAsync(async () =>
+        {
+            await settings.SetAsync(SettingKeys.BackupAuto, AutoBackup);
+            await settings.SetAsync(SettingKeys.BackupIntervalDays, Math.Clamp(IntervalDays, 1, 30));
+            await settings.SetAsync(SettingKeys.BackupKeep, Math.Clamp(Keep, 3, 365));
+        }, "Настройките са записани.");
+    }
+
+    [RelayCommand]
+    private async Task CheckIntegrityAsync()
+    {
+        await RunAsync(async () =>
+        {
+            var r = await backups.CheckIntegrityAsync();
+            IntegrityOk = r == "ok";
+            Integrity = IntegrityOk ? "Базата данни е в изправност (PRAGMA integrity_check: ok)." : "Открити са проблеми в базата данни: " + r;
+        });
+    }
+
+    [RelayCommand]
+    private void OpenFolder() => Dialogs.OpenPath(paths.BackupsDir);
+}
+
+// ---------------------------------------------------------------- Обновявания
+
+public partial class UpdatesViewModel : ViewModelBase
+{
+    private readonly UpdateManager _updates;
+    private readonly MainViewModel _main;
+
+    public UpdatesViewModel(IShell shell, ILogger<UpdatesViewModel> log, UpdateManager updates, MainViewModel main) : base(shell, log)
+    {
+        _updates = updates;
+        _main = main;
+        updates.Changed += OnUpdaterChanged;
+    }
+
+    public override string Title => "Обновяване на програмата";
+    public ObservableCollection<UpdateHistoryEntry> History { get; } = [];
+    public IReadOnlyList<Option<UpdateChannel>> ChannelOptions => Options.UpdateChannels;
+    public IReadOnlyList<int> IntervalOptions { get; } = [1, 2, 3, 6, 12, 24];
+
+    public string CurrentVersion => _updates.CurrentVersion.ToString();
+    public bool IsInstalled => _updates.IsInstalled;
+    public UpdateState State => _updates.State;
+    public int Progress => _updates.Progress;
+    public bool IsDownloading => State == UpdateState.Downloading;
+    public bool IsChecking => State == UpdateState.Checking;
+    public bool CanDownload => State == UpdateState.Available && _updates.Available?.CanInstall == true;
+    public bool CanInstall => State == UpdateState.ReadyToInstall;
+    public bool HasUpdate => _updates.Available is not null;
+    public string? Error => _updates.LastError;
+    public string StatusText => State switch
+    {
+        UpdateState.Checking => "Проверка за нова версия…",
+        UpdateState.UpToDate => "Използвате най-новата версия.",
+        UpdateState.Available => $"Налична е версия {_updates.Available?.Version}.",
+        UpdateState.Downloading => $"Изтегляне… {Progress} %",
+        UpdateState.ReadyToInstall => $"Версия {_updates.Available?.Version} е изтеглена и готова за инсталиране.",
+        UpdateState.Installing => "Подготовка за инсталиране…",
+        UpdateState.Error => "Проверката е неуспешна.",
+        _ => "Не е правена проверка в тази сесия."
+    };
+    public string StatusTone => State switch
+    {
+        UpdateState.UpToDate => "green",
+        UpdateState.Available or UpdateState.ReadyToInstall => "blue",
+        UpdateState.Error => "red",
+        _ => "gray"
+    };
+
+    [ObservableProperty] private string _latestVersion = "—";
+    [ObservableProperty] private string _lastCheck = "—";
+    [ObservableProperty] private UpdateChannel _channel;
+    [ObservableProperty] private bool _autoCheck;
+    [ObservableProperty] private int _intervalHours;
+    [ObservableProperty] private bool _autoDownload;
+    [ObservableProperty] private bool _autoInstall;
+    [ObservableProperty] private string _owner = "";
+    [ObservableProperty] private string _repo = "";
+    [ObservableProperty] private string _token = "";
+    [ObservableProperty] private bool _hasToken;
+
+    public override async Task OnNavigatedToAsync(object? parameter)
+    {
+        var s = await _updates.GetSettingsAsync();
+        Channel = s.Channel;
+        AutoCheck = s.AutoCheck;
+        IntervalHours = s.IntervalHours;
+        AutoDownload = s.AutoDownload;
+        AutoInstall = s.AutoInstall;
+        Owner = s.Owner;
+        Repo = s.Repo;
+        HasToken = s.AccessToken is not null;
+        Token = "";
+        await LoadInfoAsync();
+    }
+
+    private async Task LoadInfoAsync()
+    {
+        LatestVersion = _updates.Available?.Version.ToString() ?? await _updates.GetLastAvailableVersionAsync() ?? "—";
+        LastCheck = (await _updates.GetLastCheckAsync())?.ToString("dd.MM.yyyy HH:mm") ?? "—";
+        History.Clear();
+        foreach (var h in await _updates.GetHistoryAsync()) History.Add(h);
+    }
+
+    private void OnUpdaterChanged() => Application.Current?.Dispatcher.BeginInvoke(() =>
+    {
+        if (_main.CurrentPage != this)
+        {
+            _updates.Changed -= OnUpdaterChanged;
+            return;
+        }
+        foreach (var p in new[]
+                 {
+                     nameof(State), nameof(Progress), nameof(IsDownloading), nameof(IsChecking), nameof(CanDownload), nameof(CanInstall),
+                     nameof(HasUpdate), nameof(Error), nameof(StatusText), nameof(StatusTone)
+                 })
+            OnPropertyChanged(p);
+    });
+
+    [RelayCommand]
+    private async Task CheckAsync()
+    {
+        var r = await _updates.CheckAsync(manual: true);
+        await LoadInfoAsync();
+        if (!r.Success) Shell.Toast(r.Error ?? "Проверката е неуспешна.", ToastKind.Warning);
+        else if (r.Release is null) Shell.Toast("Използвате най-новата версия.", ToastKind.Info);
+        else _main.ShowUpdateCommand.Execute(null);
+    }
+
+    [RelayCommand]
+    private async Task DownloadAsync()
+    {
+        if (await _updates.DownloadAsync()) Shell.Toast("Обновяването е изтеглено и проверено.");
+        else if (_updates.LastError is { } e) Shell.Toast(e, ToastKind.Error);
+        await LoadInfoAsync();
+    }
+
+    [RelayCommand]
+    private void Install() => _main.ShowUpdateCommand.Execute(null);
+
+    [RelayCommand]
+    private async Task ViewChangesAsync()
+    {
+        var s = await _updates.GetSettingsAsync();
+        Dialogs.OpenUrl(_updates.Available?.PageUrl ?? s.ReleasesUrl);
+    }
+
+    [RelayCommand]
+    private void OpenChangelog()
+    {
+        var file = Path.Combine(AppContext.BaseDirectory, "CHANGELOG.md");
+        if (File.Exists(file)) Dialogs.OpenPath(file);
+        else _ = ViewChangesAsync();
+    }
+
+    [RelayCommand]
+    private async Task SaveAsync()
+    {
+        if (!IsAdmin)
+        {
+            Dialogs.Warn("Само администратор може да променя настройките за обновяване.");
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(Owner) || string.IsNullOrWhiteSpace(Repo))
+        {
+            Dialogs.Warn("Въведете собственик и име на хранилището в GitHub.");
+            return;
+        }
+        await RunAsync(async () =>
+        {
+            var current = await _updates.GetSettingsAsync();
+            await _updates.SaveSettingsAsync(current with
+            {
+                Channel = Channel, AutoCheck = AutoCheck, IntervalHours = IntervalHours, AutoDownload = AutoDownload, AutoInstall = AutoInstall,
+                Owner = Owner.Trim(), Repo = Repo.Trim(),
+                AccessToken = Token.Length > 0 ? Token.Trim() : current.AccessToken
+            });
+            Token = "";
+            HasToken = (await _updates.GetSettingsAsync()).AccessToken is not null;
+            _updates.StartPeriodicChecks(TimeSpan.FromSeconds(2));
+        }, "Настройките за обновяване са записани.");
+    }
+
+    [RelayCommand]
+    private async Task RemoveTokenAsync()
+    {
+        if (!IsAdmin) return;
+        var current = await _updates.GetSettingsAsync();
+        await _updates.SaveSettingsAsync(current with { AccessToken = null });
+        HasToken = false;
+        Shell.Toast("Токенът за достъп е премахнат.");
+    }
+}
