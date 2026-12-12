@@ -48,9 +48,9 @@
             </Grid.ColumnDefinitions>
             <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="№ на пратка" Binding="{Binding TrackingNumber}" Width="*" ElementStyle="{StaticResource CellBold}" />
+                    <DataGridTextColumn Header="№ на пратка" Binding="{Binding TrackingNumber}" Width="130" ElementStyle="{StaticResource CellBold}" />
                     <DataGridTextColumn Header="Изходящ №" Binding="{Binding Document.RegIndex}" Width="165" ElementStyle="{StaticResource CellText}" />
-                    <DataGridTextColumn Header="Получател" Binding="{Binding Recipient}" Width="1.5*" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="Получател" Binding="{Binding Recipient}" Width="*" ElementStyle="{StaticResource CellText}" />
                     <DataGridTextColumn Header="Изпратена" Binding="{Binding SentDate, StringFormat=dd.MM.yyyy}" Width="95" ElementStyle="{StaticResource CellText}" />
                     <DataGridTextColumn Header="Връчена" Binding="{Binding ReceivedDate, StringFormat=dd.MM.yyyy}" Width="95" ElementStyle="{StaticResource CellText}" />
                     <DataGridTemplateColumn Header="Статус" Width="110" SortMemberPath="Status">

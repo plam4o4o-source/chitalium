@@ -10,14 +10,14 @@
         TextOptions.TextFormattingMode="Display" UseLayoutRounding="True">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="256" />
+            <ColumnDefinition Width="272" />
             <ColumnDefinition />
         </Grid.ColumnDefinitions>
 
         <!-- ============ Странична лента ============ -->
         <Border Background="{DynamicResource Brush.Sidebar}">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="20,20,16,18">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="20,16,16,12">
                     <Image Source="/Chitalium;component/Assets/logo.png" Width="38" Height="38" RenderOptions.BitmapScalingMode="HighQuality" />
                     <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="CHITALIUM" Foreground="White" FontFamily="{StaticResource Font.Display}" FontSize="18" FontWeight="Bold" />
@@ -40,7 +40,7 @@
                             <DataTemplate DataType="{x:Type vm:NavItem}">
                                 <StackPanel>
                                     <TextBlock Text="{Binding Section}" Visibility="{Binding HasSection, Converter={StaticResource BoolToVis}}"
-                                               Foreground="{DynamicResource Brush.SidebarMuted}" FontSize="10.5" FontWeight="SemiBold" Margin="26,14,0,6" />
+                                               Foreground="{DynamicResource Brush.SidebarMuted}" FontSize="10.5" FontWeight="SemiBold" Margin="26,10,0,3" />
                                     <RadioButton Style="{StaticResource NavItem}" Content="{Binding Title}" ui:Ui.Icon="{Binding Icon}"
                                                  IsChecked="{Binding IsSelected, Mode=OneWay}"
                                                  Command="{Binding DataContext.GoCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
