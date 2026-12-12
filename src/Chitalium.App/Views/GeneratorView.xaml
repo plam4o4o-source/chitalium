@@ -67,21 +67,17 @@
                         <TextBlock Text="{Binding SelectedTemplate.Name, FallbackValue=Изберете шаблон}" Style="{StaticResource H2}" />
                         <TextBlock Text="{Binding SelectedTemplate.Description}" Style="{StaticResource Muted}" TextWrapping="Wrap" />
                     </StackPanel>
-                    <Grid DockPanel.Dock="Bottom" Margin="0,14,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Margin="0,0,12,0">
-                            <CheckBox Style="{StaticResource Toggle}" Content="Регистрирай като изходящ (ИЗХ номер)" IsChecked="{Binding RegisterAsOutgoing}"
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+                        <StackPanel>
+                            <CheckBox Style="{StaticResource Toggle}" Content="Регистрирай като изходящ документ (получава ИЗХ номер)" IsChecked="{Binding RegisterAsOutgoing}"
                                       IsEnabled="{Binding CanEdit}" />
                             <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0" Visibility="{Binding HasLinkedDocument, Converter={StaticResource BoolToVis}}">
                                 <Run Text="Свързан документ:" /> <Run Text="{Binding LinkedDocument.RegIndex, Mode=OneWay}" FontWeight="SemiBold" />
                             </TextBlock>
                         </StackPanel>
-                        <Button Grid.Column="1" Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE8A5;" Content="Генерирай документ" Command="{Binding GenerateCommand}"
-                                HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0" />
-                    </Grid>
+                        <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE8A5;" Content="Генерирай документ" Command="{Binding GenerateCommand}"
+                                HorizontalAlignment="Right" Margin="0,8,0,0" />
+                    </StackPanel>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel Margin="0,0,6,0">
                             <StackPanel Visibility="{Binding SelectedTemplate.HasRecipient, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
