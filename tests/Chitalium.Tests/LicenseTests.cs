@@ -307,3 +307,23 @@ public class LicenseTests : IDisposable
         Assert.Null(store.Load().Key);
     }
 }
+
+public class EmbeddedPublicKeyTests
+{
+    /// <summary>Вграденият в програмата публичен ключ трябва да е валиден ECDSA P-256 и да съвпада с отпечатъка от KeyGen.</summary>
+    [Fact]
+    public void EmbeddedPublicKey_IsValidP256_WithExpectedFingerprint()
+    {
+        var src = File.ReadAllText(Path.Combine(FindRoot(), "src", "Chitalium.App", "Infrastructure", "Licensing.cs"));
+        var key = System.Text.RegularExpressions.Regex.Match(src, "PublicKey = \"([^\"]+)\"").Groups[1].Value;
+        using var ecdsa = LicenseVerifier.ImportPublicKey(key);
+        Assert.Equal("E021EEC3CB113660", LicenseVerifier.Fingerprint(key));
+    }
+
+    private static string FindRoot()
+    {
+        var d = new DirectoryInfo(AppContext.BaseDirectory);
+        while (d is not null && !File.Exists(Path.Combine(d.FullName, "Chitalium.slnx"))) d = d.Parent;
+        return d?.FullName ?? throw new DirectoryNotFoundException("Chitalium.slnx");
+    }
+}

@@ -13,7 +13,7 @@ public static class LicensingConfig
     /// Вграден е в кода (а не във файл до програмата), за да не може да бъде подменен лесно.
     /// Работният поток за публикуване отказва да издаде версия, ако е празен.
     /// </summary>
-    public const string PublicKey = "";
+    public const string PublicKey = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEnvBs4CAO2mfXeqLHJY2sZK1Qx3BTG3FGjoYN3O16Q2YxEuQlh3ztk0P/m3h72NkD/PwAtcnyWv1suNM18dCZPw==";
 
     /// <summary>Контакт за закупуване на лиценз.</summary>
     public const string SalesEmail = "plam4o.4o@outlook.com";
