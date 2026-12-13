@@ -95,6 +95,9 @@ public partial class MainViewModel : ObservableObject, IShell
 
     [ObservableProperty] private ViewModelBase? _currentPage;
     [ObservableProperty] private string _organization = "";
+
+    /// <summary>Демонстрационен режим (Chitalium.exe --demo): примерни данни в отделна временна папка.</summary>
+    public bool IsDemo => App.IsDemo;
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private bool _isSearchOpen;
     [ObservableProperty] private bool _isUserMenuOpen;

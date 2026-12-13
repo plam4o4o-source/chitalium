@@ -148,6 +148,7 @@ public class UiSmokeTests
                              () => new SendEmailWindow(sp.GetRequiredService<Chitalium.Reports.EmailSender>(),
                                  new Document { RegIndex = "ИЗХ-0001/12.12.2026 г.", Subject = "Покана", Attachments = [new Attachment { FileName = "покана.pdf" }] },
                                  "a@example.org", "Читалище"),
+                             () => new SetupWizardWindow(sp.GetRequiredService<SetupWizardViewModel>()),
                              () => new UpdateAvailableWindow(sp.GetRequiredService<UpdateManager>(),
                                  new ReleaseInfo(SemVersion.Parse("9.9.9"), UpdateChannel.Stable) { Notes = "* Промяна", Size = 42_000_000, PublishedAt = DateTime.Today, CanInstall = false },
                                  sp.GetRequiredService<MainViewModel>())
@@ -166,6 +167,27 @@ public class UiSmokeTests
                     await Pump();
                     if (w.IsVisible) lock (errors) errors.Add($"Прозорецът {w.GetType().Name} не се затваря.");
                 }
+                Step("помощник за настройка");
+                var wizard = sp.GetRequiredService<SetupWizardViewModel>();
+                await wizard.LoadAsync();
+                await wizard.NextCommand.ExecuteAsync(null);           // добре дошли → читалището
+                wizard.OrgName = "";
+                await wizard.NextCommand.ExecuteAsync(null);
+                if (wizard.Error is null || wizard.Step != 1) lock (errors) errors.Add("Помощник: празно наименование е прието.");
+                wizard.OrgName = "НЧ „Тест – 1900“";
+                wizard.OrgEik = "123";
+                await wizard.NextCommand.ExecuteAsync(null);
+                if (wizard.Step != 1) lock (errors) errors.Add("Помощник: невалиден ЕИК е приет.");
+                wizard.OrgEik = "";
+                await wizard.NextCommand.ExecuteAsync(null);           // → бланка
+                wizard.LetterheadLater = true;
+                await wizard.NextCommand.ExecuteAsync(null);           // → копие
+                wizard.MirrorFolder = "";
+                await wizard.NextCommand.ExecuteAsync(null);           // → готово
+                if (!wizard.IsDone || !await sp.GetRequiredService<SettingsService>().GetBoolAsync(SettingKeys.SetupDone, false)
+                    || await sp.GetRequiredService<SettingsService>().GetAsync(SettingKeys.OrgName) != "НЧ „Тест – 1900“")
+                    lock (errors) errors.Add($"Помощник: настройката не е завършена ({wizard.Error}).");
+
                 Step("бързи команди");
                 var dash = sp.GetRequiredService<DashboardService>();
                 var palette = new CommandPaletteViewModel(sp.GetRequiredService<MainViewModel>().BuildPaletteCommands(),

@@ -1,0 +1,115 @@
+<Window x:Class="Chitalium.App.Views.SetupWizardWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:Chitalium.App.Infrastructure"
+        Title="Настройка на CHITALIUM" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        SizeToContent="Height" Width="680" WindowStartupLocation="CenterOwner" FontFamily="{StaticResource Font.Ui}" FontSize="13">
+    <Border Style="{StaticResource Card}" Margin="20" Padding="32,26" Effect="{StaticResource Shadow.Popup}">
+        <StackPanel>
+            <DockPanel Margin="0,0,0,4">
+                <Button DockPanel.Dock="Right" Content="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" ToolTip="Затвори (може да продължите от Настройки)"
+                        Click="OnClose" Padding="8,4" />
+                <TextBlock Text="{Binding StepText}" Style="{StaticResource Muted}" VerticalAlignment="Center" />
+            </DockPanel>
+
+            <!-- 0. Добре дошли -->
+            <StackPanel Visibility="{Binding IsWelcome, Converter={StaticResource BoolToVis}}">
+                <Image Source="/Chitalium;component/Assets/logo.png" Width="64" Height="64" HorizontalAlignment="Left" Margin="0,8,0,12" />
+                <TextBlock Text="Добре дошли в CHITALIUM" Style="{StaticResource H2}" FontSize="22" />
+                <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,16" FontSize="14"
+                           Text="За около две минути ще въведем данните на читалището, ще създадем бланка за документите и ще настроим резервното копие. Всичко може да се промени по-късно от Настройки." />
+                <Border CornerRadius="10" Padding="16,12" Background="{DynamicResource Brush.AccentSoft}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Разгледай с примерни данни" ui:Ui.Icon="&#xE768;" Command="{Binding StartDemoCommand}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text}"
+                                   Text="Искате първо да видите как изглежда работата? Демонстрацията се отваря в отделен прозорец с примерно читалище – вашите данни не се засягат." />
+                    </DockPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- 1. Читалището -->
+            <StackPanel Visibility="{Binding IsOrganization, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="Данни на читалището" Style="{StaticResource H2}" FontSize="18" Margin="0,8,0,4" />
+                <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10" Text="Използват се в бланката, поканите, протоколите и справките." />
+                <TextBlock Text="Наименование *" Style="{StaticResource Label}" />
+                <TextBox Text="{Binding OrgName, UpdateSourceTrigger=PropertyChanged}" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition />
+                        <ColumnDefinition Width="14" />
+                        <ColumnDefinition />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Населено място" Style="{StaticResource Label}" />
+                        <TextBox Text="{Binding OrgCity, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Text="ЕИК (БУЛСТАТ)" Style="{StaticResource Label}" />
+                        <TextBox Text="{Binding OrgEik, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Text="Председател" Style="{StaticResource Label}" />
+                        <TextBox Text="{Binding OrgHead, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Адрес" Style="{StaticResource Label}" />
+                        <TextBox Text="{Binding OrgAddress, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Text="Телефон" Style="{StaticResource Label}" />
+                        <TextBox Text="{Binding OrgPhone, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Text="Имейл" Style="{StaticResource Label}" />
+                        <TextBox Text="{Binding OrgEmail, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+
+            <!-- 2. Бланка -->
+            <StackPanel Visibility="{Binding IsLetterhead, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="Бланка на документите" Style="{StaticResource H2}" FontSize="18" Margin="0,8,0,4" />
+                <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12"
+                           Text="Писмата, поканите и протоколите се създават върху бланката – с наименованието, адреса и номера на документа." />
+                <RadioButton IsChecked="{Binding LetterheadFromOrg}" Margin="0,0,0,8">
+                    <TextBlock TextWrapping="Wrap"><Run Text="Създай бланка от данните на читалището" FontWeight="SemiBold" /><LineBreak /><Run Text="Препоръчително. По-късно може да добавите лого в Word." Foreground="{DynamicResource Brush.TextSecondary}" /></TextBlock>
+                </RadioButton>
+                <RadioButton IsChecked="{Binding LetterheadFromFile}" Margin="0,0,0,8">
+                    <StackPanel>
+                        <TextBlock Text="Имам бланка в Word (.docx)" FontWeight="SemiBold" />
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                            <Button Content="Избери файл…" Command="{Binding PickLetterheadCommand}" />
+                            <TextBlock Text="{Binding LetterheadFile}" Style="{StaticResource Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="380" />
+                        </StackPanel>
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton IsChecked="{Binding LetterheadLater}" Content="По-късно" />
+            </StackPanel>
+
+            <!-- 3. Резервно копие -->
+            <StackPanel Visibility="{Binding IsMirror, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="Копие извън компютъра" Style="{StaticResource H2}" FontSize="18" Margin="0,8,0,4" />
+                <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12"
+                           Text="Програмата прави резервни копия всеки ден, но ако дискът на компютъра се повреди, ще се загубят заедно с данните. Изберете USB памет, външен диск или синхронизирана папка (OneDrive, Google Drive) – копията ще се записват и там автоматично." />
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Избери папка…" Command="{Binding PickMirrorCommand}" Margin="6,0,0,0" />
+                    <TextBox Text="{Binding MirrorFolder, UpdateSourceTrigger=PropertyChanged}" />
+                </DockPanel>
+                <TextBlock Text="{Binding MirrorWarning}" Foreground="{DynamicResource Brush.Warning}" TextWrapping="Wrap" Margin="0,8,0,0"
+                           Visibility="{Binding MirrorWarning, Converter={StaticResource BoolToVis}}" />
+                <TextBlock Style="{StaticResource Muted}" Text="Може да оставите празно и да го настроите по-късно от „Резервни копия“." Margin="0,8,0,0" />
+            </StackPanel>
+
+            <!-- 4. Готово -->
+            <StackPanel Visibility="{Binding IsDone, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="&#xE930;" Style="{StaticResource Icon}" FontSize="40" Foreground="{DynamicResource Brush.Success}" HorizontalAlignment="Left" Margin="0,8,0,8" />
+                <TextBlock Text="Готово!" Style="{StaticResource H2}" FontSize="20" />
+                <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text}" Margin="0,10,0,12" LineHeight="20" />
+                <Border CornerRadius="10" Padding="14,10" Background="{DynamicResource Brush.AccentSoft}">
+                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text}"
+                               Text="Съвет: натиснете Ctrl+K, за да стигнете бързо до всеки раздел или да създадете нов документ само с клавиатурата." />
+                </Border>
+            </StackPanel>
+
+            <TextBlock Text="{Binding Error}" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap" Margin="0,12,0,0"
+                       Visibility="{Binding Error, Converter={StaticResource BoolToVis}}" />
+            <DockPanel Margin="0,20,0,0">
+                <Button DockPanel.Dock="Left" Content="Назад" Command="{Binding BackCommand}" Visibility="{Binding CanGoBack, Converter={StaticResource BoolToVis}}" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Primary}" Content="{Binding NextText}" Command="{Binding NextCommand}" IsDefault="True" Margin="0" />
+                <TextBlock />
+            </DockPanel>
+        </StackPanel>
+    </Border>
+</Window>

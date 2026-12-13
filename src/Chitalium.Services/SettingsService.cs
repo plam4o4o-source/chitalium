@@ -8,6 +8,8 @@ namespace Chitalium.Services;
 public static class SettingKeys
 {
     public const string OrgName = "org.name";
+    /// <summary>Помощникът при първо стартиране е преминат (или пропуснат).</summary>
+    public const string SetupDone = "setup.done";
     /// <summary>Снимките и сканираните PDF са върнати за разпознаване след включване на OCR (1.7.0).</summary>
     public const string OcrQueued = "search.ocrQueued";
     public const string OrgAddress = "org.address";
@@ -30,6 +32,8 @@ public static class SettingKeys
     public const string BackupIntervalDays = "backup.intervalDays";
     public const string BackupKeep = "backup.keep";
     public const string BackupLastAuto = "backup.lastAuto";
+    /// <summary>Последното пробно възстановяване (JSON).</summary>
+    public const string BackupRestoreTest = "backup.restoreTest";
     /// <summary>Папка за копие извън компютъра (USB, мрежова папка, OneDrive).</summary>
     public const string BackupMirrorDir = "backup.mirror.dir";
     public const string BackupMirrorKeep = "backup.mirror.keep";
@@ -99,5 +103,20 @@ public record OrganizationInfo(string Name, string Address, string City, string 
         string G(string k, string d = "") => all.TryGetValue(k, out var v) && !string.IsNullOrWhiteSpace(v) ? v : d;
         return new OrganizationInfo(G(SettingKeys.OrgName, "Народно читалище"), G(SettingKeys.OrgAddress), G(SettingKeys.OrgCity),
             G(SettingKeys.OrgPhone), G(SettingKeys.OrgEmail), G(SettingKeys.OrgEik), G(SettingKeys.OrgHead), G(SettingKeys.OrgHeadTitle, "Председател"));
+    }
+
+    public async Task SaveAsync(SettingsService s)
+    {
+        if (string.IsNullOrWhiteSpace(Name)) throw new ValidationException("Въведете наименованието на читалището.");
+        if (Eik.Trim() is { Length: > 0 } eik && !System.Text.RegularExpressions.Regex.IsMatch(eik, @"^\d{9}(\d{4})?$"))
+            throw new ValidationException("ЕИК (БУЛСТАТ) трябва да е 9 или 13 цифри.");
+        await s.SetAsync(SettingKeys.OrgName, Name.Trim());
+        await s.SetAsync(SettingKeys.OrgAddress, Address.Trim());
+        await s.SetAsync(SettingKeys.OrgCity, City.Trim());
+        await s.SetAsync(SettingKeys.OrgPhone, Phone.Trim());
+        await s.SetAsync(SettingKeys.OrgEmail, Email.Trim());
+        await s.SetAsync(SettingKeys.OrgEik, Eik.Trim());
+        await s.SetAsync(SettingKeys.OrgHead, Head.Trim());
+        await s.SetAsync(SettingKeys.OrgHeadTitle, string.IsNullOrWhiteSpace(HeadTitle) ? "Председател" : HeadTitle.Trim());
     }
 }

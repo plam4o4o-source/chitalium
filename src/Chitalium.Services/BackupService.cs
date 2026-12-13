@@ -37,6 +37,17 @@ public class BackupManifest
     public int AttachmentCount { get; set; }
 }
 
+/// <summary>Резултат от пробно възстановяване: копието е разопаковано и проверено, без да се променят текущите данни.</summary>
+public record RestoreTestResult(DateTime TestedAt, string BackupFile, DateTime BackupCreatedAt, bool Ok, int Documents, int Attachments,
+    int FilesChecked, IReadOnlyList<string> Problems)
+{
+    public string Summary => Ok
+        ? $"Копието от {BackupCreatedAt:dd.MM.yyyy HH:mm} се възстановява успешно: {Documents} документа, {Attachments} прикачени файла" +
+          (FilesChecked > 0 ? $", проверени {FilesChecked} файла." : ".")
+        : $"Копието от {BackupCreatedAt:dd.MM.yyyy HH:mm} има проблеми: " + string.Join(" ", Problems.Take(5)) +
+          (Problems.Count > 5 ? $" (и още {Problems.Count - 5})" : "");
+}
+
 public record BackupInfo(string FilePath, BackupManifest Manifest, long Size)
 {
     public string FileName => Path.GetFileName(FilePath);
@@ -229,6 +240,142 @@ public class BackupService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser c
             TryDelete(tempDb);
             Gate.Release();
         }
+    }
+
+    /// <summary>
+    /// Пробно възстановяване: разопакова копието във временна папка и проверява контролната сума, целостта на базата,
+    /// че базата се чете (брой документи и файлове) и че прикачените файлове са налице и непроменени –
+    /// в самото копие (ако ги съдържа) или в папката с файлове. Текущите данни не се променят.
+    /// </summary>
+    public async Task<RestoreTestResult> TestRestoreAsync(string zipFile, CancellationToken ct = default)
+    {
+        var problems = new List<string>();
+        var tempDb = Path.Combine(Path.GetTempPath(), $"chitalium-restoretest-{Guid.NewGuid():N}.db");
+        int documents = 0, attachments = 0, checkedFiles = 0;
+        var created = DateTime.MinValue;
+        try
+        {
+            BackupManifest manifest;
+            try
+            {
+                manifest = ReadManifest(zipFile);
+                created = manifest.CreatedAt;
+            }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or JsonException)
+            {
+                return await SaveAsync(new RestoreTestResult(clock.Now, zipFile, created, false, 0, 0, 0, ["Копието не може да се отвори: " + ex.Message]));
+            }
+
+            using (var zip = ZipFile.OpenRead(zipFile))
+            {
+                var dbEntry = zip.GetEntry(DbEntry);
+                if (dbEntry is null)
+                    return await SaveAsync(new RestoreTestResult(clock.Now, zipFile, created, false, 0, 0, 0, ["В копието липсва базата данни."]));
+                dbEntry.ExtractToFile(tempDb, true);
+            }
+            if (!string.Equals(await Hashing.Sha256FileAsync(tempDb), manifest.DatabaseSha256, StringComparison.OrdinalIgnoreCase))
+                problems.Add("Контролната сума на базата не съвпада – архивът е повреден.");
+            else if (await CheckIntegrityAsync(tempDb) is var integrity && integrity != "ok")
+                problems.Add("Базата в копието е повредена: " + integrity);
+
+            var files = new List<(string Path, string Sha, long Size)>();
+            if (problems.Count == 0)
+            {
+                await using var c = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = tempDb, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
+                await c.OpenAsync(ct);
+                await using (var cmd = c.CreateCommand())
+                {
+                    cmd.CommandText = "SELECT COUNT(*) FROM Documents";
+                    documents = Convert.ToInt32(await cmd.ExecuteScalarAsync(ct));
+                }
+                await using (var cmd = c.CreateCommand())
+                {
+                    cmd.CommandText = "SELECT StoredPath, Sha256, Size FROM Attachments";
+                    await using var r = await cmd.ExecuteReaderAsync(ct);
+                    while (await r.ReadAsync(ct)) files.Add((r.GetString(0), r.GetString(1), r.GetInt64(2)));
+                }
+                attachments = files.Count;
+            }
+
+            if (problems.Count == 0 && files.Count > 0)
+            {
+                var missing = 0;
+                var changed = 0;
+                if (manifest.IncludesAttachments)
+                {
+                    // Файловете от копието – сверени по SHA-256 с базата от същото копие.
+                    using var zip = ZipFile.OpenRead(zipFile);
+                    foreach (var f in files)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        var entry = zip.GetEntry(AttachmentsPrefix + f.Path.Replace('\\', '/'));
+                        if (entry is null)
+                        {
+                            missing++;
+                            continue;
+                        }
+                        await using var s = entry.Open();
+                        if (!string.Equals(await Hashing.Sha256StreamAsync(s), f.Sha, StringComparison.OrdinalIgnoreCase)) changed++;
+                        checkedFiles++;
+                    }
+                    if (missing > 0) problems.Add($"В копието липсват {missing} прикачени файла.");
+                    if (changed > 0) problems.Add($"{changed} файла в копието не съвпадат с контролната си сума.");
+                }
+                else
+                {
+                    // Копие само на базата: файловете трябва да са в папката с прикачени файлове.
+                    foreach (var f in files)
+                    {
+                        var path = Path.Combine(paths.AttachmentsDir, f.Path.Replace('/', Path.DirectorySeparatorChar));
+                        var info = new FileInfo(path);
+                        if (!info.Exists) missing++;
+                        else if (info.Length != f.Size) changed++;
+                        checkedFiles++;
+                    }
+                    if (missing > 0) problems.Add($"{missing} прикачени файла от копието липсват в папката с файлове – възстановете ги от копие с файловете или от копието извън компютъра.");
+                    if (changed > 0) problems.Add($"{changed} прикачени файла в папката са с различен размер от записания.");
+                }
+            }
+            return await SaveAsync(new RestoreTestResult(clock.Now, zipFile, created, problems.Count == 0, documents, attachments, checkedFiles, problems));
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            TryDelete(tempDb);
+        }
+    }
+
+    /// <summary>Последното пробно възстановяване (или null, ако не е правено).</summary>
+    public async Task<RestoreTestResult?> LastRestoreTestAsync()
+    {
+        var json = await settings.GetAsync(SettingKeys.BackupRestoreTest);
+        if (string.IsNullOrEmpty(json)) return null;
+        try
+        {
+            return JsonSerializer.Deserialize<RestoreTestResult>(json);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Веднъж месечно пробно възстановява най-новото копие. Връща резултата или null, ако още не е време.</summary>
+    public async Task<RestoreTestResult?> RunRestoreTestIfDueAsync(int days = 30)
+    {
+        var last = await LastRestoreTestAsync();
+        if (last is not null && clock.Now - last.TestedAt < TimeSpan.FromDays(days)) return null;
+        var newest = List().FirstOrDefault();
+        if (newest is null) return null;
+        return await TestRestoreAsync(newest.FilePath);
+    }
+
+    private async Task<RestoreTestResult> SaveAsync(RestoreTestResult r)
+    {
+        await settings.SetAsync(SettingKeys.BackupRestoreTest, JsonSerializer.Serialize(r));
+        if (r.Ok) log.LogInformation("Пробно възстановяване: {Summary}", r.Summary);
+        else log.LogWarning("Пробно възстановяване: {Summary}", r.Summary);
+        return r;
     }
 
     /// <summary>Изпълнява PRAGMA integrity_check. Връща "ok" или описание на проблема.</summary>

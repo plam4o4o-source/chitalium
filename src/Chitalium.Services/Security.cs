@@ -55,6 +55,9 @@ public static class Hashing
         return Convert.ToHexString(SHA256.HashData(s));
     }
 
+    public static async Task<string> Sha256StreamAsync(Stream s, CancellationToken ct = default) =>
+        Convert.ToHexString(await SHA256.HashDataAsync(s, ct));
+
     public static async Task<string> Sha256FileAsync(string path, CancellationToken ct = default)
     {
         await using var s = File.OpenRead(path);

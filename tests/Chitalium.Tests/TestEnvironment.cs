@@ -47,7 +47,7 @@ public sealed class TestEnvironment : IDisposable
                  {
                      typeof(AuditService), typeof(UserService), typeof(SettingsService), typeof(DocumentService), typeof(AttachmentService),
                      typeof(ContactService), typeof(InventoryService), typeof(MemberService), typeof(MeetingService), typeof(ActivityService), typeof(ReceiptService), typeof(TaskService), typeof(ReminderService), typeof(CaseFileService),
-                     typeof(DashboardService), typeof(BackupService), typeof(BackupMirrorService), typeof(DatabaseInitializer), typeof(UpdateManager),
+                     typeof(DashboardService), typeof(BackupService), typeof(BackupMirrorService), typeof(DatabaseInitializer), typeof(DemoDataService), typeof(UpdateManager),
                      typeof(ReportService), typeof(DocumentGenerator), typeof(LetterheadService), typeof(CustomTemplateService), typeof(EmailImportService), typeof(EmailSender), typeof(DocumentStamper), typeof(ExternalDocumentService), typeof(ChitalishteDocuments)
                  })
             sc.AddSingleton(t);

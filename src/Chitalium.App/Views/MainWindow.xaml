@@ -26,6 +26,14 @@
                 </StackPanel>
 
                 <StackPanel DockPanel.Dock="Bottom" Margin="14,8,14,14">
+                    <Border CornerRadius="10" Padding="12,8" Margin="0,0,0,10" Background="{DynamicResource Brush.Warning}"
+                            Visibility="{Binding IsDemo, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <TextBlock Text="ДЕМОНСТРАЦИЯ" Foreground="White" FontWeight="Bold" />
+                            <TextBlock Text="Примерни данни в отделна папка. Вашите данни не се засягат и нищо оттук не се запазва."
+                                       Foreground="White" FontSize="11" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
                     <Button Command="{Binding OpenLicenseCommand}" Visibility="{Binding LicenseBadge, Converter={StaticResource BoolToVis}}"
                             HorizontalAlignment="Stretch" Margin="0,0,0,10" ui:Ui.Icon="&#xE8D7;" Content="{Binding LicenseBadge}"
                             ToolTip="Отвори „Лиценз“">

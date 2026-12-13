@@ -41,7 +41,7 @@ public partial class App : Application
                  {
                      typeof(AuditService), typeof(UserService), typeof(SettingsService), typeof(DocumentService), typeof(AttachmentService),
                      typeof(ContactService), typeof(InventoryService), typeof(MemberService), typeof(MeetingService), typeof(ActivityService), typeof(ChitalishteDocuments), typeof(ReceiptService), typeof(TaskService), typeof(ReminderService), typeof(CaseFileService),
-                     typeof(DashboardService), typeof(BackupService), typeof(BackupMirrorService), typeof(DatabaseInitializer), typeof(ReportService), typeof(DocumentGenerator), typeof(LetterheadService), typeof(CustomTemplateService), typeof(EmailImportService), typeof(EmailSender), typeof(DocumentStamper), typeof(ExternalDocumentService),
+                     typeof(DashboardService), typeof(BackupService), typeof(BackupMirrorService), typeof(DatabaseInitializer), typeof(DemoDataService), typeof(ReportService), typeof(DocumentGenerator), typeof(LetterheadService), typeof(CustomTemplateService), typeof(EmailImportService), typeof(EmailSender), typeof(DocumentStamper), typeof(ExternalDocumentService),
                      typeof(GitHubReleaseClient), typeof(UpdateManager), typeof(ToastHost)
                  })
             sc.AddSingleton(t);
@@ -49,6 +49,7 @@ public partial class App : Application
         sc.AddSingleton<IOcrEngine>(sp => new TesseractOcr(sp.GetRequiredService<ILogger<TesseractOcr>>()));
         sc.AddSingleton<ITextExtractor, TextExtractor>();
         sc.AddSingleton<BackgroundIndexer>();
+        sc.AddTransient<SetupWizardViewModel>();
         sc.AddSingleton(new LicenseOptions(LicensingConfig.PublicKey));
         sc.AddSingleton<ILicenseStore, WindowsLicenseStore>();
         sc.AddSingleton<IMachineFingerprint, WindowsMachineFingerprint>();
@@ -74,6 +75,28 @@ public partial class App : Application
     /// <summary>За тестовете на интерфейса – използва подадените услуги без OnStartup.</summary>
     internal void UseServices(ServiceProvider services) => _services = services;
 
+    /// <summary>Демонстрационен режим: примерни данни в отделна временна папка, без фонови задачи и обновяване.</summary>
+    public static bool IsDemo { get; private set; }
+    public const string DemoArgument = "--demo";
+    private static string? _demoDir;
+
+    /// <summary>Стартира отделно копие на програмата с примерни данни.</summary>
+    public static void StartDemo()
+    {
+        if (Environment.ProcessPath is { } exe)
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, DemoArgument) { UseShellExecute = false });
+    }
+
+    /// <summary>Отделна временна папка за демонстрацията; старите папки от предишни демонстрации се изтриват.</summary>
+    private static string PrepareDemoDir()
+    {
+        foreach (var old in Directory.EnumerateDirectories(Path.GetTempPath(), "ChitaliumDemo-*"))
+        {
+            try { Directory.Delete(old, true); } catch { /* използва се от друга отворена демонстрация */ }
+        }
+        return Path.Combine(Path.GetTempPath(), $"ChitaliumDemo-{Environment.ProcessId}");
+    }
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -83,7 +106,8 @@ public partial class App : Application
         Thread.CurrentThread.CurrentCulture = Thread.CurrentThread.CurrentUICulture = culture;
         FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(culture.IetfLanguageTag)));
 
-        var dataDir = Environment.GetEnvironmentVariable("CHITALIUM_DATA");
+        IsDemo = e.Args.Contains(DemoArgument);
+        var dataDir = IsDemo ? _demoDir = PrepareDemoDir() : Environment.GetEnvironmentVariable("CHITALIUM_DATA");
         DataMigrationResult? migration = null;
         if (string.IsNullOrWhiteSpace(dataDir))
         {
@@ -169,8 +193,17 @@ public partial class App : Application
             return;
         }
 
+        if (IsDemo)
+        {
+            // Демонстрация: примерни данни, без обновяване, копия и други фонови задачи.
+            await sp.GetRequiredService<DemoDataService>().SeedAsync();
+            await ShowLoginAsync();
+            return;
+        }
+
         // 3. Вход.
         if (!await ShowLoginAsync()) return;
+        await ShowSetupWizardIfNeededAsync();
 
         if (pending is { Status: UpdateHistoryStatus.Installed })
             sp.GetRequiredService<ToastHost>().Show($"CHITALIUM е обновен до версия {pending.ToVersion}.", ToastKind.Success);
@@ -189,6 +222,18 @@ public partial class App : Application
             {
                 _log!.LogError(ex, "Автоматичното резервно копие е неуспешно");
                 sp.GetRequiredService<ToastHost>().Show("Автоматичното резервно копие е неуспешно: " + ex.Message, ToastKind.Warning);
+            }
+
+            // Веднъж месечно: пробно възстановяване на най-новото копие (без да се променят текущите данни).
+            try
+            {
+                if (await sp.GetRequiredService<BackupService>().RunRestoreTestIfDueAsync() is { } test)
+                    sp.GetRequiredService<ToastHost>().Show("Пробно възстановяване: " + test.Summary, test.Ok ? ToastKind.Success : ToastKind.Warning);
+            }
+            catch (Exception ex)
+            {
+                _log!.LogError(ex, "Пробното възстановяване е неуспешно");
+                sp.GetRequiredService<ToastHost>().Show("Пробното възстановяване на резервното копие е неуспешно: " + ex.Message, ToastKind.Warning);
             }
 
             // Копие извън компютъра: синхронизира се при всяко стартиране (ако носителят е включен).
@@ -288,6 +333,43 @@ public partial class App : Application
         return true;
     }
 
+    /// <summary>
+    /// Помощник при първо стартиране – само за нова инсталация. При обновяване от по-стара версия
+    /// (вече има данни на читалището или документи) се отбелязва като преминат, без да се показва.
+    /// </summary>
+    private async Task ShowSetupWizardIfNeededAsync()
+    {
+        var sp = _services!;
+        var settings = sp.GetRequiredService<SettingsService>();
+        if (await settings.GetBoolAsync(SettingKeys.SetupDone, false)) return;
+        var hasOrg = await settings.GetAsync(SettingKeys.OrgName) is { Length: > 0 };
+        bool hasDocs;
+        await using (var db = sp.GetRequiredService<IDbFactory>().Create())
+            hasDocs = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.AnyAsync(db.Documents);
+        if (hasOrg || hasDocs)
+        {
+            await settings.SetAsync(SettingKeys.SetupDone, true);
+            return;
+        }
+        if (!sp.GetRequiredService<ICurrentUser>().IsAdmin) return;
+        await ShowSetupWizardAsync();
+    }
+
+    /// <summary>Показва помощника за настройка (и от Настройки).</summary>
+    public async Task ShowSetupWizardAsync()
+    {
+        var sp = _services!;
+        var vm = sp.GetRequiredService<SetupWizardViewModel>();
+        await vm.LoadAsync();
+        var w = new SetupWizardWindow(vm) { Owner = MainWindow };
+        if (w.ShowDialog() == true)
+        {
+            var main = sp.GetRequiredService<MainViewModel>();
+            main.Organization = (await OrganizationInfo.LoadAsync(sp.GetRequiredService<SettingsService>())).Name;
+            main.Toast("Настройката е завършена.");
+        }
+    }
+
     /// <summary>Изход от профила и показване на прозореца за вход.</summary>
     public void Logout()
     {
@@ -312,6 +394,18 @@ public partial class App : Application
         _services?.GetService<UpdateManager>()?.StopPeriodicChecks();
         _services?.Dispose();
         Log.CloseAndFlush();
+        if (_demoDir is not null)
+        {
+            try
+            {
+                Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+                Directory.Delete(_demoDir, true);
+            }
+            catch
+            {
+                // Изтрива се при следващата демонстрация.
+            }
+        }
         base.OnExit(e);
     }
 }

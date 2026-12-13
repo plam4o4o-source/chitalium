@@ -221,6 +221,10 @@
                         <TextBlock Text="Папка с данни" Style="{StaticResource Label}" />
                         <TextBox Text="{Binding DataFolder, Mode=OneWay}" IsReadOnly="True" />
                         <WrapPanel Margin="0,10,0,0">
+                            <Button ui:Ui.Icon="&#xE82F;" Content="Помощник за настройка" Command="{Binding OpenSetupWizardCommand}"
+                                    Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" />
+                            <Button ui:Ui.Icon="&#xE768;" Content="Демонстрация с примерни данни" Command="{Binding OpenDemoCommand}"
+                                    ToolTip="Отваря отделен прозорец с примерно читалище – вашите данни не се засягат" />
                             <Button ui:Ui.Icon="&#xE838;" Content="Отвори папката с данни" Command="{Binding OpenDataFolderCommand}" />
                             <Button ui:Ui.Icon="&#xE9F9;" Content="Дневник на грешките" Command="{Binding OpenLogsCommand}" />
                             <Button ui:Ui.Icon="&#xE777;" Content="Обновяване на програмата" Command="{Binding OpenUpdatesCommand}" />

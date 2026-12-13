@@ -1,0 +1,85 @@
+using Chitalium.Core;
+
+namespace Chitalium.Services;
+
+/// <summary>
+/// Примерни данни за демонстрационния режим. Използва се САМО в отделна демонстрационна папка
+/// (Chitalium.exe --demo) – никога в истинските данни, защото регистрационните номера не могат да се връщат.
+/// </summary>
+public class DemoDataService(SettingsService settings, ContactService contacts, DocumentService docs, TaskService tasks,
+    MemberService members, MeetingService meetings, ActivityService activities, InventoryService inventory, IClock clock)
+{
+    public async Task SeedAsync()
+    {
+        var today = clock.Today;
+        var year = today.Year;
+        DateTime Day(int monthsAgo, int day) => new DateTime(today.AddMonths(-monthsAgo).Year, today.AddMonths(-monthsAgo).Month, Math.Min(day, 28));
+
+        await new OrganizationInfo("НЧ „Пробуда – 1905“", "ул. „Христо Ботев“ 12", "с. Примерно", "0888 123 456", "probuda@example.bg",
+            "000000000", "Мария Петрова", "Председател").SaveAsync(settings);
+        await settings.SetAsync(SettingKeys.SetupDone, true);
+
+        var obshtina = await contacts.SaveAsync(new Contact { Name = "Община Примерно", Type = ContactType.Institution, City = "гр. Примерно", Address = "пл. „Възраждане“ 1", Email = "obshtina@example.bg" });
+        var mk = await contacts.SaveAsync(new Contact { Name = "Министерство на културата", Type = ContactType.Institution, City = "София", Address = "бул. „Александър Стамболийски“ 17" });
+        var school = await contacts.SaveAsync(new Contact { Name = "ОУ „Васил Левски“", Type = ContactType.Institution, City = "с. Примерно" });
+        var rib = await contacts.SaveAsync(new Contact { Name = "Регионална библиотека", Type = ContactType.Institution, City = "гр. Примерно" });
+        var donor = await contacts.SaveAsync(new Contact { Name = "Иван Георгиев", Type = ContactType.Person, City = "с. Примерно", Phone = "0899 000 111" });
+
+        async Task<Document> Doc(DocumentDirection dir, int monthsAgo, int day, string subject, Contact c, string type = "Писмо", DateTime? due = null,
+            DocumentStatus status = DocumentStatus.Registered) =>
+            await docs.RegisterAsync(new Document
+            {
+                Direction = dir, RegDate = Day(monthsAgo, day), Subject = subject, Correspondent = c.Name, ContactId = c.Id, DocumentType = type,
+                DueDate = due, Status = status, DeliveryMethod = dir == DocumentDirection.Incoming ? DeliveryMethod.Email : DeliveryMethod.Post
+            });
+
+        // Хронологично, защото номерацията върви по реда на регистриране.
+        await Doc(DocumentDirection.Incoming, 5, 8, "Указания за отчета за дейността", mk, "Указания", status: DocumentStatus.Completed);
+        await Doc(DocumentDirection.Outgoing, 5, 20, "Годишен доклад за дейността", obshtina, "Доклад");
+        await Doc(DocumentDirection.Incoming, 4, 3, "Покана за общински празник", obshtina, "Покана", status: DocumentStatus.Completed);
+        await Doc(DocumentDirection.Outgoing, 4, 15, "Искане за ползване на училищния салон", school);
+        await Doc(DocumentDirection.Incoming, 3, 6, "Предложение за дарение на книги", donor, "Писмо", status: DocumentStatus.Completed);
+        await Doc(DocumentDirection.Outgoing, 3, 9, "Благодарствено писмо за дарение", donor);
+        await Doc(DocumentDirection.Incoming, 2, 11, "Методически указания за библиотеките", rib, "Указания");
+        await Doc(DocumentDirection.Outgoing, 1, 4, "Предложение за културния календар", obshtina, "Предложение");
+        var req = await Doc(DocumentDirection.Incoming, 0, Math.Max(1, today.Day - 3), "Искане за информация за броя на членовете", obshtina, "Искане", today.AddDays(5));
+        await Doc(DocumentDirection.Incoming, 0, Math.Max(1, today.Day - 1), "Покана за участие във фолклорен фестивал", obshtina, "Покана", today.AddDays(12));
+
+        await tasks.SaveAsync(new WorkTask { DocumentId = req.Id, Title = "Справка за членовете за общината", Resolution = "Да се изготви отговор.", DueDate = today.AddDays(4) });
+        await tasks.SaveAsync(new WorkTask { Title = "Подготовка на коледния концерт", DueDate = today.AddDays(10) });
+
+        var names = new[] { "Мария Петрова", "Георги Иванов", "Елена Димитрова", "Стоян Николов", "Петя Стоянова", "Николай Ангелов", "Радка Колева",
+            "Димитър Христов", "Веселина Тодорова", "Иван Георгиев", "Цветана Маринова", "Христо Василев" };
+        await members.SetDefaultDuesAsync(10m);
+        for (var i = 0; i < names.Length; i++)
+        {
+            var m = await members.SaveAsync(new Member { FullName = names[i], JoinedOn = new DateTime(year - 3 + i % 3, 1 + i % 12, 10), Address = "с. Примерно" });
+            if (i % 4 != 3) await members.PayAsync(m.Id, year, 10m, Day(i % 6, 5 + i), $"К-{100 + i}");
+        }
+
+        foreach (var (name, pos) in new[] { ("Мария Петрова", "Председател"), ("Георги Иванов", "Член"), ("Елена Димитрова", "Член") })
+            await meetings.SaveMemberAsync(new BodyMember { Body = GoverningBody.Board, Name = name, Position = pos, MandateFrom = new DateTime(year - 2, 3, 15), MandateTo = new DateTime(year + 1, 3, 15) });
+        foreach (var name in new[] { "Стоян Николов", "Петя Стоянова", "Радка Колева" })
+            await meetings.SaveMemberAsync(new BodyMember { Body = GoverningBody.AuditCommittee, Name = name, MandateFrom = new DateTime(year - 2, 3, 15), MandateTo = new DateTime(year + 1, 3, 15) });
+
+        await meetings.SaveAsync(new Meeting
+        {
+            Body = GoverningBody.Board, Date = Day(2, 14).AddHours(18), Place = "Читалищната сграда", Status = MeetingStatus.Held, Present = 3, Members = 3,
+            Agenda = "1. Подготовка на празниците.\n2. Разни.", Chair = "Мария Петрова", Secretary = "Елена Димитрова",
+            Decisions = [new MeetingDecision { Text = "Да се организира коледен концерт.", Vote = "единодушно", Responsible = "Мария Петрова", DueDate = today.AddDays(10) }]
+        });
+        await meetings.SaveAsync(new Meeting { Body = GoverningBody.GeneralAssembly, Date = today.AddDays(30).Date.AddHours(17), Place = "Читалищната сграда", Status = MeetingStatus.Planned,
+            Agenda = "1. Отчет за дейността.\n2. Приемане на плана за следващата година." });
+
+        var choir = await activities.SaveGroupAsync(new ActivityGroup { Name = "Певческа група „Българка“", Kind = GroupKind.Amateur, Leader = "Радка Колева", Participants = 14, AgeGroup = "възрастни", Schedule = "вторник и четвъртък, 18:00" });
+        var dance = await activities.SaveGroupAsync(new ActivityGroup { Name = "Детски танцов състав", Kind = GroupKind.Amateur, Leader = "Николай Ангелов", Participants = 22, AgeGroup = "деца", Schedule = "събота, 10:00" });
+        await activities.SaveGroupAsync(new ActivityGroup { Name = "Клуб по народни танци", Kind = GroupKind.Club, Leader = "Николай Ангелов", Participants = 18 });
+        await activities.SaveEventAsync(new CulturalEvent { Date = Day(4, 24), Title = "Концерт за 24 май", Kind = EventKind.Concert, Place = "Салонът на читалището", GroupId = choir.Id, Participants = 30, Audience = 120 });
+        await activities.SaveEventAsync(new CulturalEvent { Date = Day(3, 1), Title = "Фолклорен фестивал", Kind = EventKind.Festival, Place = "гр. Примерно", GroupId = dance.Id, Participants = 22, Audience = 400, Awards = "Втора награда" });
+        await activities.SaveEventAsync(new CulturalEvent { Date = Day(1, 15), Title = "Среща с местен автор", Kind = EventKind.Library, Place = "Библиотеката", Audience = 35 });
+
+        await inventory.SaveAsync(new InventoryItem { Name = "Лаптоп", Category = "Техника", UnitPrice = 650m, AcquiredOn = new DateTime(year - 1, 9, 1), Source = InventorySource.Purchase, Location = "Канцелария", ResponsiblePerson = "Мария Петрова" });
+        await inventory.SaveAsync(new InventoryItem { Name = "Народна носия (женска)", Category = "Носии", Quantity = 12, UnitPrice = 180m, AcquiredOn = new DateTime(year - 2, 4, 1), Source = InventorySource.Project, Location = "Гардероб" });
+        await inventory.SaveAsync(new InventoryItem { Name = "Стол", Category = "Обзавеждане", Quantity = 80, UnitPrice = 25m, AcquiredOn = new DateTime(year - 5, 1, 15), Source = InventorySource.Donation, Location = "Салон" });
+    }
+}

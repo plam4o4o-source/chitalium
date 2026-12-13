@@ -112,6 +112,16 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
         await LoadOcrStatusAsync();
     }
 
+    [RelayCommand]
+    private async Task OpenSetupWizardAsync()
+    {
+        if (Application.Current is App app) await app.ShowSetupWizardAsync();
+        await OnNavigatedToAsync(null);
+    }
+
+    [RelayCommand]
+    private void OpenDemo() => App.StartDemo();
+
     // ---------------------------------------------------------------- Имейл (SMTP)
 
     public static IReadOnlyList<Option<Chitalium.Reports.MailSecurity>> MailSecurities { get; } =
@@ -352,6 +362,29 @@ public partial class BackupViewModel(IShell shell, ILogger<BackupViewModel> log,
     [ObservableProperty] private string? _lastAuto;
     [ObservableProperty] private string? _integrity;
     [ObservableProperty] private bool _integrityOk = true;
+    [ObservableProperty] private string _restoreTestStatus = "";
+    [ObservableProperty] private bool _restoreTestOk = true;
+
+    private async Task LoadRestoreTestAsync()
+    {
+        var t = await backups.LastRestoreTestAsync();
+        RestoreTestOk = t?.Ok ?? true;
+        RestoreTestStatus = t is null
+            ? "Пробно възстановяване още не е правено. Програмата го прави автоматично веднъж месечно."
+            : $"Последна проверка {t.TestedAt:dd.MM.yyyy HH:mm}. {t.Summary}";
+    }
+
+    /// <summary>Пробно възстановяване на избраното копие (текущите данни не се променят).</summary>
+    [RelayCommand]
+    private async Task TestRestoreAsync()
+    {
+        if (Selected is not { } b) return;
+        RestoreTestResult? r = null;
+        if (!await RunAsync(async () => r = await backups.TestRestoreAsync(b.FilePath)) || r is null) return;
+        await LoadRestoreTestAsync();
+        if (r.Ok) Dialogs.Info(r.Summary + "\n\nТекущите данни не са променяни.", "Пробно възстановяване");
+        else Dialogs.Warn(r.Summary, "Пробно възстановяване");
+    }
 
     // Копие извън компютъра
     [ObservableProperty] private string _mirrorFolder = "";
@@ -444,6 +477,7 @@ public partial class BackupViewModel(IShell shell, ILogger<BackupViewModel> log,
         IntervalDays = await settings.GetIntAsync(SettingKeys.BackupIntervalDays, 1);
         Keep = await settings.GetIntAsync(SettingKeys.BackupKeep, 30);
         LastAuto = (await settings.GetDateAsync(SettingKeys.BackupLastAuto))?.ToString("dd.MM.yyyy HH:mm") ?? "още не е правено";
+        await LoadRestoreTestAsync();
         Load();
     }
 

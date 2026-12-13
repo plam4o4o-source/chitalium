@@ -51,7 +51,25 @@
                     </Border.Style>
                     <TextBlock Text="{Binding Integrity}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" />
                 </Border>
+                <Border DockPanel.Dock="Top" CornerRadius="10" Padding="14,10" Margin="0,0,0,12">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding RestoreTestOk}" Value="False">
+                                    <Setter Property="Background" Value="#33D93A3A" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <DockPanel>
+                        <TextBlock Text="&#xE9D5;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brush.Accent}" Margin="0,0,10,0" VerticalAlignment="Top" />
+                        <TextBlock Text="{Binding RestoreTestStatus}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text}" />
+                    </DockPanel>
+                </Border>
                 <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                    <Button ui:Ui.Icon="&#xE9D5;" Content="Пробно възстановяване" Command="{Binding TestRestoreCommand}" IsEnabled="{Binding Selected, Converter={StaticResource HasValue}}"
+                            ToolTip="Проверява, че избраното копие се възстановява изцяло – без да променя текущите данни" />
                     <Button ui:Ui.Icon="&#xE777;" Content="Възстанови избраното" Command="{Binding RestoreCommand}" IsEnabled="{Binding Selected, Converter={StaticResource HasValue}}" />
                     <Button ui:Ui.Icon="&#xE8E5;" Content="Възстанови от файл…" Command="{Binding RestoreFromFileCommand}" />
                     <Button ui:Ui.Icon="&#xEDE1;" Content="Експорт (копирай на флашка)" Command="{Binding ExportCommand}" IsEnabled="{Binding Selected, Converter={StaticResource HasValue}}" />
