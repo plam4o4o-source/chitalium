@@ -21,6 +21,17 @@ public enum InventoryStatus { InUse = 0, InStorage = 1, InRepair = 2, WrittenOff
 
 public enum InventorySource { Purchase = 0, Donation = 1, Project = 2, Other = 3 }
 
+/// <summary>Сметка в касовата книга: наличност в брой или по банковата сметка.</summary>
+public enum CashAccount { Cash = 0, Bank = 1 }
+
+public enum CashDirection { Income = 0, Expense = 1 }
+
+public enum ProjectStatus { Preparing = 0, Submitted = 1, Approved = 2, Rejected = 3, InProgress = 4, Reporting = 5, Completed = 6 }
+
+public enum DonationKind { Money = 0, InKind = 1 }
+
+public enum DonorType { Person = 0, Company = 1 }
+
 public enum MemberKind { Regular = 0, Supporting = 1, Collective = 2 }
 
 public enum GoverningBody { GeneralAssembly = 0, Board = 1, AuditCommittee = 2 }
@@ -121,6 +132,25 @@ public static class EnumText
         InventorySource.Project => "По проект",
         _ => "Друго",
     };
+
+    public static string Text(this CashAccount v) => v == CashAccount.Cash ? "Каса" : "Банка";
+
+    public static string Text(this CashDirection v) => v == CashDirection.Income ? "Приход" : "Разход";
+
+    public static string Text(this ProjectStatus v) => v switch
+    {
+        ProjectStatus.Preparing => "Подготовка",
+        ProjectStatus.Submitted => "Подаден",
+        ProjectStatus.Approved => "Одобрен",
+        ProjectStatus.Rejected => "Неодобрен",
+        ProjectStatus.InProgress => "В изпълнение",
+        ProjectStatus.Reporting => "Отчитане",
+        _ => "Приключен",
+    };
+
+    public static string Text(this DonationKind v) => v == DonationKind.Money ? "Парично" : "Вещи / в натура";
+
+    public static string Text(this DonorType v) => v == DonorType.Person ? "Физическо лице" : "Фирма / организация";
 
     public static string Text(this ContactType v) => v switch
     {

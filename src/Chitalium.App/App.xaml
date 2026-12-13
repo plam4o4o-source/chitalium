@@ -24,6 +24,9 @@
             <DataTemplate DataType="{x:Type vm:MembersViewModel}"><v:MembersView /></DataTemplate>
             <DataTemplate DataType="{x:Type vm:MeetingsViewModel}"><v:MeetingsView /></DataTemplate>
             <DataTemplate DataType="{x:Type vm:ActivitiesViewModel}"><v:ActivitiesView /></DataTemplate>
+            <DataTemplate DataType="{x:Type vm:CashBookViewModel}"><v:CashBookView /></DataTemplate>
+            <DataTemplate DataType="{x:Type vm:ProjectsViewModel}"><v:ProjectsView /></DataTemplate>
+            <DataTemplate DataType="{x:Type vm:DonationsViewModel}"><v:DonationsView /></DataTemplate>
             <DataTemplate DataType="{x:Type vm:GeneratorViewModel}"><v:GeneratorView /></DataTemplate>
             <DataTemplate DataType="{x:Type vm:ArchiveViewModel}"><v:ArchiveView /></DataTemplate>
             <DataTemplate DataType="{x:Type vm:DeadlinesViewModel}"><v:DeadlinesView /></DataTemplate>

@@ -1,0 +1,279 @@
+<UserControl x:Class="Chitalium.App.Views.CashBookView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:Chitalium.App.Infrastructure">
+    <Grid Margin="28,20,28,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+        </Grid.RowDefinitions>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+            <Border Width="42" Height="42" CornerRadius="11" Background="{DynamicResource Brush.AccentSoft}">
+                <TextBlock Text="&#xE8C7;" Style="{StaticResource Icon}" FontSize="20" Foreground="{DynamicResource Brush.Accent}" />
+            </Border>
+            <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Title}" Style="{StaticResource H1}" />
+                <TextBlock Style="{StaticResource Muted}" Text="{Binding SummaryText}" />
+            </StackPanel>
+            <TextBlock Style="{StaticResource Spinner}" Margin="16,0,0,0" Foreground="{DynamicResource Brush.Accent}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+        </StackPanel>
+
+        <!-- Действия и избор на сметка и месец -->
+        <Grid Grid.Row="1" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <WrapPanel>
+                <Button Style="{StaticResource Btn.Success}" ui:Ui.Icon="&#xE710;" Content="Приход" Command="{Binding NewIncomeCommand}"
+                        Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" ToolTip="Нов приход в избрания месец" />
+                <Button ui:Ui.Icon="&#xE738;" Content="Разход" Command="{Binding NewExpenseCommand}"
+                        Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" ToolTip="Нов разход в избрания месец" />
+                <Button ui:Ui.Icon="&#xE8AB;" Content="Каса ↔ банка" Command="{Binding ToggleTransferCommand}"
+                        Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" ToolTip="Внасяне на пари в банката или теглене в касата" />
+                <Button ui:Ui.Icon="&#xE9D2;" Content="Годишен преглед" Command="{Binding ToggleYearCommand}" ToolTip="Месеците на касата и банката и сумите по видове за годината" />
+                <ComboBox Width="150" ItemsSource="{Binding ExportScopes}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding ExportYear}" Margin="0,0,10,0"
+                          ToolTip="Какво да се експортира: избрания месец или цялата година (всеки месец на отделен лист/страница)" />
+                <Button ui:Ui.Icon="&#xE9F9;" Content="Excel" Command="{Binding ExportExcelCommand}" />
+                <Button ui:Ui.Icon="&#xEA90;" Content="PDF" Command="{Binding ExportPdfCommand}" ToolTip="За печат и подпис" />
+                <Button ui:Ui.Icon="&#xE8EF;" Content="Начална наличност" Command="{Binding ToggleOpeningCommand}"
+                        Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" ToolTip="Наличността в касата и банката при започване на работа с програмата" />
+            </WrapPanel>
+            <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
+                <ComboBox Width="160" ItemsSource="{Binding AccountOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Account}" Margin="0,0,10,0" />
+                <Button ui:Ui.Icon="&#xE76B;" Command="{Binding PreviousMonthCommand}" ToolTip="Предходен месец" Margin="0,0,4,0" />
+                <ComboBox Width="120" ItemsSource="{Binding MonthOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Month}" Margin="0,0,4,0" />
+                <ComboBox Width="80" ItemsSource="{Binding YearOptions}" SelectedItem="{Binding Year}" Margin="0,0,4,0" />
+                <Button ui:Ui.Icon="&#xE76C;" Command="{Binding NextMonthCommand}" ToolTip="Следващ месец" Margin="0" />
+            </WrapPanel>
+        </Grid>
+
+        <!-- Трансфер, начална наличност -->
+        <StackPanel Grid.Row="2">
+            <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,12" Visibility="{Binding IsTransferOpen, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <TextBlock Text="Трансфер между каса и банка" Style="{StaticResource H2}" FontSize="15" />
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"
+                               Text="Записва се като разход в едната сметка и приход в другата. Не влиза в приходите и разходите по видове." />
+                    <WrapPanel>
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="Посока" Style="{StaticResource Label}" />
+                            <ComboBox Width="240" ItemsSource="{Binding TransferOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding TransferFrom}" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="Дата" Style="{StaticResource Label}" />
+                            <DatePicker Width="140" SelectedDate="{Binding TransferDate}" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="Сума, €" Style="{StaticResource Label}" />
+                            <TextBox Width="110" Text="{Binding TransferAmount, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="Документ (вносна бележка, нареждане)" Style="{StaticResource Label}" />
+                            <TextBox Width="220" Text="{Binding TransferDocument, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                            <Button ui:Ui.Icon="&#xE711;" Content="Затвори" Command="{Binding ToggleTransferCommand}" />
+                            <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE74E;" Content="Запиши трансфера" Command="{Binding ConfirmTransferCommand}" Margin="0" />
+                        </StackPanel>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,12" Visibility="{Binding IsOpeningOpen, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <TextBlock Text="Начална наличност" Style="{StaticResource H2}" FontSize="15" />
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"
+                               Text="Наличността в касата и по банковата сметка преди първия запис в програмата (напр. от хартиената касова книга). Не може да се променя, след като има приключени месеци." />
+                    <WrapPanel>
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="Каса, €" Style="{StaticResource Label}" />
+                            <TextBox Width="130" Text="{Binding OpeningCash, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="Банка, €" Style="{StaticResource Label}" />
+                            <TextBox Width="130" Text="{Binding OpeningBank, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                            <Button ui:Ui.Icon="&#xE711;" Content="Затвори" Command="{Binding ToggleOpeningCommand}" />
+                            <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE74E;" Content="Запази" Command="{Binding SaveOpeningCommand}" Margin="0" />
+                        </StackPanel>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+            <!-- Годишен преглед -->
+            <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,12" Visibility="{Binding IsYearOpen, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" ui:Ui.Icon="&#xE711;" Content="Затвори" Command="{Binding ToggleYearCommand}" Margin="0" />
+                        <TextBlock Text="{Binding YearTotals}" Style="{StaticResource H2}" FontSize="14" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    </DockPanel>
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="3*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" MinWidth="240" />
+                        </Grid.ColumnDefinitions>
+                        <DataGrid ItemsSource="{Binding YearRows}" MaxHeight="260">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Месец" Binding="{Binding Month}" Width="90" ElementStyle="{StaticResource CellBold}" />
+                                <DataGridTextColumn Header="Каса: начало" Binding="{Binding CashOpening, StringFormat=N2}" Width="*" ElementStyle="{StaticResource CellText}" />
+                                <DataGridTextColumn Header="приходи" Binding="{Binding CashIncome, StringFormat=N2}" Width="*" ElementStyle="{StaticResource CellText}" />
+                                <DataGridTextColumn Header="разходи" Binding="{Binding CashExpense, StringFormat=N2}" Width="*" ElementStyle="{StaticResource CellText}" />
+                                <DataGridTextColumn Header="край" Binding="{Binding CashClosing, StringFormat=N2}" Width="*" ElementStyle="{StaticResource CellBold}" />
+                                <DataGridTextColumn Header="Банка: начало" Binding="{Binding BankOpening, StringFormat=N2}" Width="*" ElementStyle="{StaticResource CellText}" />
+                                <DataGridTextColumn Header="приходи" Binding="{Binding BankIncome, StringFormat=N2}" Width="*" ElementStyle="{StaticResource CellText}" />
+                                <DataGridTextColumn Header="разходи" Binding="{Binding BankExpense, StringFormat=N2}" Width="*" ElementStyle="{StaticResource CellText}" />
+                                <DataGridTextColumn Header="край" Binding="{Binding BankClosing, StringFormat=N2}" Width="*" ElementStyle="{StaticResource CellBold}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <DataGrid Grid.Column="2" ItemsSource="{Binding YearCategories}" MaxHeight="260">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="" Binding="{Binding Direction, Converter={StaticResource EnumText}}" Width="70" ElementStyle="{StaticResource CellText}" />
+                                <DataGridTextColumn Header="Вид" Binding="{Binding Category}" Width="*" ElementStyle="{StaticResource CellText}" />
+                                <DataGridTextColumn Header="€" Binding="{Binding Amount, StringFormat=N2}" Width="90" ElementStyle="{StaticResource CellText}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <!-- Лента на месеца: пренесена наличност, обороти, наличност в края -->
+        <Border Grid.Row="3" Style="{StaticResource Card}" Padding="16,10" Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,28,0">
+                    <TextBlock Text="{Binding MonthTitle}" FontWeight="SemiBold" FontSize="15" />
+                    <TextBlock Style="{StaticResource Muted}" Text="{Binding LockText}" TextWrapping="Wrap" MaxWidth="260" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="0,0,28,0">
+                    <TextBlock Text="Пренесена наличност" Style="{StaticResource Muted}" />
+                    <TextBlock Text="{Binding OpeningText}" FontSize="16" FontWeight="SemiBold" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Margin="0,0,28,0">
+                    <TextBlock Text="Приходи" Style="{StaticResource Muted}" />
+                    <TextBlock Text="{Binding IncomeText}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Success}" />
+                </StackPanel>
+                <StackPanel Grid.Column="3" Margin="0,0,28,0">
+                    <TextBlock Text="Разходи" Style="{StaticResource Muted}" />
+                    <TextBlock Text="{Binding ExpenseText}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Danger}" />
+                </StackPanel>
+                <StackPanel Grid.Column="4">
+                    <TextBlock Text="Наличност в края (пренася се)" Style="{StaticResource Muted}" />
+                    <TextBlock Text="{Binding ClosingText}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource Brush.Accent}" />
+                </StackPanel>
+                <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button ui:Ui.Icon="&#xE72E;" Content="Приключи месеца" Command="{Binding CloseMonthCommand}" Margin="0"
+                            Visibility="{Binding CanCloseMonth, Converter={StaticResource BoolToVis}}" />
+                    <Button ui:Ui.Icon="&#xE785;" Content="Отвори отново" Command="{Binding ReopenMonthCommand}" Margin="0"
+                            Visibility="{Binding CanReopenMonth, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="2*" MinWidth="360" />
+            </Grid.ColumnDefinitions>
+            <DockPanel>
+                <TextBox DockPanel.Dock="Top" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" ui:Ui.Placeholder="Търсене в месеца по основание, документ, вид…"
+                         Margin="0,0,0,8" HorizontalAlignment="Left" Width="320" />
+                <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="№" Binding="{Binding RowNumber}" Width="40" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Дата" Binding="{Binding Date, StringFormat=dd.MM.yyyy}" Width="85" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Документ" Binding="{Binding DocumentNumber}" Width="90" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Основание" Binding="{Binding Description}" Width="2*" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Вид" Binding="{Binding Category}" Width="*" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Приход" Binding="{Binding Income, StringFormat='#,##0.00;-#,##0.00;#'}" Width="85" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Разход" Binding="{Binding Expense, StringFormat='#,##0.00;-#,##0.00;#'}" Width="85" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Наличност" Binding="{Binding Balance, StringFormat=N2}" Width="95" ElementStyle="{StaticResource CellBold}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+            <Border Grid.Column="2" Style="{StaticResource Card}" Visibility="{Binding IsEditing, Converter={StaticResource InvBoolToVis}}">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <TextBlock Text="&#xE8C7;" Style="{StaticResource Icon}" FontSize="36" Foreground="{DynamicResource Brush.TextMuted}" />
+                    <TextBlock Text="Изберете запис или въведете нов приход или разход. Наличността в края на месеца се пренася автоматично в следващия."
+                               Style="{StaticResource Muted}" FontSize="13.5" Margin="0,12,0,0" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="300" />
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="2" Style="{StaticResource Card}" Padding="20,16" Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Bottom" Margin="0,12,0,0" Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}">
+                        <Button Style="{StaticResource Btn.Danger}" ui:Ui.Icon="&#xE74D;" Content="Изтрий" Command="{Binding DeleteCommand}" HorizontalAlignment="Left"
+                                Visibility="{Binding CanRemoveEntry, Converter={StaticResource BoolToVis}}" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Visibility="{Binding EditingIsEditable, Converter={StaticResource BoolToVis}}">
+                            <Button ui:Ui.Icon="&#xE711;" Content="Отказ" Command="{Binding CancelCommand}" />
+                            <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE74E;" Content="Запази" Command="{Binding SaveCommand}" Margin="0" />
+                        </StackPanel>
+                    </Grid>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="0,0,6,0" Style="{StaticResource FadeIn}">
+                            <TextBlock Text="{Binding EditorTitle}" Style="{StaticResource H2}" FontSize="16" />
+                            <Border Background="{DynamicResource Brush.AccentSoft}" CornerRadius="8" Padding="12,10" Margin="0,0,0,8"
+                                    Visibility="{Binding EditingNote, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding EditingNote}" TextWrapping="Wrap" />
+                            </Border>
+                            <StackPanel IsEnabled="{Binding EditingIsEditable}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel IsEnabled="{Binding EditingAmountEditable}">
+                                        <TextBlock Text="Дата" Style="{StaticResource Label}" />
+                                        <DatePicker SelectedDate="{Binding Editing.Date}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" IsEnabled="{Binding EditingAmountEditable}">
+                                        <TextBlock Text="Сума, €" Style="{StaticResource Label}" />
+                                        <TextBox Text="{Binding Editing.Amount, UpdateSourceTrigger=LostFocus, StringFormat=0.00}" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Grid>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Документ №" Style="{StaticResource Label}" />
+                                        <TextBox Text="{Binding Editing.DocumentNumber, UpdateSourceTrigger=PropertyChanged}" ui:Ui.Placeholder="ПКО/РКО, фактура, извлечение"
+                                                 ToolTip="Номерът се предлага автоматично – следващият след последния използван за тази сметка и вид." />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Сметка" Style="{StaticResource Label}" />
+                                        <ComboBox ItemsSource="{Binding AccountOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Editing.Account}" />
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Text="Вид" Style="{StaticResource Label}" />
+                                <ComboBox ItemsSource="{Binding Categories}" Text="{Binding Editing.Category, UpdateSourceTrigger=PropertyChanged}" IsEditable="True" />
+                                <TextBlock Text="Основание" Style="{StaticResource Label}" />
+                                <TextBox Text="{Binding Editing.Description, UpdateSourceTrigger=PropertyChanged}" ui:Ui.Placeholder="напр. Наем на салона за 12.10., Ток за м. септември" />
+                                <TextBlock Text="{Binding CounterpartyLabel}" Style="{StaticResource Label}" />
+                                <TextBox Text="{Binding Editing.Counterparty, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBlock Text="По проект" Style="{StaticResource Label}" />
+                                <ComboBox ItemsSource="{Binding ProjectOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Editing.ProjectId}"
+                                          ToolTip="Свързаните записи се виждат в „Проекти“ – за отчета пред финансиращата организация." />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

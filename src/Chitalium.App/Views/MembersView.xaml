@@ -218,7 +218,12 @@
                                             <TextBlock Text="Квитанция №" Style="{StaticResource Label}" />
                                             <TextBox Text="{Binding PayReceipt, UpdateSourceTrigger=PropertyChanged}" />
                                         </StackPanel>
+                                        <StackPanel Grid.Row="1" Grid.ColumnSpan="7" Orientation="Horizontal" Margin="0,8,0,0">
+                                            <RadioButton Content="В брой" IsChecked="{Binding PayByBank, Converter={StaticResource InverseBool}}" VerticalAlignment="Center" Margin="0,0,14,0" />
+                                            <RadioButton Content="По банка" IsChecked="{Binding PayByBank}" VerticalAlignment="Center" />
+                                        </StackPanel>
                                         <Button Grid.Row="1" Grid.ColumnSpan="7" Style="{StaticResource Btn.Success}" ui:Ui.Icon="&#xE8C7;" Content="Отбележи платения внос"
+                                                ToolTip="Плащането се записва и като приход в касовата книга (каса или банка)."
                                                 Command="{Binding PayCommand}" HorizontalAlignment="Right" Margin="0,8,0,0" />
                                     </Grid>
                                 </Border>

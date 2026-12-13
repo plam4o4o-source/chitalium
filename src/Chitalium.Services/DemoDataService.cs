@@ -7,13 +7,19 @@ namespace Chitalium.Services;
 /// (Chitalium.exe --demo) – никога в истинските данни, защото регистрационните номера не могат да се връщат.
 /// </summary>
 public class DemoDataService(SettingsService settings, ContactService contacts, DocumentService docs, TaskService tasks,
-    MemberService members, MeetingService meetings, ActivityService activities, InventoryService inventory, IClock clock)
+    MemberService members, MeetingService meetings, ActivityService activities, InventoryService inventory, CashService cash,
+    ProjectService projects, DonationService donations, IClock clock)
 {
     public async Task SeedAsync()
     {
         var today = clock.Today;
         var year = today.Year;
-        DateTime Day(int monthsAgo, int day) => new DateTime(today.AddMonths(-monthsAgo).Year, today.AddMonths(-monthsAgo).Month, Math.Min(day, 28));
+        // Дата преди N месеца; в текущия месец – не по-късно от днес (бъдещи дати не се приемат).
+        DateTime Day(int monthsAgo, int day)
+        {
+            var d = new DateTime(today.AddMonths(-monthsAgo).Year, today.AddMonths(-monthsAgo).Month, Math.Min(day, 28));
+            return d > today ? today : d;
+        }
 
         await new OrganizationInfo("НЧ „Пробуда – 1905“", "ул. „Христо Ботев“ 12", "с. Примерно", "0888 123 456", "probuda@example.bg",
             "000000000", "Мария Петрова", "Председател").SaveAsync(settings);
@@ -50,6 +56,41 @@ public class DemoDataService(SettingsService settings, ContactService contacts, 
 
         var names = new[] { "Мария Петрова", "Георги Иванов", "Елена Димитрова", "Стоян Николов", "Петя Стоянова", "Николай Ангелов", "Радка Колева",
             "Димитър Христов", "Веселина Тодорова", "Иван Георгиев", "Цветана Маринова", "Христо Василев" };
+        // Касова книга: начална наличност от хартиената книга и обичайните приходи и разходи.
+        await cash.SetOpeningBalanceAsync(CashAccount.Cash, 320m);
+        await cash.SetOpeningBalanceAsync(CashAccount.Bank, 2_450m);
+        var project = await projects.SaveAsync(new Project
+        {
+            Name = "Българските библиотеки – съвременни центрове за четене и информираност", Funder = "Министерство на културата",
+            ContractNumber = $"БСЦ-{year}-117", Status = ProjectStatus.Reporting, Budget = 3_000m, Grant = 2_700m,
+            StartDate = Day(5, 1), EndDate = Day(1, 28), ReportDeadline = today.AddDays(18), Responsible = "Елена Димитрова"
+        });
+        async Task Entry(CashAccount acc, CashDirection dir, int monthsAgo, int day, decimal amount, string category, string text, string? doc = null,
+            string? who = null, int? projectId = null) =>
+            await cash.SaveAsync(new CashEntry
+            {
+                Account = acc, Direction = dir, Date = Day(monthsAgo, day), Amount = amount, Category = category, Description = text,
+                DocumentNumber = doc, Counterparty = who, ProjectId = projectId
+            });
+        for (var m = 5; m >= 0; m--)
+        {
+            await Entry(CashAccount.Bank, CashDirection.Income, m, 3, 1_850m, "Държавна субсидия", "Субсидия за месеца", $"Извлечение {12 - m}", "Община Примерно");
+            await Entry(CashAccount.Bank, CashDirection.Expense, m, 6, 1_420m, "Заплати", "Заплата на библиотекаря и секретаря", $"Платежно {20 - m}");
+            await Entry(CashAccount.Bank, CashDirection.Expense, m, 7, 312.40m, "Осигуровки", "Осигурителни вноски", $"Платежно {30 - m}");
+            await Entry(CashAccount.Bank, CashDirection.Expense, m, 18, 96.15m + m * 7, "Електроенергия, вода, отопление", "Ток и вода", $"Ф-{4410 + m}", "ЕВН / ВиК");
+            await Entry(CashAccount.Cash, CashDirection.Income, m, 12, 60m, "Наеми", "Наем на салона за тържество", $"ПКО-{40 - 2 * m:0000}", "Георги Иванов");
+            await Entry(CashAccount.Cash, CashDirection.Expense, m, 20, 23.80m, "Материали и консумативи", "Хартия и консумативи", $"РКО-{20 - m:0000}", "Книжарница");
+        }
+        await Entry(CashAccount.Bank, CashDirection.Income, 5, 10, 2_160m, "Проекти", "Първо плащане по проекта", "Извлечение 7", "Министерство на културата", project.Id);
+        await Entry(CashAccount.Bank, CashDirection.Expense, 3, 14, 1_480.60m, "Библиотечен фонд", "Закупени книги по проекта", "Ф-0000921", "Книжарница „Пегас“", project.Id);
+        await Entry(CashAccount.Bank, CashDirection.Expense, 2, 9, 690m, "Външни услуги", "Детски летни четения – водещ", "Ф-0000077", null, project.Id);
+        await cash.TransferAsync(CashAccount.Cash, Day(1, 25), 150m, "Вносна бележка", null);
+
+        await donations.SaveAsync(new Donation { Date = Day(3, 6), DonorName = "Иван Георгиев", Kind = DonationKind.InKind, Items = "42 книги – художествена литература", Amount = 210m, DonorAddress = "с. Примерно" });
+        await donations.SaveAsync(new Donation { Date = Day(1, 10), DonorName = "Строител Примерно ООД", DonorType = DonorType.Company, Amount = 500m, Account = CashAccount.Bank,
+            Purpose = "за ремонт на покрива на читалището" });
+        await donations.SaveAsync(new Donation { Date = Day(0, 2), DonorName = "Петя Стоянова", Amount = 50m, Purpose = "за коледния концерт" });
+
         await members.SetDefaultDuesAsync(10m);
         for (var i = 0; i < names.Length; i++)
         {
@@ -81,5 +122,8 @@ public class DemoDataService(SettingsService settings, ContactService contacts, 
         await inventory.SaveAsync(new InventoryItem { Name = "Лаптоп", Category = "Техника", UnitPrice = 650m, AcquiredOn = new DateTime(year - 1, 9, 1), Source = InventorySource.Purchase, Location = "Канцелария", ResponsiblePerson = "Мария Петрова" });
         await inventory.SaveAsync(new InventoryItem { Name = "Народна носия (женска)", Category = "Носии", Quantity = 12, UnitPrice = 180m, AcquiredOn = new DateTime(year - 2, 4, 1), Source = InventorySource.Project, Location = "Гардероб" });
         await inventory.SaveAsync(new InventoryItem { Name = "Стол", Category = "Обзавеждане", Quantity = 80, UnitPrice = 25m, AcquiredOn = new DateTime(year - 5, 1, 15), Source = InventorySource.Donation, Location = "Салон" });
+
+        // Приключени месеци в касата (по-старите), за да се вижда как изглежда.
+        for (var m = 5; m >= 2; m--) await cash.CloseMonthAsync(CashAccount.Cash, today.AddMonths(-m).Year, today.AddMonths(-m).Month);
     }
 }

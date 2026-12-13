@@ -41,6 +41,37 @@ public class ChitalishteDocuments(IDbFactory dbFactory, DocumentGenerator genera
         return await generator.WriteAsync(Target($"Покана {m.Body.Text()} {m.Date:dd.MM.yyyy}"), c, withNumber: true);
     }
 
+    /// <summary>Удостоверение за получено дарение (за данъчните облекчения на дарителя по ЗДДФЛ/ЗКПО).</summary>
+    public async Task<string> DonationCertificateAsync(Donation d)
+    {
+        if (d.Id == 0 || d.Number == 0) throw new ValidationException("Първо запазете дарението – удостоверението получава номер при записа.");
+        var org = await OrganizationInfo.LoadAsync(settings);
+        var orgLine = org.Name + (org.Eik.Length > 0 ? $", ЕИК {org.Eik}" : "") +
+                      (org.Address.Length > 0 || org.City.Length > 0 ? ", със седалище и адрес на управление " + string.Join(", ", new[] { org.City, org.Address }.Where(x => x.Length > 0)) : "");
+        var donor = d.DonorName + (d.DonorId is { Length: > 0 } id ? (d.DonorType == DonorType.Company ? $", ЕИК {id}" : $", ЕГН {id}") : "") +
+                    (d.DonorAddress is { Length: > 0 } a ? $", адрес: {a}" : "");
+        var what = d.Kind == DonationKind.Money
+            ? $"парично дарение в размер на {d.Amount.ToString("N2", Bg)} € (словом: {MoneyWords.Euro(d.Amount)}), " +
+              (d.Account == CashAccount.Bank ? "постъпило по банковата сметка на читалището" : "внесено в брой в касата на читалището")
+            : $"дарение в натура: {d.Items}, на обща стойност {d.Amount.ToString("N2", Bg)} € (словом: {MoneyWords.Euro(d.Amount)})";
+        var c = new List<OpenXmlElement>
+        {
+            WordText.Para("УДОСТОВЕРЕНИЕ", bold: true, size: 32, align: JustificationValues.Center, spaceBefore: 400, spaceAfter: 60),
+            WordText.Para($"за дарение № {d.CertificateNumber}", align: JustificationValues.Center, spaceAfter: 300),
+            WordText.Para($"{orgLine}, удостоверява, че на {d.Date.ToString("d MMMM yyyy 'г.'", Bg)} получи от {donor} {what}.",
+                align: JustificationValues.Both, firstLineIndent: true),
+            WordText.Para($"Дарението е предназначено {d.Purpose.TrimEnd('.')}.", align: JustificationValues.Both, firstLineIndent: true),
+            WordText.Para("Читалището е юридическо лице с нестопанска цел, учредено по Закона за народните читалища. " +
+                          "Удостоверението се издава на дарителя, за да послужи пред Националната агенция за приходите.",
+                size: 22, align: JustificationValues.Both, firstLineIndent: true, spaceBefore: 120),
+            WordText.Para($"Дата: {clock.Today.ToString("dd.MM.yyyy 'г.'", Bg)}", spaceBefore: 400),
+            WordText.Para(org.HeadTitle.ToUpperInvariant() + ":  ……………………", bold: true, spaceBefore: 400),
+        };
+        if (org.Head.Length > 0) c.Add(WordText.Para("/" + org.Head + "/", indentLeft: 2200));
+        c.Add(WordText.Para("Печат", size: 20, spaceBefore: 200));
+        return await generator.WriteAsync(Target($"Удостоверение за дарение {d.Number}-{d.Year} {d.DonorName}"), c);
+    }
+
     /// <summary>Протокол от проведено заседание с решенията.</summary>
     public async Task<string> ProtocolAsync(Meeting m)
     {

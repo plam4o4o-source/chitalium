@@ -46,7 +46,7 @@ public sealed class TestEnvironment : IDisposable
         foreach (var t in new[]
                  {
                      typeof(AuditService), typeof(UserService), typeof(SettingsService), typeof(DocumentService), typeof(AttachmentService),
-                     typeof(ContactService), typeof(InventoryService), typeof(MemberService), typeof(MeetingService), typeof(ActivityService), typeof(ReceiptService), typeof(TaskService), typeof(ReminderService), typeof(CaseFileService),
+                     typeof(ContactService), typeof(InventoryService), typeof(CashService), typeof(ProjectService), typeof(DonationService), typeof(MemberService), typeof(MeetingService), typeof(ActivityService), typeof(ReceiptService), typeof(TaskService), typeof(ReminderService), typeof(CaseFileService),
                      typeof(DashboardService), typeof(BackupService), typeof(BackupMirrorService), typeof(DatabaseInitializer), typeof(DemoDataService), typeof(UpdateManager),
                      typeof(ReportService), typeof(DocumentGenerator), typeof(LetterheadService), typeof(CustomTemplateService), typeof(EmailImportService), typeof(EmailSender), typeof(DocumentStamper), typeof(ExternalDocumentService), typeof(ChitalishteDocuments)
                  })

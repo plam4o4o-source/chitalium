@@ -47,6 +47,7 @@ public partial class MembersViewModel(IShell shell, ILogger<MembersViewModel> lo
     [ObservableProperty] private string _payAmount = "";
     [ObservableProperty] private DateTime? _payDate = clock.Today;
     [ObservableProperty] private string _payReceipt = "";
+    [ObservableProperty] private bool _payByBank;
 
     public bool CanRemove => CanDelete && IsAdmin;
     public bool CanPay => CanEdit && Editing is { Id: > 0 } && HasUnsavedChanges == false;
@@ -139,7 +140,7 @@ public partial class MembersViewModel(IShell shell, ILogger<MembersViewModel> lo
             Dialogs.Error("Изберете дата на плащане.");
             return;
         }
-        if (await RunAsync(() => members.PayAsync(m.Id, PayYear, amount, PayDate.Value, PayReceipt), $"Членският внос за {PayYear} г. е отбелязан."))
+        if (await RunAsync(() => members.PayAsync(m.Id, PayYear, amount, PayDate.Value, PayReceipt, PayByBank ? CashAccount.Bank : CashAccount.Cash), $"Членският внос за {PayYear} г. е отбелязан."))
         {
             PayReceipt = "";
             await ReloadAsync();

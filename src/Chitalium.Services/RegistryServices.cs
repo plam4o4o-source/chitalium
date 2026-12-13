@@ -182,7 +182,7 @@ public class TaskService(IDbFactory dbFactory, ICurrentUser currentUser, AuditSe
     }
 }
 
-public enum DeadlineKind { Document, Task, Reminder, Statutory, Decision, Mandate }
+public enum DeadlineKind { Document, Task, Reminder, Statutory, Decision, Mandate, ProjectReport }
 
 /// <summary>Обединен запис за срок – от документ, задача или свободно напомняне.</summary>
 public record DeadlineItem(DeadlineKind Kind, int RefId, string Title, string? Details, DateTime DueDate, int DaysLeft, string? Code = null)
@@ -194,6 +194,7 @@ public record DeadlineItem(DeadlineKind Kind, int RefId, string Title, string? D
         DeadlineKind.Statutory => "Закон (ЗНЧ)",
         DeadlineKind.Decision => "Решение",
         DeadlineKind.Mandate => "Мандат",
+        DeadlineKind.ProjectReport => "Проект",
         _ => "Напомняне"
     };
     /// <summary>Може да се отбележи като изпълнено направо от списъка със сроковете.</summary>
@@ -257,6 +258,13 @@ public class ReminderService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
         foreach (var g in mandates.GroupBy(b => (b.Body, b.MandateTo!.Value.Date)))
             items.Add(new DeadlineItem(DeadlineKind.Mandate, (int)g.Key.Body, $"Изтича мандатът на {g.Key.Body.Genitive()}",
                 string.Join(", ", g.Select(b => b.Name)), g.Key.Date, Days(g.Key.Date)));
+
+        // Неподадени отчети по проекти.
+        var projects = await db.Projects.AsNoTracking()
+            .Where(p => p.ReportDeadline != null && p.ReportDeadline < limit && p.ReportSubmittedOn == null
+                        && p.Status != ProjectStatus.Rejected && p.Status != ProjectStatus.Completed).ToListAsync();
+        items.AddRange(projects.Select(p => new DeadlineItem(DeadlineKind.ProjectReport, p.Id, $"Отчет по проект „{p.Name}“", p.Funder,
+            p.ReportDeadline!.Value, Days(p.ReportDeadline.Value))));
 
         return items.OrderBy(i => i.DueDate).ToList();
 

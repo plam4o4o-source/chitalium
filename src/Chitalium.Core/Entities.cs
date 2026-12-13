@@ -356,3 +356,104 @@ public class CulturalEvent : Entity
     public string? Partners { get; set; }
     public string? Notes { get; set; }
 }
+
+/// <summary>
+/// Запис в касовата книга (приход или разход по каса или банка). Наличността се изчислява –
+/// не се пази, за да не може да се разминава със записите.
+/// </summary>
+public class CashEntry : Entity
+{
+    public CashAccount Account { get; set; }
+    public DateTime Date { get; set; }
+    public CashDirection Direction { get; set; }
+    /// <summary>Сума в евро, винаги положителна.</summary>
+    public decimal Amount { get; set; }
+    /// <summary>№ на първичния документ: приходен/разходен касов ордер, фактура, банково извлечение.</summary>
+    public string? DocumentNumber { get; set; }
+    /// <summary>Основание (съдържание на операцията).</summary>
+    public string Description { get; set; } = "";
+    /// <summary>От/на кого.</summary>
+    public string? Counterparty { get; set; }
+    /// <summary>Вид приход или разход (членски внос, субсидия, наем, комунални…).</summary>
+    public string Category { get; set; } = "";
+    public int? ProjectId { get; set; }
+    public Project? Project { get; set; }
+    /// <summary>Записът е създаден от плащане на членски внос (поддържа се оттам).</summary>
+    public int? DuesPaymentId { get; set; }
+    /// <summary>Записът е създаден от парично дарение (поддържа се оттам).</summary>
+    public int? DonationId { get; set; }
+    /// <summary>Двата записа на един вътрешен трансфер (каса → банка или обратно) имат общ идентификатор.</summary>
+    public Guid? TransferId { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+    public string SearchText { get; set; } = "";
+
+    public decimal Income => Direction == CashDirection.Income ? Amount : 0;
+    public decimal Expense => Direction == CashDirection.Expense ? Amount : 0;
+    public bool IsTransfer => TransferId is not null;
+    public bool IsLinked => DuesPaymentId is not null || DonationId is not null;
+    /// <summary>Пореден № в месеца (попълва се от услугата).</summary>
+    public int RowNumber { get; set; }
+    /// <summary>Наличност след операцията (попълва се от услугата).</summary>
+    public decimal Balance { get; set; }
+}
+
+/// <summary>Проект: кандидатстване, изпълнение и отчитане пред финансиращата организация.</summary>
+public class Project : Entity
+{
+    public string Name { get; set; } = "";
+    /// <summary>Финансираща организация / програма (Министерство на културата, община, фондация…).</summary>
+    public string Funder { get; set; } = "";
+    public string? ContractNumber { get; set; }
+    public ProjectStatus Status { get; set; }
+    public DateTime? SubmittedOn { get; set; }
+    public DateTime? StartDate { get; set; }
+    public DateTime? EndDate { get; set; }
+    /// <summary>Краен срок за отчета пред финансиращата организация.</summary>
+    public DateTime? ReportDeadline { get; set; }
+    public DateTime? ReportSubmittedOn { get; set; }
+    /// <summary>Общ бюджет, €.</summary>
+    public decimal Budget { get; set; }
+    /// <summary>Одобрено (договорено) финансиране, €.</summary>
+    public decimal Grant { get; set; }
+    public string? Responsible { get; set; }
+    public string? Notes { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+    public string SearchText { get; set; } = "";
+
+    /// <summary>Получени средства по проекта от касовата книга (попълва се от услугата).</summary>
+    public decimal Received { get; set; }
+    /// <summary>Изразходвани средства по проекта от касовата книга (попълва се от услугата).</summary>
+    public decimal Spent { get; set; }
+    public bool IsOpen => Status is not (ProjectStatus.Rejected or ProjectStatus.Completed);
+}
+
+/// <summary>Дарение, получено от читалището, с удостоверение № по години.</summary>
+public class Donation : Entity
+{
+    public int Year { get; set; }
+    /// <summary>№ на удостоверението – последователен в рамките на годината.</summary>
+    public int Number { get; set; }
+    public DateTime Date { get; set; }
+    public string DonorName { get; set; } = "";
+    public DonorType DonorType { get; set; }
+    /// <summary>ЕИК на фирмата или ЕГН на лицето – нужни са само за удостоверението за данъчни облекчения.</summary>
+    public string? DonorId { get; set; }
+    public string? DonorAddress { get; set; }
+    public DonationKind Kind { get; set; }
+    /// <summary>Сума или оценка на вещите, €.</summary>
+    public decimal Amount { get; set; }
+    /// <summary>Описание на дарените вещи (за дарение в натура).</summary>
+    public string? Items { get; set; }
+    /// <summary>За какво е дарението (за дейността на читалището, за конкретна цел…).</summary>
+    public string Purpose { get; set; } = "";
+    /// <summary>Къде са постъпили паричните средства.</summary>
+    public CashAccount Account { get; set; }
+    public string? Notes { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+    public string SearchText { get; set; } = "";
+
+    public string CertificateNumber => Number > 0 ? $"{Number}/{Year}" : "";
+}

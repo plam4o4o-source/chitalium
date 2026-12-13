@@ -25,6 +25,9 @@ public class ChitaliumDbContext(DbContextOptions<ChitaliumDbContext> options) : 
     public DbSet<MeetingDecision> Decisions => Set<MeetingDecision>();
     public DbSet<ActivityGroup> Groups => Set<ActivityGroup>();
     public DbSet<CulturalEvent> Events => Set<CulturalEvent>();
+    public DbSet<CashEntry> Cash => Set<CashEntry>();
+    public DbSet<Project> Projects => Set<Project>();
+    public DbSet<Donation> Donations => Set<Donation>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -89,6 +92,33 @@ public class ChitaliumDbContext(DbContextOptions<ChitaliumDbContext> options) : 
         {
             e.HasIndex(x => x.Date);
             e.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.SetNull);
+        });
+        b.Entity<CashEntry>(e =>
+        {
+            e.HasIndex(x => new { x.Account, x.Date });
+            e.HasIndex(x => x.DuesPaymentId);
+            e.HasIndex(x => x.DonationId);
+            e.HasIndex(x => x.TransferId);
+            e.HasOne(x => x.Project).WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
+            e.Ignore(x => x.Income);
+            e.Ignore(x => x.Expense);
+            e.Ignore(x => x.IsTransfer);
+            e.Ignore(x => x.IsLinked);
+            e.Ignore(x => x.RowNumber);
+            e.Ignore(x => x.Balance);
+        });
+        b.Entity<Project>(e =>
+        {
+            e.HasIndex(x => x.ReportDeadline);
+            e.Ignore(x => x.Received);
+            e.Ignore(x => x.Spent);
+            e.Ignore(x => x.IsOpen);
+        });
+        b.Entity<Donation>(e =>
+        {
+            e.HasIndex(x => new { x.Year, x.Number }).IsUnique();
+            e.HasIndex(x => x.Date);
+            e.Ignore(x => x.CertificateNumber);
         });
         b.Entity<User>().HasIndex(x => x.UserName).IsUnique();
         b.Entity<Setting>().HasKey(x => x.Key);

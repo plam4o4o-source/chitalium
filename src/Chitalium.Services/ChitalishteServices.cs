@@ -12,7 +12,7 @@ public sealed record DuesSummary(int Year, int Active, int Paid, decimal Collect
 }
 
 /// <summary>Книга на членовете и членски внос.</summary>
-public class MemberService(IDbFactory dbFactory, ICurrentUser currentUser, AuditService audit, IClock clock, SettingsService settings)
+public class MemberService(IDbFactory dbFactory, ICurrentUser currentUser, AuditService audit, IClock clock, SettingsService settings, CashService cash)
     : ServiceBase(dbFactory, currentUser, audit)
 {
     /// <summary>Членовете според филтъра; <see cref="Member.PaidForYear"/> се отнася за <paramref name="year"/>.</summary>
@@ -108,12 +108,15 @@ public class MemberService(IDbFactory dbFactory, ICurrentUser currentUser, Audit
         await settings.SetAsync(SettingKeys.DuesAmount, amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
 
-    public async Task<DuesPayment> PayAsync(int memberId, int year, decimal amount, DateTime paidOn, string? receipt)
+    /// <summary>Отбелязва платен членски внос и го записва като приход в касовата книга (в брой или по банка).</summary>
+    public async Task<DuesPayment> PayAsync(int memberId, int year, decimal amount, DateTime paidOn, string? receipt, CashAccount account = CashAccount.Cash)
     {
         RequireEdit();
         if (year < 1900 || year > clock.Today.Year + 1) throw new ValidationException("Невалидна година.");
         if (amount <= 0) throw new ValidationException("Въведете платената сума.");
+        if (decimal.Round(amount, 2) != amount) throw new ValidationException("Сумата може да е най-много с два знака след десетичната запетая.");
         if (paidOn.Date > clock.Today) throw new ValidationException("Датата на плащане е в бъдещето.");
+        await cash.EnsureCanPostAsync(account, paidOn);
         await using var db = DbFactory.Create();
         var m = await db.Members.AsNoTracking().FirstOrDefaultAsync(x => x.Id == memberId) ?? throw new ValidationException("Членът не е намерен.");
         if (await db.Dues.AnyAsync(d => d.MemberId == memberId && d.Year == year))
@@ -123,17 +126,30 @@ public class MemberService(IDbFactory dbFactory, ICurrentUser currentUser, Audit
             MemberId = memberId, Year = year, Amount = amount, PaidOn = paidOn.Date,
             Receipt = string.IsNullOrWhiteSpace(receipt) ? null : receipt.Trim(), CreatedAt = clock.Now
         };
+        await using var tx = await db.Database.BeginTransactionAsync();
         db.Dues.Add(p);
         await db.SaveChangesAsync();
-        await Audit.LogAsync("Платен членски внос", "Member", memberId, $"№ {m.Number} {m.FullName}: {year} г., {amount:N2} €");
+        var entry = cash.Linked(account, p.PaidOn, amount, CashService.DuesCategory, $"Членски внос за {year} г. – № {m.Number}", m.FullName, p.Receipt);
+        entry.DuesPaymentId = p.Id;
+        db.Cash.Add(entry);
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        await Audit.LogAsync("Платен членски внос", "Member", memberId, $"№ {m.Number} {m.FullName}: {year} г., {amount:N2} € ({account.Text().ToLowerInvariant()})");
         return p;
     }
 
+    /// <summary>Анулира плащането и съответния приход в касовата книга (ако месецът не е приключен).</summary>
     public async Task RemovePaymentAsync(int paymentId)
     {
         RequireEdit();
         await using var db = DbFactory.Create();
         var p = await db.Dues.Include(d => d.Member).FirstOrDefaultAsync(d => d.Id == paymentId) ?? throw new ValidationException("Плащането не е намерено.");
+        var entry = await db.Cash.FirstOrDefaultAsync(e => e.DuesPaymentId == paymentId);
+        if (entry is not null)
+        {
+            await cash.EnsureCanRemoveAsync(entry);
+            db.Cash.Remove(entry);
+        }
         db.Dues.Remove(p);
         await db.SaveChangesAsync();
         await Audit.LogAsync("Анулиран членски внос", "Member", p.MemberId, $"{p.Member?.FullName}: {p.Year} г., {p.Amount:N2} €");
