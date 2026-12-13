@@ -244,11 +244,11 @@ public class AttachmentService(IDbFactory dbFactory, IAppPaths paths, ICurrentUs
     public const int MaxContentChars = 300_000;
 
     /// <summary>Текстът на файла, подготвен за търсене; "" – ако няма текст или не може да се прочете.</summary>
-    public string ContentFor(string file)
+    public string ContentFor(string file, bool ocr = true)
     {
         try
         {
-            var text = extractor.Extract(file);
+            var text = extractor.Extract(file, ocr);
             if (string.IsNullOrWhiteSpace(text)) return "";
             text = System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ").Trim();
             if (text.Length > MaxContentChars) text = text[..MaxContentChars];
@@ -260,7 +260,36 @@ public class AttachmentService(IDbFactory dbFactory, IAppPaths paths, ICurrentUs
         }
     }
 
-    /// <summary>Обработва прикачените файлове без извлечен текст (добавени преди версия 1.6). Връща броя обработени.</summary>
+    /// <summary>Дали разпознаването на текст (OCR) работи на този компютър.</summary>
+    public bool CanOcr => extractor.CanOcr;
+
+    /// <summary>Файлове, които още чакат обработка за търсене (вкл. разпознаване на текст).</summary>
+    public async Task<int> PendingCountAsync()
+    {
+        await using var db = dbFactory.Create();
+        return await db.Attachments.CountAsync(a => a.ContentText == null);
+    }
+
+    /// <summary>
+    /// След включване на OCR: снимките и PDF файловете, в които досега не е намерен текст, се обработват отново.
+    /// Връща броя им.
+    /// </summary>
+    public async Task<int> QueueForOcrAsync()
+    {
+        if (!extractor.CanOcr) return 0;
+        await using var db = dbFactory.Create();
+        var empty = await db.Attachments.Where(a => a.ContentText == "").ToListAsync();
+        var queued = 0;
+        foreach (var a in empty.Where(a => extractor.IsOcrCandidate(a.FileName)))
+        {
+            a.ContentText = null;
+            queued++;
+        }
+        await db.SaveChangesAsync();
+        return queued;
+    }
+
+    /// <summary>Обработва прикачените файлове без извлечен текст (по-стари файлове и чакащи разпознаване). Връща броя обработени.</summary>
     public async Task<int> IndexPendingAsync(CancellationToken ct = default)
     {
         var done = 0;
@@ -312,8 +341,10 @@ public class AttachmentService(IDbFactory dbFactory, IAppPaths paths, ICurrentUs
             Sha256 = sha,
             Size = new FileInfo(target).Length,
             AddedAt = clock.Now,
-            ContentText = await Task.Run(() => ContentFor(target))
+            ContentText = await Task.Run(() => ContentFor(target, ocr: false))
         };
+        // Снимка или сканиран PDF: разпознаването (секунди на страница) става във фонов режим – файлът остава „чакащ“.
+        if (att.ContentText is "" && extractor.CanOcr && extractor.IsOcrCandidate(fileName)) att.ContentText = null;
         db.Attachments.Add(att);
         await db.SaveChangesAsync();
         await audit.LogAsync("Прикачен файл", "Document", documentId, $"{doc.RegIndex}: {fileName}");

@@ -41,6 +41,7 @@ public sealed class TestEnvironment : IDisposable
         sc.AddSingleton<IDbFactory>(new DbFactory(paths.DatabaseFile));
         sc.AddSingleton<ISecretProtector, PlainProtector>();
         sc.AddSingleton<IUpdateBackend>(Backend);
+        sc.AddSingleton<IOcrEngine>(SharedOcr.Instance);
         sc.AddSingleton<ITextExtractor, TextExtractor>();
         foreach (var t in new[]
                  {
@@ -134,4 +135,10 @@ public sealed class FakeUpdateBackend : IUpdateBackend
         if (ApplyFailure is not null) throw ApplyFailure;
         Applied = release;
     }
+}
+
+/// <summary>Един OCR за всички тестове (зареждането на модела отнема около секунда).</summary>
+public static class SharedOcr
+{
+    public static readonly TesseractOcr Instance = new(Microsoft.Extensions.Logging.Abstractions.NullLogger<TesseractOcr>.Instance);
 }

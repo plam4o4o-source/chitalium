@@ -8,6 +8,8 @@ namespace Chitalium.Services;
 public static class SettingKeys
 {
     public const string OrgName = "org.name";
+    /// <summary>Снимките и сканираните PDF са върнати за разпознаване след включване на OCR (1.7.0).</summary>
+    public const string OcrQueued = "search.ocrQueued";
     public const string OrgAddress = "org.address";
     public const string OrgCity = "org.city";
     public const string OrgPhone = "org.phone";

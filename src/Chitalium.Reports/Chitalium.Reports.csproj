@@ -10,7 +10,12 @@
     <PackageReference Include="DocumentFormat.OpenXml" />
     <PackageReference Include="PDFsharp" />
     <PackageReference Include="PdfPig" />
+    <PackageReference Include="Tesseract" />
     <PackageReference Include="MailKit" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Модел за разпознаване на български текст (tesseract-ocr/tessdata_best, Apache-2.0). -->
+    <None Include="tessdata\bul.traineddata" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

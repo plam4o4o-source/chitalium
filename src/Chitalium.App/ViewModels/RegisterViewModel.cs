@@ -75,6 +75,7 @@ public partial class RegisterViewModel : ViewModelBase
     private readonly Chitalium.Reports.ExternalDocumentService _external;
     private readonly Chitalium.Reports.EmailImportService _mailImport;
     private readonly Chitalium.Reports.EmailSender _mailSender;
+    private readonly BackgroundIndexer _indexer;
     private readonly UserService _users;
     private readonly AuditService _audit;
     private readonly ReportService _reports;
@@ -84,9 +85,11 @@ public partial class RegisterViewModel : ViewModelBase
 
     public RegisterViewModel(IShell shell, ILogger<RegisterViewModel> log, DocumentService docs, AttachmentService files, TaskService tasks,
         ContactService contacts, CaseFileService caseFiles, UserService users, AuditService audit, ReportService reports, IClock clock,
-        Chitalium.Reports.ExternalDocumentService external, Chitalium.Reports.EmailImportService mailImport, Chitalium.Reports.EmailSender mailSender)
+        Chitalium.Reports.ExternalDocumentService external, Chitalium.Reports.EmailImportService mailImport, Chitalium.Reports.EmailSender mailSender,
+        BackgroundIndexer indexer)
         : base(shell, log)
     {
+        _indexer = indexer;
         _mailImport = mailImport;
         _mailSender = mailSender;
         _docs = docs;
@@ -499,6 +502,7 @@ public partial class RegisterViewModel : ViewModelBase
             });
         }
         if (last is null) return;
+        _indexer.Kick();
         IsEditorOpen = false;
         IsDirty = false;
         await SearchAsync();
@@ -554,7 +558,10 @@ public partial class RegisterViewModel : ViewModelBase
             {
                 foreach (var f in list) Attachments.Add(await _files.AddAsync(_current.Id, f));
             }, list.Count == 1 ? "Файлът е прикачен." : $"Прикачени са {list.Count} файла."))
+        {
+            _indexer.Kick(); // сканирани страници и снимки – разпознаване на текста във фонов режим
             await SearchAsync();
+        }
     }
 
     [RelayCommand]

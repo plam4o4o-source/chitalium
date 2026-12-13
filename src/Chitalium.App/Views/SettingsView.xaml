@@ -209,6 +209,15 @@
                             <TextBlock Text="Версия на програмата" Foreground="{DynamicResource Brush.TextSecondary}" />
                             <TextBlock Text="{Binding Version}" HorizontalAlignment="Right" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" />
                         </Grid>
+                        <Grid Margin="0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Разпознаване на текст (OCR)" Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,0,16,0" />
+                            <TextBlock Grid.Column="1" Text="{Binding OcrStatus}" HorizontalAlignment="Right" TextAlignment="Right" TextWrapping="Wrap"
+                                       FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" />
+                        </Grid>
                         <TextBlock Text="Папка с данни" Style="{StaticResource Label}" />
                         <TextBox Text="{Binding DataFolder, Mode=OneWay}" IsReadOnly="True" />
                         <WrapPanel Margin="0,10,0,0">

@@ -15,9 +15,26 @@ namespace Chitalium.App.ViewModels;
 // ---------------------------------------------------------------- Настройки
 
 public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> log, SettingsService settings, IAppPaths paths, AppInfo app,
-    Chitalium.Reports.LetterheadService letterhead, AuditService audit, Chitalium.Reports.EmailSender mail)
+    Chitalium.Reports.LetterheadService letterhead, AuditService audit, Chitalium.Reports.EmailSender mail,
+    IOcrEngine ocr, AttachmentService attachments)
     : ViewModelBase(shell, log)
 {
+    [ObservableProperty] private string _ocrStatus = "";
+
+    private async Task LoadOcrStatusAsync()
+    {
+        var available = await Task.Run(() => ocr.IsAvailable); // първото зареждане на библиотеките отнема около секунда
+        if (!available)
+        {
+            OcrStatus = "Не работи: " + ocr.Problem;
+            return;
+        }
+        var pending = await attachments.PendingCountAsync();
+        OcrStatus = pending == 0
+            ? "Работи (български). Всички файлове са обработени за търсене."
+            : $"Работи (български). Чакащи за обработка: {pending} файла.";
+    }
+
     private string _loaded = "";
     private bool _loadingSecurity;
 
@@ -92,6 +109,7 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
         _loadingLook = false;
         RefreshLetterhead();
         await LoadMailAsync();
+        await LoadOcrStatusAsync();
     }
 
     // ---------------------------------------------------------------- Имейл (SMTP)

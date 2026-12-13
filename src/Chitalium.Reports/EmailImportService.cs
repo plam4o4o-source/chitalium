@@ -68,7 +68,7 @@ public class EmailImportService(DocumentService docs, AttachmentService files, C
                 for (var n = 2; !used.Add(target); n++)
                     target = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(name)} ({n}){Path.GetExtension(name)}");
                 await using (var s = File.Create(target))
-                    await part.Content.DecodeToAsync(s);
+                    await part.Content!.DecodeToAsync(s);
                 await files.AddAsync(doc.Id, target);
             }
         }

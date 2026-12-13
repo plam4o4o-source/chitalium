@@ -20,3 +20,4 @@
 *.zip  binary
 *.db   binary
 *.nupkg binary
+*.traineddata binary

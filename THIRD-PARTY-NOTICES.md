@@ -20,10 +20,16 @@ CHITALIUM използва следните компоненти с отворе
 | System.Security.Cryptography.Pkcs | 10.0.16 | MIT | .NET Foundation and Contributors |
 | PdfPig | 0.1.16 | Apache-2.0 | UglyToad (Eliot Jones) and contributors |
 | MailKit, MimeKit.Core | 5.0.0 | MIT | .NET Foundation and Contributors (Jeffrey Stedfast) |
+| Tesseract (.NET обвивка) | 5.2.0 | Apache-2.0 | Charles Weld |
+| Tesseract OCR (tesseract50.dll) | 5.0 | Apache-2.0 | Google Inc. и Tesseract contributors |
+| Leptonica (вкл. вградените libpng, libjpeg, libtiff, zlib, giflib, libwebp, OpenJPEG) | 1.82.0 | BSD-2-Clause (Leptonica) и съответните лицензи на библиотеките | Dan Bloomberg и contributors |
+| Модел за български език (tessdata_best/bul.traineddata) | – | Apache-2.0 | Google Inc. и Tesseract contributors |
+| Microsoft Visual C++ Runtime (vcruntime140, vcruntime140_1, msvcp140) | 14.x | Microsoft Visual C++ Redistributable | Microsoft Corporation |
 
 Пълните текстове на лицензите:
 
 - MIT: https://opensource.org/license/mit
 - Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Leptonica: http://leptonica.org/about-the-license.html
 
 > **Внимание за разработчиците:** по-новите версии на SixLabors.Fonts (от 2.0 нататък) са под Six Labors Split License, която изисква платен лиценз за търговска употреба от организации с годишен приход над 1 млн. USD. Преди да обновите ClosedXML, проверете коя версия на SixLabors.Fonts изтегля.

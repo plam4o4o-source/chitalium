@@ -73,6 +73,10 @@ jobs:
       - name: Публикуване на програмата
         run: dotnet publish src/Chitalium.App/Chitalium.App.csproj -c Release -r win-x64 --self-contained true -p:Version=1.0.0-ci.${{ github.run_number }} -o publish
 
+      - name: Библиотеки за разпознаване на текст (OCR)
+        shell: pwsh
+        run: ./tools/build/Add-OcrRuntime.ps1 -PublishDir publish
+
       - name: Velopack пакет
         shell: pwsh
         run: |
@@ -120,6 +124,13 @@ jobs:
           if ((Installed-Version) -ne $verA) { throw "Инсталирана е $(Installed-Version), очаква се $verA" }
           if (-not (Get-Process Chitalium -ErrorAction SilentlyContinue)) { Start-Process (Join-Path $root 'current\Chitalium.exe') }
           Wait-Until { Test-Path $db } 90 'създаване на базата данни'
+          # Разпознаването на текст (Tesseract + VC++ Runtime + модел) се зарежда в инсталираната програма.
+          $logs = Join-Path $data 'Logs'
+          Wait-Until { Get-ChildItem $logs -Filter *.log -ErrorAction SilentlyContinue | Select-String -Pattern 'OCR \(Tesseract|OCR не е наличен' -Quiet } 90 'зареждане на OCR'
+          $ocr = Get-ChildItem $logs -Filter *.log | Select-String -Pattern 'OCR'
+          $ocr | ForEach-Object { Write-Host $_.Line }
+          if (-not ($ocr | Where-Object { $_.Line -match 'OCR \(Tesseract' })) { throw "OCR не работи в инсталираната програма." }
+          Write-Host "✔ OCR работи в инсталираната програма"
           Start-Sleep 5
           Stop-App
           New-Item -ItemType Directory -Force (Split-Path $sentinel) | Out-Null

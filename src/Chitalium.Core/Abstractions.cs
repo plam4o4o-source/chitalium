@@ -91,9 +91,27 @@ public class ValidationException(string message) : Exception(message);
 /// <summary>Версия на работещото приложение (Semantic Versioning).</summary>
 public sealed record AppInfo(string Version);
 
-/// <summary>Извлича текста от прикачен файл (Word, Excel, PDF с текст, имейл, текстов файл) за търсене по съдържание.</summary>
+/// <summary>Извлича текста от прикачен файл (Word, Excel, PDF, имейл, текстов файл, а с OCR – и снимки и сканирани PDF) за търсене.</summary>
 public interface ITextExtractor
 {
-    /// <returns>Текстът или null, ако форматът не се поддържа (напр. снимка или сканиран PDF без текст).</returns>
-    string? Extract(string file);
+    /// <param name="ocr">Разрешава разпознаване на текст от изображения (бавно – секунди на страница).</param>
+    /// <returns>Текстът или null, ако форматът не се поддържа.</returns>
+    string? Extract(string file, bool ocr = true);
+
+    /// <summary>Дали разпознаването на текст (OCR) работи на този компютър.</summary>
+    bool CanOcr { get; }
+
+    /// <summary>Файл, чийто текст може да се получи само с OCR (снимка или PDF без текстов слой).</summary>
+    bool IsOcrCandidate(string file) => Path.GetExtension(file).ToLowerInvariant() is
+        ".pdf" or ".jpg" or ".jpeg" or ".png" or ".tif" or ".tiff" or ".bmp" or ".gif";
+}
+
+/// <summary>Разпознаване на текст от изображение (OCR).</summary>
+public interface IOcrEngine
+{
+    bool IsAvailable { get; }
+    /// <summary>Защо OCR не работи (null, ако работи).</summary>
+    string? Problem { get; }
+    /// <summary>Разпознава текста в изображение (JPEG, PNG, TIFF, BMP). Многостраничен TIFF – всички страници.</summary>
+    string Recognize(byte[] image);
 }

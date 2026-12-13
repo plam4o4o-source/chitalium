@@ -46,7 +46,9 @@ public partial class App : Application
                  })
             sc.AddSingleton(t);
         sc.AddSingleton<IUpdateBackend, VelopackUpdateBackend>();
+        sc.AddSingleton<IOcrEngine>(sp => new TesseractOcr(sp.GetRequiredService<ILogger<TesseractOcr>>()));
         sc.AddSingleton<ITextExtractor, TextExtractor>();
+        sc.AddSingleton<BackgroundIndexer>();
         sc.AddSingleton(new LicenseOptions(LicensingConfig.PublicKey));
         sc.AddSingleton<ILicenseStore, WindowsLicenseStore>();
         sc.AddSingleton<IMachineFingerprint, WindowsMachineFingerprint>();
@@ -208,16 +210,23 @@ public partial class App : Application
                 _log!.LogError(ex, "Копието извън компютъра е неуспешно");
             }
 
-            // Търсене по съдържание: текстът на файловете, прикачени преди версия 1.6.
+            // Търсене по съдържание: по-старите файлове и снимките/сканираните PDF, които чакат разпознаване на текст.
             try
             {
-                var indexed = await sp.GetRequiredService<AttachmentService>().IndexPendingAsync();
-                if (indexed > 0) _log!.LogInformation("Обработени за търсене по съдържание: {Count} файла", indexed);
+                var settings = sp.GetRequiredService<SettingsService>();
+                var files = sp.GetRequiredService<AttachmentService>();
+                if (!await settings.GetBoolAsync(SettingKeys.OcrQueued, false) && files.CanOcr)
+                {
+                    var queued = await files.QueueForOcrAsync();
+                    await settings.SetAsync(SettingKeys.OcrQueued, true);
+                    if (queued > 0) _log!.LogInformation("За разпознаване на текст: {Count} файла", queued);
+                }
             }
             catch (Exception ex)
             {
-                _log!.LogError(ex, "Обработката на файловете за търсене е неуспешна");
+                _log!.LogError(ex, "Подготовката за разпознаване на текст е неуспешна");
             }
+            sp.GetRequiredService<BackgroundIndexer>().Kick();
         });
         updates.StartPeriodicChecks();
     }

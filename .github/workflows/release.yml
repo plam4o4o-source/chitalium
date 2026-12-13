@@ -107,6 +107,10 @@ jobs:
       - name: Публикуване на програмата (self-contained, win-x64)
         run: dotnet publish src/Chitalium.App/Chitalium.App.csproj -c Release -r win-x64 --self-contained true -p:Version=${{ steps.ver.outputs.version }} -o publish
 
+      - name: Библиотеки за разпознаване на текст (OCR)
+        shell: pwsh
+        run: ./tools/build/Add-OcrRuntime.ps1 -PublishDir publish
+
       - name: Инсталиране на Velopack CLI
         run: dotnet tool install -g vpk --version ${{ env.VPK_VERSION }}
 
