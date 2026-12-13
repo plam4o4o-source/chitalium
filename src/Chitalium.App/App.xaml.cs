@@ -203,7 +203,6 @@ public partial class App : Application
 
         // 3. Вход.
         if (!await ShowLoginAsync()) return;
-        await ShowSetupWizardIfNeededAsync();
 
         if (pending is { Status: UpdateHistoryStatus.Installed })
             sp.GetRequiredService<ToastHost>().Show($"CHITALIUM е обновен до версия {pending.ToVersion}.", ToastKind.Success);
@@ -274,6 +273,9 @@ public partial class App : Application
             sp.GetRequiredService<BackgroundIndexer>().Kick();
         });
         updates.StartPeriodicChecks();
+
+        // 5. Помощник при първо стартиране – последен, за да не задържа фоновите задачи, докато е отворен.
+        await ShowSetupWizardIfNeededAsync();
     }
 
     /// <summary>Напомняне за лиценза след вход: в последната седмица на пробния период и след изтичането му.</summary>
