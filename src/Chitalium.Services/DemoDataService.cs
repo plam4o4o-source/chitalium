@@ -8,7 +8,7 @@ namespace Chitalium.Services;
 /// </summary>
 public class DemoDataService(SettingsService settings, ContactService contacts, DocumentService docs, TaskService tasks,
     MemberService members, MeetingService meetings, ActivityService activities, InventoryService inventory, CashService cash,
-    ProjectService projects, DonationService donations, IClock clock)
+    ProjectService projects, DonationService donations, HallService halls, VolunteerService volunteers, IClock clock)
 {
     public async Task SeedAsync()
     {
@@ -115,13 +115,35 @@ public class DemoDataService(SettingsService settings, ContactService contacts, 
         var choir = await activities.SaveGroupAsync(new ActivityGroup { Name = "Певческа група „Българка“", Kind = GroupKind.Amateur, Leader = "Радка Колева", Participants = 14, AgeGroup = "възрастни", Schedule = "вторник и четвъртък, 18:00" });
         var dance = await activities.SaveGroupAsync(new ActivityGroup { Name = "Детски танцов състав", Kind = GroupKind.Amateur, Leader = "Николай Ангелов", Participants = 22, AgeGroup = "деца", Schedule = "събота, 10:00" });
         await activities.SaveGroupAsync(new ActivityGroup { Name = "Клуб по народни танци", Kind = GroupKind.Club, Leader = "Николай Ангелов", Participants = 18 });
-        await activities.SaveEventAsync(new CulturalEvent { Date = Day(4, 24), Title = "Концерт за 24 май", Kind = EventKind.Concert, Place = "Салонът на читалището", GroupId = choir.Id, Participants = 30, Audience = 120 });
+        var concert = await activities.SaveEventAsync(new CulturalEvent { Date = Day(4, 24), Title = "Концерт за 24 май", Kind = EventKind.Concert, Place = "Салонът на читалището", GroupId = choir.Id, Participants = 30, Audience = 120 });
         await activities.SaveEventAsync(new CulturalEvent { Date = Day(3, 1), Title = "Фолклорен фестивал", Kind = EventKind.Festival, Place = "гр. Примерно", GroupId = dance.Id, Participants = 22, Audience = 400, Awards = "Втора награда" });
         await activities.SaveEventAsync(new CulturalEvent { Date = Day(1, 15), Title = "Среща с местен автор", Kind = EventKind.Library, Place = "Библиотеката", Audience = 35 });
 
         await inventory.SaveAsync(new InventoryItem { Name = "Лаптоп", Category = "Техника", UnitPrice = 650m, AcquiredOn = new DateTime(year - 1, 9, 1), Source = InventorySource.Purchase, Location = "Канцелария", ResponsiblePerson = "Мария Петрова" });
         await inventory.SaveAsync(new InventoryItem { Name = "Народна носия (женска)", Category = "Носии", Quantity = 12, UnitPrice = 180m, AcquiredOn = new DateTime(year - 2, 4, 1), Source = InventorySource.Project, Location = "Гардероб" });
         await inventory.SaveAsync(new InventoryItem { Name = "Стол", Category = "Обзавеждане", Quantity = 80, UnitPrice = 25m, AcquiredOn = new DateTime(year - 5, 1, 15), Source = InventorySource.Donation, Location = "Салон" });
+
+        // Зали, график и наеми
+        var salon = await halls.SaveHallAsync(new Hall { Name = "Голям салон", Capacity = 180, HourlyRate = 25m });
+        var library = await halls.SaveHallAsync(new Hall { Name = "Библиотека", Capacity = 30, HourlyRate = 10m });
+        var rehearsal = await halls.SaveHallAsync(new Hall { Name = "Репетиционна", Capacity = 20 });
+        var tuesday = today.AddDays(((int)DayOfWeek.Tuesday - (int)today.DayOfWeek + 7) % 7 + 1);
+        var choirBooking = await halls.SaveBookingAsync(new HallBooking { HallId = rehearsal.Id, Start = tuesday.AddHours(18), End = tuesday.AddHours(20), Kind = BookingKind.Internal, Title = "Репетиция на певческата група", Organizer = "Радка Колева" });
+        await halls.RepeatWeeklyAsync(choirBooking.Id, tuesday.AddDays(35));
+        var party = Day(1, 20);
+        var rent = await halls.SaveBookingAsync(new HallBooking { HallId = salon.Id, Start = party.AddHours(12), End = party.AddHours(17), Kind = BookingKind.Rental, Title = "Рожден ден", Organizer = "Георги Иванов", Phone = "0888 555 111", Price = 125m });
+        await halls.PayAsync(rent.Id, party, CashAccount.Cash, "ПКО-0040");
+        var training = Day(0, 1);
+        await halls.SaveBookingAsync(new HallBooking { HallId = library.Id, Start = training.AddHours(9), End = training.AddHours(10), Kind = BookingKind.Rental, Title = "Фирмено обучение", Organizer = "Агро Примерно ЕООД", Price = 10m });
+        var ball = today.AddDays(10);
+        await halls.SaveBookingAsync(new HallBooking { HallId = salon.Id, Start = ball.AddHours(19), End = ball.AddHours(23), Kind = BookingKind.Rental, Title = "Абитуриентски бал", Organizer = "ОУ „Васил Левски“", Price = 100m });
+
+        // Доброволен труд
+        await volunteers.SaveAsync(new VolunteerWork { Date = Day(4, 24), VolunteerName = "Петя Стоянова", Hours = 4, Activity = "Подготовка и подреждане на салона за концерта", EventId = concert.Id });
+        await volunteers.SaveAsync(new VolunteerWork { Date = Day(4, 24), VolunteerName = "Иван Георгиев", Hours = 3.5m, Activity = "Озвучаване на концерта", EventId = concert.Id });
+        await volunteers.SaveAsync(new VolunteerWork { Date = Day(2, 10), VolunteerName = "Петя Стоянова", Hours = 2, Activity = "Подреждане на дарените книги в библиотеката" });
+        await volunteers.SaveAsync(new VolunteerWork { Date = Day(1, 5), VolunteerName = "Мила Николова", Hours = 6, Activity = "Боядисване на репетиционната" });
+        await volunteers.SaveAsync(new VolunteerWork { Date = Day(0, 1), VolunteerName = "Мила Николова", Hours = 1.5m, Activity = "Украса за празника" });
 
         // Приключени месеци в касата (по-старите), за да се вижда как изглежда.
         for (var m = 5; m >= 2; m--) await cash.CloseMonthAsync(CashAccount.Cash, today.AddMonths(-m).Year, today.AddMonths(-m).Month);

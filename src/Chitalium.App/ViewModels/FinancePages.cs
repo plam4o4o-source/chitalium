@@ -172,6 +172,7 @@ public partial class CashBookViewModel(IShell shell, ILogger<CashBookViewModel> 
         { IsTransfer: true } => "Трансферът между каса и банка не се редактира. Ако е грешен, изтрийте го (изтриват се и двата записа) и въведете нов.",
         { DuesPaymentId: not null } => "Записът е създаден от плащане на членски внос. Сумата и датата се променят оттам.",
         { DonationId: not null } => "Записът е създаден от дарение. Сумата, датата и сметката се променят от „Дарения“.",
+        { BookingId: not null } => "Записът е създаден от платен наем на зала. Сумата и датата се променят от „Зали и наеми“.",
         _ => null
     };
     /// <summary>Записът може да се редактира: месецът не е приключен и не е трансфер.</summary>
@@ -252,7 +253,7 @@ public partial class CashBookViewModel(IShell shell, ILogger<CashBookViewModel> 
     {
         Id = e.Id, Account = e.Account, Date = e.Date, Direction = e.Direction, Amount = e.Amount, DocumentNumber = e.DocumentNumber,
         Description = e.Description, Counterparty = e.Counterparty, Category = e.Category, ProjectId = e.ProjectId,
-        DuesPaymentId = e.DuesPaymentId, DonationId = e.DonationId, TransferId = e.TransferId, CreatedAt = e.CreatedAt, UpdatedAt = e.UpdatedAt,
+        DuesPaymentId = e.DuesPaymentId, DonationId = e.DonationId, BookingId = e.BookingId, TransferId = e.TransferId, CreatedAt = e.CreatedAt, UpdatedAt = e.UpdatedAt,
         RowNumber = e.RowNumber, Balance = e.Balance
     };
 

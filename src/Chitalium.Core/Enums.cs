@@ -32,6 +32,9 @@ public enum DonationKind { Money = 0, InKind = 1 }
 
 public enum DonorType { Person = 0, Company = 1 }
 
+/// <summary>Резервация на зала: собствена дейност (репетиция, проява) или отдаване под наем.</summary>
+public enum BookingKind { Internal = 0, Rental = 1 }
+
 public enum MemberKind { Regular = 0, Supporting = 1, Collective = 2 }
 
 public enum GoverningBody { GeneralAssembly = 0, Board = 1, AuditCommittee = 2 }
@@ -149,6 +152,8 @@ public static class EnumText
     };
 
     public static string Text(this DonationKind v) => v == DonationKind.Money ? "Парично" : "Вещи / в натура";
+
+    public static string Text(this BookingKind v) => v == BookingKind.Internal ? "Дейност на читалището" : "Наем";
 
     public static string Text(this DonorType v) => v == DonorType.Person ? "Физическо лице" : "Фирма / организация";
 

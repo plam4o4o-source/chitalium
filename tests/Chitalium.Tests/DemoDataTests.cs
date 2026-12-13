@@ -21,6 +21,9 @@ public class DemoDataTests
         Assert.True(await env.Get<CashService>().BalanceAsync(CashAccount.Cash) > 0);
         Assert.Single(await env.Get<ProjectService>().DueReportsAsync(env.Clock.Today.AddDays(30)));
         Assert.Equal(3, (await env.Get<DonationService>().SearchAsync(null, null)).Count);
+        Assert.Equal(3, (await env.Get<HallService>().HallsAsync()).Count);
+        Assert.Equal(17m, (await env.Get<VolunteerService>().TotalsAsync(env.Clock.Today.AddYears(-1), env.Clock.Today)).Sum(t => t.Hours));
+        Assert.Contains((await env.Get<CashService>().YearAsync(2026)).For(CashAccount.Cash).SelectMany(m => m.Entries), e => e.BookingId is not null);
         Assert.StartsWith("НЧ „Пробуда", (await OrganizationInfo.LoadAsync(env.Get<SettingsService>())).Name);
     }
 }

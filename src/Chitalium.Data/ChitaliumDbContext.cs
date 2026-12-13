@@ -28,6 +28,9 @@ public class ChitaliumDbContext(DbContextOptions<ChitaliumDbContext> options) : 
     public DbSet<CashEntry> Cash => Set<CashEntry>();
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<Donation> Donations => Set<Donation>();
+    public DbSet<Hall> Halls => Set<Hall>();
+    public DbSet<HallBooking> Bookings => Set<HallBooking>();
+    public DbSet<VolunteerWork> Volunteering => Set<VolunteerWork>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -98,6 +101,7 @@ public class ChitaliumDbContext(DbContextOptions<ChitaliumDbContext> options) : 
             e.HasIndex(x => new { x.Account, x.Date });
             e.HasIndex(x => x.DuesPaymentId);
             e.HasIndex(x => x.DonationId);
+            e.HasIndex(x => x.BookingId);
             e.HasIndex(x => x.TransferId);
             e.HasOne(x => x.Project).WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
             e.Ignore(x => x.Income);
@@ -119,6 +123,23 @@ public class ChitaliumDbContext(DbContextOptions<ChitaliumDbContext> options) : 
             e.HasIndex(x => new { x.Year, x.Number }).IsUnique();
             e.HasIndex(x => x.Date);
             e.Ignore(x => x.CertificateNumber);
+        });
+        b.Entity<Hall>(e => e.HasIndex(x => x.Name).IsUnique());
+        b.Entity<HallBooking>(e =>
+        {
+            e.HasIndex(x => new { x.HallId, x.Start });
+            e.HasOne(x => x.Hall).WithMany().HasForeignKey(x => x.HallId).OnDelete(DeleteBehavior.Restrict);
+            e.Ignore(x => x.IsPaid);
+            e.Ignore(x => x.IsRental);
+            e.Ignore(x => x.Hours);
+            e.Ignore(x => x.HallName);
+            e.Ignore(x => x.TimeText);
+        });
+        b.Entity<VolunteerWork>(e =>
+        {
+            e.HasIndex(x => x.Date);
+            e.HasIndex(x => x.VolunteerName);
+            e.HasOne(x => x.Event).WithMany().HasForeignKey(x => x.EventId).OnDelete(DeleteBehavior.SetNull);
         });
         b.Entity<User>().HasIndex(x => x.UserName).IsUnique();
         b.Entity<Setting>().HasKey(x => x.Key);

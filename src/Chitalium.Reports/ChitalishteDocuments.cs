@@ -72,6 +72,29 @@ public class ChitalishteDocuments(IDbFactory dbFactory, DocumentGenerator genera
         return await generator.WriteAsync(Target($"Удостоверение за дарение {d.Number}-{d.Year} {d.DonorName}"), c);
     }
 
+    /// <summary>Удостоверение за положен доброволен труд (напр. за ученици, кандидатстване, работодател).</summary>
+    public async Task<string> VolunteerCertificateAsync(string name, IReadOnlyList<VolunteerWork> work, DateTime from, DateTime to)
+    {
+        if (work.Count == 0) throw new ValidationException($"За {name} няма въведен доброволен труд през периода.");
+        var org = await OrganizationInfo.LoadAsync(settings);
+        var hours = work.Sum(w => w.Hours);
+        var c = new List<OpenXmlElement>
+        {
+            WordText.Para("УДОСТОВЕРЕНИЕ", bold: true, size: 32, align: JustificationValues.Center, spaceBefore: 400, spaceAfter: 300),
+            WordText.Para($"{org.Name}" + (org.Eik.Length > 0 ? $", ЕИК {org.Eik}," : "") + $" удостоверява, че {name} е положил(а) доброволен труд в читалището " +
+                          $"в периода от {from.ToString("dd.MM.yyyy", Bg)} г. до {to.ToString("dd.MM.yyyy", Bg)} г. – общо {hours.ToString("0.##", Bg)} часа в {work.Count} дни, както следва:",
+                align: JustificationValues.Both, firstLineIndent: true, spaceAfter: 160),
+        };
+        foreach (var w in work.OrderBy(w => w.Date))
+            c.Add(WordText.Para($"{w.Date.ToString("dd.MM.yyyy", Bg)} – {w.Hours.ToString("0.##", Bg)} ч. – {w.Activity}", size: 22, indentLeft: 360));
+        c.Add(WordText.Para("Удостоверението се издава по искане на лицето, за да послужи пред където е необходимо.",
+            align: JustificationValues.Both, firstLineIndent: true, spaceBefore: 240));
+        c.Add(WordText.Para($"Дата: {clock.Today.ToString("dd.MM.yyyy 'г.'", Bg)}", spaceBefore: 400));
+        c.Add(WordText.Para(org.HeadTitle.ToUpperInvariant() + ":  ……………………", bold: true, spaceBefore: 400));
+        if (org.Head.Length > 0) c.Add(WordText.Para("/" + org.Head + "/", indentLeft: 2200));
+        return await generator.WriteAsync(Target($"Удостоверение за доброволен труд {name}"), c);
+    }
+
     /// <summary>Протокол от проведено заседание с решенията.</summary>
     public async Task<string> ProtocolAsync(Meeting m)
     {

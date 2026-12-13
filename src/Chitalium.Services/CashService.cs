@@ -239,10 +239,13 @@ public class CashService(IDbFactory dbFactory, ICurrentUser currentUser, AuditSe
                 if (existing.Amount != entry.Amount || existing.Date != entry.Date || existing.Direction != entry.Direction)
                     throw new ValidationException(existing.DuesPaymentId is not null
                         ? "Записът е от членски внос – сумата и датата се променят оттам (анулиране и ново плащане)."
-                        : "Записът е от дарение – сумата и датата се променят от „Дарения“.");
+                        : existing.BookingId is not null
+                            ? "Записът е от наем на зала – сумата и датата се променят от „Зали и наеми“ (анулиране и ново плащане)."
+                            : "Записът е от дарение – сумата и датата се променят от „Дарения“.");
             }
             entry.DuesPaymentId = existing.DuesPaymentId;
             entry.DonationId = existing.DonationId;
+            entry.BookingId = existing.BookingId;
             entry.TransferId = null;
             entry.CreatedAt = existing.CreatedAt;
         }
@@ -250,6 +253,7 @@ public class CashService(IDbFactory dbFactory, ICurrentUser currentUser, AuditSe
         {
             entry.DuesPaymentId = null;
             entry.DonationId = null;
+            entry.BookingId = null;
             entry.TransferId = null;
         }
         await EnsureOpenAsync(entry.Account, entry.Date);
@@ -313,6 +317,7 @@ public class CashService(IDbFactory dbFactory, ICurrentUser currentUser, AuditSe
         var e = await db.Cash.FirstOrDefaultAsync(x => x.Id == id) ?? throw new ValidationException("Записът не е намерен.");
         if (e.DuesPaymentId is not null) throw new ValidationException("Записът е от членски внос – анулирайте плащането от „Членове и членски внос“.");
         if (e.DonationId is not null) throw new ValidationException("Записът е от дарение – изтрийте дарението от „Дарения“.");
+        if (e.BookingId is not null) throw new ValidationException("Записът е от наем на зала – анулирайте плащането от „Зали и наеми“.");
         var all = e.TransferId is { } t ? await db.Cash.Where(x => x.TransferId == t).ToListAsync() : [e];
         foreach (var x in all) await EnsureOpenAsync(x.Account, x.Date);
         await EnsureCashNotNegativeAsync(all.Select(x => (x.Account, x.Date, -Signed(x))).ToList());

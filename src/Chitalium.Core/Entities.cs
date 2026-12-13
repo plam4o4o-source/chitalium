@@ -382,6 +382,8 @@ public class CashEntry : Entity
     public int? DuesPaymentId { get; set; }
     /// <summary>Записът е създаден от парично дарение (поддържа се оттам).</summary>
     public int? DonationId { get; set; }
+    /// <summary>Записът е създаден от платен наем на зала (поддържа се оттам).</summary>
+    public int? BookingId { get; set; }
     /// <summary>Двата записа на един вътрешен трансфер (каса → банка или обратно) имат общ идентификатор.</summary>
     public Guid? TransferId { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -391,7 +393,7 @@ public class CashEntry : Entity
     public decimal Income => Direction == CashDirection.Income ? Amount : 0;
     public decimal Expense => Direction == CashDirection.Expense ? Amount : 0;
     public bool IsTransfer => TransferId is not null;
-    public bool IsLinked => DuesPaymentId is not null || DonationId is not null;
+    public bool IsLinked => DuesPaymentId is not null || DonationId is not null || BookingId is not null;
     /// <summary>Пореден № в месеца (попълва се от услугата).</summary>
     public int RowNumber { get; set; }
     /// <summary>Наличност след операцията (попълва се от услугата).</summary>
@@ -456,4 +458,59 @@ public class Donation : Entity
     public string SearchText { get; set; } = "";
 
     public string CertificateNumber => Number > 0 ? $"{Number}/{Year}" : "";
+}
+
+/// <summary>Зала или помещение на читалището, което се ползва за дейности и се отдава под наем.</summary>
+public class Hall : Entity
+{
+    public string Name { get; set; } = "";
+    public int? Capacity { get; set; }
+    /// <summary>Цена на час за наем, € (ориентировъчна – може да се промени при всяка резервация).</summary>
+    public decimal HourlyRate { get; set; }
+    public bool IsActive { get; set; } = true;
+    public string? Notes { get; set; }
+}
+
+/// <summary>Резервация на зала за определено време.</summary>
+public class HallBooking : Entity
+{
+    public int HallId { get; set; }
+    public Hall? Hall { get; set; }
+    public DateTime Start { get; set; }
+    public DateTime End { get; set; }
+    public BookingKind Kind { get; set; }
+    /// <summary>Повод: репетиция, тържество, обучение…</summary>
+    public string Title { get; set; } = "";
+    /// <summary>Наемател или отговорник.</summary>
+    public string? Organizer { get; set; }
+    public string? Phone { get; set; }
+    /// <summary>Цена на наема, €.</summary>
+    public decimal Price { get; set; }
+    /// <summary>Дата на плащане; плащането се записва в касовата книга.</summary>
+    public DateTime? PaidOn { get; set; }
+    public string? Notes { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+
+    public bool IsPaid => PaidOn is not null;
+    public bool IsRental => Kind == BookingKind.Rental;
+    public double Hours => (End - Start).TotalHours;
+    public string HallName => Hall?.Name ?? "";
+    public string TimeText => $"{Start:dd.MM.yyyy HH:mm}–{End:HH:mm}";
+}
+
+/// <summary>Положен доброволен труд: кой, кога, колко часа и за какво.</summary>
+public class VolunteerWork : Entity
+{
+    public DateTime Date { get; set; }
+    public string VolunteerName { get; set; } = "";
+    public decimal Hours { get; set; }
+    /// <summary>Каква работа е свършена.</summary>
+    public string Activity { get; set; } = "";
+    /// <summary>Свързана културна проява (по желание).</summary>
+    public int? EventId { get; set; }
+    public CulturalEvent? Event { get; set; }
+    public string? Notes { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public string SearchText { get; set; } = "";
 }
