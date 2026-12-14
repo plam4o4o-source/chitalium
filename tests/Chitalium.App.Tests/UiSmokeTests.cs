@@ -103,9 +103,10 @@ public class UiSmokeTests
                 // Както при истинско стартиране: главният модел се създава преди входа.
                 _ = sp.GetRequiredService<MainViewModel>();
                 sp.GetRequiredService<CurrentUser>().User = (await users.GetAllAsync()).First(u => u.Role == UserRole.Administrator);
-                await SeedAsync(sp);
+                // Демонстрационните данни първи – документите им са с минали дати, а номерата вървят по дата.
                 Step("демонстрационни данни");
                 await sp.GetRequiredService<DemoDataService>().SeedAsync();
+                await SeedAsync(sp);
 
                 foreach (var theme in new[] { ThemeManager.Light, ThemeManager.Dark })
                 {
