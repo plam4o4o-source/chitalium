@@ -25,6 +25,8 @@ public class DocumentFilter
     public int? Year { get; set; }
     /// <summary>false – само текущи; true – само архивирани; null – всички.</summary>
     public bool? Archived { get; set; } = false;
+    /// <summary>Само неприключени документи (регистрирани или в обработка).</summary>
+    public bool OpenOnly { get; set; }
     public bool OverdueOnly { get; set; }
     /// <summary>Търси и в текста на прикачените файлове.</summary>
     public bool SearchContent { get; set; } = true;
@@ -147,6 +149,7 @@ public class DocumentService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
         if (f.Direction is { } dir) q = q.Where(d => d.Direction == dir);
         if (f.Archived is { } arch) q = q.Where(d => d.IsArchived == arch);
         if (f.Status is { } st) q = q.Where(d => d.Status == st);
+        if (f.OpenOnly) q = q.Where(d => d.Status != DocumentStatus.Completed);
         if (f.CaseFileId is { } cf) q = q.Where(d => d.CaseFileId == cf);
         if (f.ContactId is { } c) q = q.Where(d => d.ContactId == c);
         if (f.Year is { } y) q = q.Where(d => d.Year == y);

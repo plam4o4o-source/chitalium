@@ -208,7 +208,12 @@ public partial class HallsViewModel(IShell shell, ILogger<HallsViewModel> log, H
     {
         if (_syncing || Editing is not { } b || EditDate is not { } d) return;
         if (HallService.TryParseTime(EditFrom, out var f)) b.Start = d.Date + f;
-        if (HallService.TryParseTime(EditTo, out var t)) b.End = d.Date + t;
+        if (HallService.TryParseTime(EditTo, out var t))
+        {
+            // Край преди началото (напр. 20:00–02:00) – резервацията продължава след полунощ.
+            var start = HallService.TryParseTime(EditFrom, out var from) ? from : TimeSpan.Zero;
+            b.End = d.Date + t + (t < start ? TimeSpan.FromDays(1) : TimeSpan.Zero);
+        }
         UpdatePriceHint();
         OnPropertyChanged(nameof(CanPay));
         OnPropertyChanged(nameof(ShowPayHint));

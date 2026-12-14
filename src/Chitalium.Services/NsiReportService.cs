@@ -156,11 +156,17 @@ public class NsiReportService(IDbFactory dbFactory, SettingsService settings, Ca
         // Проекти и дарения
         var projects = await db.Projects.AsNoTracking()
             .Where(p => p.Status != ProjectStatus.Rejected && p.Status != ProjectStatus.Preparing && p.Status != ProjectStatus.Submitted).ToListAsync();
-        var yearProjects = projects.Where(p => (p.StartDate ?? from) < next && (p.EndDate ?? to) >= from).ToList();
+        // Проект без дати не се брои във всяка година: началото е датата на подаване (или въвеждане),
+        // а краят – датата на отчета, на приключване, или „още тече“ за активните.
+        static DateTime StartOf(Project p) => (p.StartDate ?? p.SubmittedOn ?? p.CreatedAt).Date;
+        static DateTime? EndOf(Project p) => p.EndDate ?? p.ReportSubmittedOn ?? (p.Status == ProjectStatus.Completed ? p.UpdatedAt.Date : null);
+        var yearProjects = projects.Where(p => StartOf(p) < next && (EndOf(p) ?? DateTime.MaxValue) >= from).ToList();
+        var undated = yearProjects.Where(p => p.StartDate is null || p.EndDate is null).Select(p => p.Name).ToList();
         var donations = await db.Donations.AsNoTracking().Where(d => d.Year == year).ToListAsync();
         sections.Add(new("Проекти и дарения",
         [
-            new("Проекти в изпълнение през годината", N(yearProjects.Count), string.Join("; ", yearProjects.Select(p => $"{p.Name} ({p.Funder})"))),
+            new("Проекти в изпълнение през годината", N(yearProjects.Count), string.Join("; ", yearProjects.Select(p => $"{p.Name} ({p.Funder})")) +
+                (undated.Count > 0 ? $". Без въведен период (проверете): {string.Join("; ", undated)}" : "")),
             new("Одобрено финансиране по тях", E(yearProjects.Sum(p => p.Grant))),
             new("Дарения – брой", N(donations.Count)),
             new("Парични дарения", E(donations.Where(d => d.Kind == DonationKind.Money).Sum(d => d.Amount))),

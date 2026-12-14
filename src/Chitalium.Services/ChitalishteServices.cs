@@ -169,6 +169,8 @@ public class MemberService(IDbFactory dbFactory, ICurrentUser currentUser, Audit
 public class MeetingService(IDbFactory dbFactory, ICurrentUser currentUser, AuditService audit, IClock clock)
     : ServiceBase(dbFactory, currentUser, audit)
 {
+    private static readonly SemaphoreSlim NumberGate = new(1, 1);
+
     public async Task<List<Meeting>> SearchAsync(GoverningBody? body, int? year, string? text = null)
     {
         await using var db = DbFactory.Create();
@@ -217,47 +219,68 @@ public class MeetingService(IDbFactory dbFactory, ICurrentUser currentUser, Audi
             decisions[i].Meeting = null;
         }
 
-        await using var db = DbFactory.Create();
-        if (m.Status == MeetingStatus.Held)
-        {
-            if (m.ProtocolNumber is null)
-            {
-                var year = m.Date.Year;
-                var max = await db.Meetings.Where(x => x.Body == m.Body && x.Id != m.Id && x.ProtocolNumber != null &&
-                                                       x.Date >= new DateTime(year, 1, 1) && x.Date < new DateTime(year + 1, 1, 1))
-                    .MaxAsync(x => x.ProtocolNumber);
-                m.ProtocolNumber = (max ?? 0) + 1;
-            }
-            else if (await db.Meetings.AnyAsync(x => x.Body == m.Body && x.Id != m.Id && x.ProtocolNumber == m.ProtocolNumber &&
-                                                     x.Date >= new DateTime(m.Date.Year, 1, 1) && x.Date < new DateTime(m.Date.Year + 1, 1, 1)))
-                throw new ValidationException($"Протокол № {m.ProtocolNumber} за {m.Date.Year} г. вече съществува за този орган.");
-        }
-        else m.ProtocolNumber = null;
-
-        m.UpdatedAt = clock.Now;
+        await NumberGate.WaitAsync();
         var isNew = m.Id == 0;
-        m.Decisions = [];
-        if (isNew)
+        try
         {
-            m.CreatedAt = m.UpdatedAt;
-            db.Meetings.Add(m);
+            await using var db = DbFactory.Create();
+            await using var tx = await db.Database.BeginTransactionAsync();
+            Meeting? existing = null;
+            if (!isNew)
+            {
+                existing = await db.Meetings.AsNoTracking().FirstOrDefaultAsync(x => x.Id == m.Id) ?? throw new ValidationException("Записът не е намерен.");
+                // Протоколите се номерират за органа в рамките на годината: при смяна на органа или годината
+                // старият номер не важи и заседанието получава следващия свободен номер.
+                if (existing.Body != m.Body || existing.Date.Year != m.Date.Year) m.ProtocolNumber = null;
+            }
+            if (m.Status == MeetingStatus.Held)
+            {
+                var from = new DateTime(m.Date.Year, 1, 1);
+                var to = from.AddYears(1);
+                if (m.ProtocolNumber is null)
+                {
+                    var max = await db.Meetings.Where(x => x.Body == m.Body && x.Id != m.Id && x.ProtocolNumber != null && x.Date >= from && x.Date < to)
+                        .MaxAsync(x => x.ProtocolNumber);
+                    m.ProtocolNumber = (max ?? 0) + 1;
+                }
+                else if (await db.Meetings.AnyAsync(x => x.Body == m.Body && x.Id != m.Id && x.ProtocolNumber == m.ProtocolNumber && x.Date >= from && x.Date < to))
+                    throw new ValidationException($"Протокол № {m.ProtocolNumber} за {m.Date.Year} г. вече съществува за този орган.");
+            }
+            else m.ProtocolNumber = null;
+
+            m.UpdatedAt = clock.Now;
+            m.Decisions = [];
+            if (existing is null)
+            {
+                m.CreatedAt = m.UpdatedAt;
+                db.Meetings.Add(m);
+            }
+            else
+            {
+                m.CreatedAt = existing.CreatedAt;
+                db.Meetings.Update(m);
+                db.Decisions.RemoveRange(db.Decisions.Where(d => d.MeetingId == m.Id));
+            }
             await db.SaveChangesAsync();
-        }
-        else
-        {
-            var existing = await db.Meetings.AsNoTracking().FirstOrDefaultAsync(x => x.Id == m.Id) ?? throw new ValidationException("Записът не е намерен.");
-            m.CreatedAt = existing.CreatedAt;
-            db.Meetings.Update(m);
-            db.Decisions.RemoveRange(db.Decisions.Where(d => d.MeetingId == m.Id));
+            foreach (var d in decisions)
+            {
+                d.Id = 0;
+                d.MeetingId = m.Id;
+                db.Decisions.Add(d);
+            }
             await db.SaveChangesAsync();
+            await tx.CommitAsync();
         }
-        foreach (var d in decisions)
+        catch
         {
-            d.Id = 0;
-            d.MeetingId = m.Id;
-            db.Decisions.Add(d);
+            if (isNew) m.Id = 0;
+            m.Decisions = decisions;
+            throw;
         }
-        await db.SaveChangesAsync();
+        finally
+        {
+            NumberGate.Release();
+        }
         m.Decisions = decisions;
         await Audit.LogAsync(isNew ? "Насрочено заседание" : "Променено заседание", "Meeting", m.Id, Describe(m));
         return m;

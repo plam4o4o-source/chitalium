@@ -173,7 +173,7 @@
                                     </StackPanel>
                                     <StackPanel Grid.Column="4">
                                         <TextBlock Text="До" Style="{StaticResource Label}" />
-                                        <TextBox Text="{Binding EditTo, UpdateSourceTrigger=PropertyChanged}" ToolTip="Напр. 20:30; 24:00 = полунощ" />
+                                        <TextBox Text="{Binding EditTo, UpdateSourceTrigger=PropertyChanged}" ToolTip="Напр. 20:30. Край преди началото (22:00–03:00) означава до следващия ден." />
                                     </StackPanel>
                                 </Grid>
                                 <TextBlock Text="Повод" Style="{StaticResource Label}" />

@@ -138,6 +138,7 @@ public partial class RegisterViewModel : ViewModelBase
     [ObservableProperty] private int? _caseFileFilter;
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private bool _overdueOnly;
+    [ObservableProperty] private bool _openOnly;
 
     [ObservableProperty] private Document? _selectedDocument;
     [ObservableProperty] private bool _isEditorOpen;
@@ -174,6 +175,19 @@ public partial class RegisterViewModel : ViewModelBase
             RelatedOptions = [new Option<int?>(null, "— няма —"), .. opposite.Select(d => new Option<int?>(d.Id, $"{d.RegIndex} – {d.Subject}"))];
         });
 
+        if (nav is { ResetFilters: true })
+        {
+            _loading = true;
+            SearchText = "";
+            StatusFilter = null;
+            CaseFileFilter = null;
+            OverdueOnly = false;
+            OpenOnly = nav.OpenOnly;
+            // Неприключените документи се показват от всички години, както ги брои картата.
+            From = nav.OpenOnly ? null : new DateTime(_clock.Today.Year, 1, 1);
+            To = nav.OpenOnly ? null : _clock.Today;
+            _loading = false;
+        }
         if (nav is { DocumentId: > 0 })
         {
             // Документ, отворен от търсенето или от началното табло – показваме го независимо от филтрите.
@@ -203,6 +217,7 @@ public partial class RegisterViewModel : ViewModelBase
     partial void OnStatusFilterChanged(DocumentStatus? value) => _ = SearchAsync();
     partial void OnCaseFileFilterChanged(int? value) => _ = SearchAsync();
     partial void OnOverdueOnlyChanged(bool value) => _ = SearchAsync();
+    partial void OnOpenOnlyChanged(bool value) => _ = SearchAsync();
     partial void OnFromChanged(DateTime? value) => _ = SearchAsync();
     partial void OnToChanged(DateTime? value) => _ = SearchAsync();
 
@@ -220,7 +235,8 @@ public partial class RegisterViewModel : ViewModelBase
                 To = To,
                 Status = StatusFilter,
                 CaseFileId = CaseFileFilter,
-                OverdueOnly = OverdueOnly
+                OverdueOnly = OverdueOnly,
+                OpenOnly = OpenOnly
             });
             var selectedId = SelectedDocument?.Id;
             Documents.Clear();
@@ -247,6 +263,7 @@ public partial class RegisterViewModel : ViewModelBase
         StatusFilter = null;
         CaseFileFilter = null;
         OverdueOnly = false;
+        OpenOnly = false;
         From = new DateTime(_clock.Today.Year, 1, 1);
         To = _clock.Today;
         _loading = false;

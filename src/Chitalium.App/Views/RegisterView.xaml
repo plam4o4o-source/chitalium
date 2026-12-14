@@ -95,6 +95,7 @@
                     <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" ui:Ui.Placeholder="№, кореспондент, относно…" />
                 </StackPanel>
                 <StackPanel VerticalAlignment="Bottom" Orientation="Horizontal" Margin="0,0,0,12">
+                    <CheckBox Content="Само неприключени" IsChecked="{Binding OpenOnly}" Margin="0,0,14,0" VerticalAlignment="Center" />
                     <CheckBox Content="Само просрочени" IsChecked="{Binding OverdueOnly}" Margin="0,0,14,0" VerticalAlignment="Center" />
                     <Button Style="{StaticResource Btn.Ghost}" ui:Ui.Icon="&#xE894;" Content="Изчисти" Command="{Binding ClearFiltersCommand}" />
                 </StackPanel>

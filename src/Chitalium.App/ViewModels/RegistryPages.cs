@@ -255,6 +255,11 @@ public partial class ReceiptsViewModel(IShell shell, ILogger<ReceiptsViewModel> 
     {
         var outgoing = await docs.SearchAsync(new DocumentFilter { Direction = DocumentDirection.Outgoing, Archived = null, Take = 500 });
         DocumentOptions = outgoing.Select(d => new Option<int>(d.Id, $"{d.RegIndex} – {d.Correspondent}")).ToList();
+        if (parameter is ReceiptStatus status)
+        {
+            SearchText = "";
+            StatusFilter = status;
+        }
         await ReloadAsync();
         if (parameter is ReceiptNavigation nav && CanEdit)
         {
@@ -342,7 +347,17 @@ public partial class TasksViewModel(IShell shell, ILogger<TasksViewModel> log, T
             OpenOnly = false;
             await SelectByIdAsync(id);
         }
-        else await ReloadAsync();
+        else
+        {
+            if (parameter is "open")
+            {
+                // От началната страница: същите задачи, които брои картата.
+                SearchText = "";
+                MineOnly = false;
+                OpenOnly = true;
+            }
+            await ReloadAsync();
+        }
     }
 
     protected override async Task<IEnumerable<WorkTask>> LoadAsync() =>

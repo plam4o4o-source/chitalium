@@ -496,7 +496,9 @@ public class HallBooking : Entity
     public bool IsRental => Kind == BookingKind.Rental;
     public double Hours => (End - Start).TotalHours;
     public string HallName => Hall?.Name ?? "";
-    public string TimeText => $"{Start:dd.MM.yyyy HH:mm}–{End:HH:mm}";
+    public string TimeText => End.Date == Start.Date || End == Start.Date.AddDays(1)
+        ? $"{Start:dd.MM.yyyy HH:mm}–{(End.Date == Start.Date ? End.ToString("HH:mm") : "24:00")}"
+        : $"{Start:dd.MM.yyyy HH:mm}–{End:dd.MM HH:mm}";
 }
 
 /// <summary>Положен доброволен труд: кой, кога, колко часа и за какво.</summary>

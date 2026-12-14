@@ -342,4 +342,10 @@ public record DocumentNavigation(DocumentDirection Direction, int DocumentId, bo
 {
     /// <summary>Входящ документ, на който новият изходящ е отговор.</summary>
     public Document? ReplyTo { get; init; }
+
+    /// <summary>Списъкът се показва с подразбиращите се филтри (текущата година), за да съвпада с картата на началната страница.</summary>
+    public bool ResetFilters { get; init; }
+
+    /// <summary>Само неприключени документи.</summary>
+    public bool OpenOnly { get; init; }
 }

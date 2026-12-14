@@ -61,26 +61,29 @@ public partial class DashboardViewModel(IShell shell, ILogger<DashboardViewModel
     private Task RefreshAsync() => RunAsync(async () =>
     {
         var s = await dashboard.GetStatsAsync();
+        // Просрочените се броят от същия списък, който се отваря от картата.
+        var deadlines = await reminders.GetDeadlinesAsync(14);
+        var overdue = deadlines.Count(d => d.IsOverdue);
         Cards.Clear();
-        Cards.Add(new("Входящи", s.IncomingYear, Icons.Mail, "blue", $"{s.IncomingMonth} този месец",
-            () => Shell.NavigateAsync(typeof(RegisterViewModel), DocumentDirection.Incoming)));
-        Cards.Add(new("Изходящи", s.OutgoingYear, Icons.Send, "green", $"{s.OutgoingMonth} този месец",
-            () => Shell.NavigateAsync(typeof(RegisterViewModel), DocumentDirection.Outgoing)));
-        Cards.Add(new("В обработка", s.OpenDocuments, Icons.Sync, "amber", "неприключени документа",
-            () => Shell.NavigateAsync(typeof(RegisterViewModel), DocumentDirection.Incoming)));
-        Cards.Add(new("Просрочени", s.OverdueDocuments + s.OverdueTasks, Icons.Warning, "red", "документа и задачи",
+        Cards.Add(new("Входящи", s.IncomingYear, Icons.Mail, "blue", $"за {clock.Today.Year} г. · {s.IncomingMonth} този месец",
+            () => Shell.NavigateAsync(typeof(RegisterViewModel), new DocumentNavigation(DocumentDirection.Incoming, 0) { ResetFilters = true })));
+        Cards.Add(new("Изходящи", s.OutgoingYear, Icons.Send, "green", $"за {clock.Today.Year} г. · {s.OutgoingMonth} този месец",
+            () => Shell.NavigateAsync(typeof(RegisterViewModel), new DocumentNavigation(DocumentDirection.Outgoing, 0) { ResetFilters = true })));
+        Cards.Add(new("В обработка", s.OpenDocuments, Icons.Sync, "amber", "неприключени входящи документа",
+            () => Shell.NavigateAsync(typeof(RegisterViewModel), new DocumentNavigation(DocumentDirection.Incoming, 0) { ResetFilters = true, OpenOnly = true })));
+        Cards.Add(new("Просрочени", overdue, Icons.Warning, "red", "просрочени срока",
             () => Shell.NavigateAsync(typeof(DeadlinesViewModel), "overdue")));
         Cards.Add(new("Отворени задачи", s.OpenTasks, Icons.CheckList, "purple", "резолюции за изпълнение",
-            () => Shell.NavigateAsync(typeof(TasksViewModel))));
+            () => Shell.NavigateAsync(typeof(TasksViewModel), "open")));
         Cards.Add(new("Чакащи разписки", s.PendingReceipts, Icons.Package, "gray", "невърнати обратни разписки",
-            () => Shell.NavigateAsync(typeof(ReceiptsViewModel))));
+            () => Shell.NavigateAsync(typeof(ReceiptsViewModel), ReceiptStatus.Sent)));
 
         var max = Math.Max(1, s.Monthly.Max(m => Math.Max(m.Incoming, m.Outgoing)));
         Chart.Clear();
         foreach (var m in s.Monthly) Chart.Add(new ChartBar(m.Label, m.Incoming, m.Outgoing, max));
 
         Deadlines.Clear();
-        foreach (var d in (await reminders.GetDeadlinesAsync(14)).Take(7)) Deadlines.Add(d);
+        foreach (var d in deadlines.Take(7)) Deadlines.Add(d);
 
         Recent.Clear();
         foreach (var d in s.Recent) Recent.Add(d);

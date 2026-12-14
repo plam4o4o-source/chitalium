@@ -421,7 +421,7 @@ public class DashboardService(IDbFactory dbFactory, IClock clock)
             yearDocs.Count(d => d.Direction == DocumentDirection.Outgoing),
             yearDocs.Count(d => d.Direction == DocumentDirection.Incoming && d.RegDate >= monthStart),
             yearDocs.Count(d => d.Direction == DocumentDirection.Outgoing && d.RegDate >= monthStart),
-            await db.Documents.CountAsync(d => !d.IsArchived && d.Status != DocumentStatus.Completed),
+            await db.Documents.CountAsync(d => !d.IsArchived && d.Status != DocumentStatus.Completed && d.Direction == DocumentDirection.Incoming),
             await db.Documents.CountAsync(d => !d.IsArchived && d.Status != DocumentStatus.Completed && d.DueDate != null && d.DueDate < today),
             await db.Tasks.CountAsync(t => t.State == TaskState.New || t.State == TaskState.InProgress),
             await db.Tasks.CountAsync(t => (t.State == TaskState.New || t.State == TaskState.InProgress) && t.DueDate != null && t.DueDate < today),

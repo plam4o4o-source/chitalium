@@ -80,7 +80,24 @@ public class HallService(IDbFactory dbFactory, ICurrentUser currentUser, AuditSe
     {
         RequireEdit();
         Normalize(b);
+        // Проверката за заетост и записът са едно цяло – две резервации не могат да заемат едновременно един и същ час.
+        await BookingGate.WaitAsync();
+        try
+        {
+            return await SaveLockedAsync(b);
+        }
+        finally
+        {
+            BookingGate.Release();
+        }
+    }
+
+    private static readonly SemaphoreSlim BookingGate = new(1, 1);
+
+    private async Task<HallBooking> SaveLockedAsync(HallBooking b)
+    {
         await using var db = DbFactory.Create();
+        await using var tx = await db.Database.BeginTransactionAsync();
         var hall = await db.Halls.AsNoTracking().FirstOrDefaultAsync(h => h.Id == b.HallId) ?? throw new ValidationException("Изберете зала.");
         HallBooking? existing = null;
         if (b.Id != 0)
@@ -111,6 +128,7 @@ public class HallService(IDbFactory dbFactory, ICurrentUser currentUser, AuditSe
             entry.Description = CashText(b, hall);
             await db.SaveChangesAsync();
         }
+        await tx.CommitAsync();
         await Audit.LogAsync(existing is null ? "Резервирана зала" : "Променена резервация", "Booking", b.Id, $"{hall.Name}, {b.TimeText}: {b.Title}");
         b.Hall = hall;
         return b;
@@ -123,7 +141,21 @@ public class HallService(IDbFactory dbFactory, ICurrentUser currentUser, AuditSe
     public async Task<(int Created, List<DateTime> Skipped)> RepeatWeeklyAsync(int bookingId, DateTime until)
     {
         RequireEdit();
+        await BookingGate.WaitAsync();
+        try
+        {
+            return await RepeatLockedAsync(bookingId, until);
+        }
+        finally
+        {
+            BookingGate.Release();
+        }
+    }
+
+    private async Task<(int Created, List<DateTime> Skipped)> RepeatLockedAsync(int bookingId, DateTime until)
+    {
         await using var db = DbFactory.Create();
+        await using var tx = await db.Database.BeginTransactionAsync();
         var b = await db.Bookings.AsNoTracking().Include(x => x.Hall).FirstOrDefaultAsync(x => x.Id == bookingId) ?? throw new ValidationException("Резервацията не е намерена.");
         if (until.Date <= b.Start.Date) throw new ValidationException("Изберете крайна дата след датата на резервацията.");
         if (until.Date > b.Start.Date.AddYears(1)) throw new ValidationException("Повторението може да е най-много за една година.");
@@ -145,6 +177,7 @@ public class HallService(IDbFactory dbFactory, ICurrentUser currentUser, AuditSe
             await db.SaveChangesAsync();
             created++;
         }
+        await tx.CommitAsync();
         await Audit.LogAsync("Седмично повторение на резервация", "Booking", bookingId, $"{b.Hall?.Name}: {b.Title} до {until:dd.MM.yyyy} – {created} резервации");
         return (created, skipped);
     }
