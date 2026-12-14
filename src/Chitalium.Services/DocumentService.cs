@@ -109,6 +109,7 @@ public class DocumentService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
         Validate(doc);
         await using var db = dbFactory.Create();
         var e = await db.Documents.FirstAsync(d => d.Id == doc.Id);
+        EnsureNotArchived(e);
         e.Subject = doc.Subject;
         e.DocumentType = doc.DocumentType;
         e.ContactId = doc.ContactId;
@@ -169,10 +170,19 @@ public class DocumentService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
         RequireEdit();
         await using var db = dbFactory.Create();
         var e = await db.Documents.FirstAsync(d => d.Id == id);
+        EnsureNotArchived(e);
         e.Status = status;
         e.UpdatedAt = clock.Now;
         await db.SaveChangesAsync();
         await audit.LogAsync($"Статус: {status.Text()}", "Document", id, e.RegIndex);
+    }
+
+    /// <summary>Архивираният документ е само за четене. За поправка се връща от архива (с отбелязване в дневника).</summary>
+    public static void EnsureNotArchived(Document d)
+    {
+        if (d.IsArchived)
+            throw new ValidationException($"Документ {d.RegIndex} е в архива и не може да се променя. " +
+                                          "Ако е нужна поправка, върнете го от архива („Върни от архива“), променете го и го архивирайте отново.");
     }
 
     /// <summary>Премества документ в електронния архив или го връща от него.</summary>
@@ -324,6 +334,7 @@ public class AttachmentService(IDbFactory dbFactory, IAppPaths paths, ICurrentUs
 
         await using var db = dbFactory.Create();
         var doc = await db.Documents.AsNoTracking().FirstAsync(d => d.Id == documentId);
+        DocumentService.EnsureNotArchived(doc);
         var folder = Path.Combine(doc.Year.ToString(), doc.Direction == DocumentDirection.Incoming ? "VH" : "IZH", doc.Number.ToString("D4"));
         Directory.CreateDirectory(Path.Combine(paths.AttachmentsDir, folder));
 
@@ -366,7 +377,8 @@ public class AttachmentService(IDbFactory dbFactory, IAppPaths paths, ICurrentUs
     {
         if (!currentUser.CanEdit) throw new AccessDeniedException("Нямате права за премахване на файлове.");
         await using var db = dbFactory.Create();
-        var a = await db.Attachments.FirstAsync(x => x.Id == attachmentId);
+        var a = await db.Attachments.Include(x => x.Document).FirstAsync(x => x.Id == attachmentId);
+        if (a.Document is { } owner) DocumentService.EnsureNotArchived(owner);
         db.Attachments.Remove(a);
         await db.SaveChangesAsync();
         var path = GetFullPath(a);

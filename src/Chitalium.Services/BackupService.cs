@@ -38,6 +38,11 @@ public class BackupManifest
 }
 
 /// <summary>Резултат от пробно възстановяване: копието е разопаковано и проверено, без да се променят текущите данни.</summary>
+/// <summary>Заявено възстановяване, което се прилага при следващото стартиране.</summary>
+public record PendingRestore(string Source, DateTime BackupCreatedAt, string RequestedBy, DateTime RequestedAt, int ProcessId);
+
+public record RestoreOutcome(bool Ok, string Message, PendingRestore Request, bool Keep = false);
+
 public record RestoreTestResult(DateTime TestedAt, string BackupFile, DateTime BackupCreatedAt, bool Ok, int Documents, int Attachments,
     int FilesChecked, IReadOnlyList<string> Problems)
 {
@@ -176,6 +181,103 @@ public class BackupService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser c
         return JsonSerializer.Deserialize<BackupManifest>(s) ?? throw new InvalidDataException("Повреден манифест на копието.");
     }
 
+    public const string PendingRestoreZip = "restore-pending.zip";
+    public const string PendingRestoreInfo = "restore-pending.json";
+
+    private string PendingZipPath => Path.Combine(paths.Root, PendingRestoreZip);
+    private string PendingInfoPath => Path.Combine(paths.Root, PendingRestoreInfo);
+
+    /// <summary>
+    /// Заявява възстановяване при следващото стартиране. Копието се проверява веднага (контролна сума и цялост),
+    /// а подмяната става, преди програмата да отвори базата – без фонови задачи (разпознаване на текст,
+    /// обновявания), които да пишат в нея по същото време.
+    /// </summary>
+    public async Task<PendingRestore> ScheduleRestoreAsync(string zipFile)
+    {
+        if (!currentUser.IsAdmin) throw new AccessDeniedException("Само администратор може да възстановява от резервно копие.");
+        var tempDb = Path.Combine(Path.GetTempPath(), $"chitalium-check-{Guid.NewGuid():N}.db");
+        BackupManifest manifest;
+        try
+        {
+            manifest = await ExtractVerifiedAsync(zipFile, tempDb);
+        }
+        finally
+        {
+            TryDelete(tempDb);
+        }
+        var partial = PendingZipPath + ".partial";
+        File.Copy(zipFile, partial, true);
+        File.Move(partial, PendingZipPath, true);
+        var info = new PendingRestore(Path.GetFileName(zipFile), manifest.CreatedAt, currentUser.Name, DateTime.Now, Environment.ProcessId);
+        await File.WriteAllTextAsync(PendingInfoPath, JsonSerializer.Serialize(info));
+        await audit.LogAsync("Заявено възстановяване от резервно копие", "Backup", null, $"{info.Source} (от {manifest.CreatedAt:dd.MM.yyyy HH:mm})");
+        return info;
+    }
+
+    public PendingRestore? ScheduledRestore()
+    {
+        try
+        {
+            return File.Exists(PendingInfoPath) && File.Exists(PendingZipPath)
+                ? JsonSerializer.Deserialize<PendingRestore>(File.ReadAllText(PendingInfoPath))
+                : null;
+        }
+        catch (Exception ex) when (ex is IOException or JsonException)
+        {
+            return null;
+        }
+    }
+
+    public void CancelScheduledRestore()
+    {
+        TryDelete(PendingInfoPath);
+        TryDelete(PendingZipPath);
+    }
+
+    /// <summary>
+    /// Извиква се при стартиране, преди първото отваряне на базата. Изчаква предишния процес да приключи,
+    /// пази копие на текущото състояние и възстановява. Връща null, ако няма заявено възстановяване.
+    /// </summary>
+    public async Task<RestoreOutcome?> ApplyScheduledRestoreAsync(TimeSpan? waitForPrevious = null)
+    {
+        if (ScheduledRestore() is not { } info) return null;
+        try
+        {
+            if (info.ProcessId != Environment.ProcessId && !WaitForExit(info.ProcessId, waitForPrevious ?? TimeSpan.FromSeconds(60)))
+                return new RestoreOutcome(false, "Възстановяването е отложено: предишният прозорец на CHITALIUM още работи. " +
+                                                 "Затворете всички прозорци на програмата и я стартирайте отново.", info, Keep: true);
+            if (File.Exists(dbFactory.DatabaseFile)) await CreateInternalAsync(BackupReasons.PreRestore, false);
+            await RestoreInternalAsync(PendingZipPath);
+            CancelScheduledRestore();
+            return new RestoreOutcome(true, $"Данните са възстановени от копието от {info.BackupCreatedAt:dd.MM.yyyy HH:mm}. " +
+                                            "Състоянието отпреди възстановяването е запазено като копие „Преди възстановяване“.", info);
+        }
+        catch (Exception ex)
+        {
+            log.LogError(ex, "Възстановяването при стартиране е неуспешно");
+            CancelScheduledRestore();
+            return new RestoreOutcome(false, "Възстановяването е неуспешно и текущите данни не са променени: " + ex.Message, info);
+        }
+    }
+
+    private static bool WaitForExit(int pid, TimeSpan timeout)
+    {
+        try
+        {
+            using var p = System.Diagnostics.Process.GetProcessById(pid);
+            if (!p.ProcessName.Contains("Chitalium", StringComparison.OrdinalIgnoreCase)) return true; // номерът е преизползван
+            return p.WaitForExit(timeout);
+        }
+        catch (ArgumentException)
+        {
+            return true; // процесът вече е приключил
+        }
+        catch (InvalidOperationException)
+        {
+            return true;
+        }
+    }
+
     /// <summary>Възстановява базата от копие по заявка на администратор. Преди това пази текущото състояние.</summary>
     public async Task RestoreAsync(string zipFile)
     {
@@ -186,6 +288,92 @@ public class BackupService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser c
         await audit.LogAsync("Възстановяване от резервно копие", "Backup", null, Path.GetFileName(zipFile));
     }
 
+    /// <summary>
+    /// Настройки, които принадлежат на този компютър, а не на данните: откъде се обновява програмата (и ключът за достъп),
+    /// пощата (и паролата) и папката за копие извън компютъра. При възстановяване остават както са – копие от друг
+    /// компютър или от неизвестен източник не може да пренасочи обновяванията или пощата.
+    /// </summary>
+    public static readonly IReadOnlyList<string> LocalSettingPrefixes = ["update.", "mail.", "backup.mirror."];
+
+    /// <summary>Разопакова базата от копието във временен файл и проверява контролната сума и целостта ѝ.</summary>
+    private async Task<BackupManifest> ExtractVerifiedAsync(string zipFile, string tempDb)
+    {
+        var manifest = ReadManifest(zipFile);
+        using (var zip = ZipFile.OpenRead(zipFile))
+        {
+            var dbEntry = zip.GetEntry(DbEntry) ?? throw new InvalidDataException("В копието липсва базата данни.");
+            dbEntry.ExtractToFile(tempDb, true);
+        }
+        if (!string.Equals(await Hashing.Sha256FileAsync(tempDb), manifest.DatabaseSha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Контролната сума на копието не съвпада – архивът е повреден или променен.");
+        var integrity = await CheckIntegrityAsync(tempDb);
+        if (integrity != "ok") throw new InvalidDataException("Базата в копието е повредена: " + integrity);
+        return manifest;
+    }
+
+    private static string LocalFilter(string column) => string.Join(" OR ", LocalSettingPrefixes.Select((_, i) => $"{column} LIKE $p{i}"));
+
+    private static void AddPrefixes(SqliteCommand cmd)
+    {
+        for (var i = 0; i < LocalSettingPrefixes.Count; i++) cmd.Parameters.AddWithValue($"$p{i}", LocalSettingPrefixes[i] + "%");
+    }
+
+    private static async Task<List<(string Key, string? Value)>> ReadLocalSettingsAsync(string dbFile)
+    {
+        var list = new List<(string, string?)>();
+        if (!File.Exists(dbFile)) return list;
+        try
+        {
+            await ReadInto(list, dbFile);
+        }
+        catch (SqliteException)
+        {
+            // нова, празна или повредена база – няма какво да се пренесе
+            list.Clear();
+        }
+        return list;
+    }
+
+    private static async Task ReadInto(List<(string, string?)> list, string dbFile)
+    {
+        await using var con = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = dbFile, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
+        await con.OpenAsync();
+        await using var cmd = con.CreateCommand();
+        cmd.CommandText = $"SELECT Key, Value FROM Settings WHERE {LocalFilter("Key")}";
+        AddPrefixes(cmd);
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync()) list.Add((r.GetString(0), r.IsDBNull(1) ? null : r.GetString(1)));
+    }
+
+    private static async Task WriteLocalSettingsAsync(string dbFile, IReadOnlyList<(string Key, string? Value)> values)
+    {
+        await using var con = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = dbFile, Pooling = false }.ToString());
+        await con.OpenAsync();
+        await using (var check = con.CreateCommand())
+        {
+            check.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'Settings'";
+            if (Convert.ToInt64(await check.ExecuteScalarAsync()) == 0) return;
+        }
+        await using var tx = (SqliteTransaction)await con.BeginTransactionAsync();
+        await using (var del = con.CreateCommand())
+        {
+            del.Transaction = tx;
+            del.CommandText = $"DELETE FROM Settings WHERE {LocalFilter("Key")}";
+            AddPrefixes(del);
+            await del.ExecuteNonQueryAsync();
+        }
+        foreach (var (key, value) in values)
+        {
+            await using var ins = con.CreateCommand();
+            ins.Transaction = tx;
+            ins.CommandText = "INSERT INTO Settings (Key, Value) VALUES ($k, $v)";
+            ins.Parameters.AddWithValue("$k", key);
+            ins.Parameters.AddWithValue("$v", (object?)value ?? DBNull.Value);
+            await ins.ExecuteNonQueryAsync();
+        }
+        await tx.CommitAsync();
+    }
+
     /// <summary>Проверява копието (контролна сума и цялост) и чак тогава заменя базата данни.</summary>
     public async Task RestoreInternalAsync(string zipFile)
     {
@@ -193,16 +381,10 @@ public class BackupService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser c
         var tempDb = Path.Combine(Path.GetTempPath(), $"chitalium-restore-{Guid.NewGuid():N}.db");
         try
         {
-            var manifest = ReadManifest(zipFile);
-            using (var zip = ZipFile.OpenRead(zipFile))
-            {
-                var dbEntry = zip.GetEntry(DbEntry) ?? throw new InvalidDataException("В копието липсва базата данни.");
-                dbEntry.ExtractToFile(tempDb, true);
-            }
-            if (!string.Equals(await Hashing.Sha256FileAsync(tempDb), manifest.DatabaseSha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Контролната сума на копието не съвпада – архивът е повреден или променен.");
-            var integrity = await CheckIntegrityAsync(tempDb);
-            if (integrity != "ok") throw new InvalidDataException("Базата в копието е повредена: " + integrity);
+            var manifest = await ExtractVerifiedAsync(zipFile, tempDb);
+            // Местните настройки на този компютър се пренасят във възстановената база още преди подмяната.
+            var local = await ReadLocalSettingsAsync(dbFactory.DatabaseFile);
+            await WriteLocalSettingsAsync(tempDb, local);
 
             SqliteConnection.ClearAllPools();
             File.Copy(tempDb, dbFactory.DatabaseFile, true);

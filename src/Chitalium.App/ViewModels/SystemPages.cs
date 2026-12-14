@@ -546,11 +546,14 @@ public partial class BackupViewModel(IShell shell, ILogger<BackupViewModel> log,
     private async Task RestoreFromAsync(string file, string when)
     {
         if (DemoBlocked()) return;
-        if (!Dialogs.Confirm($"Текущите данни ще бъдат заменени със състоянието от {when}.\n\nПреди това автоматично ще бъде направено копие на текущото състояние. " +
-                             "След възстановяването програмата ще се рестартира.\n\nПродължавате ли?", "Възстановяване от резервно копие", true, "Възстанови")) return;
-        if (await RunAsync(() => backups.RestoreAsync(file)))
+        if (!Dialogs.Confirm($"Текущите данни ще бъдат заменени със състоянието от {when}.\n\n" +
+                             "Копието се проверява сега, а самото възстановяване става при рестартирането на програмата, преди базата да бъде отворена. " +
+                             "Преди това автоматично ще бъде направено копие на текущото състояние.\n\n" +
+                             "Настройките на този компютър (обновяване, поща, копие извън компютъра) не се променят.\n\nПродължавате ли?",
+                             "Възстановяване от резервно копие", true, "Възстанови")) return;
+        if (await RunAsync(() => backups.ScheduleRestoreAsync(file)))
         {
-            Dialogs.Info("Данните са възстановени успешно. Програмата ще се стартира отново.");
+            Dialogs.Info("Копието е проверено. Програмата ще се затвори и ще стартира отново, за да възстанови данните.");
             if (Environment.ProcessPath is { } exe) Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
             if (Application.Current.MainWindow is Views.MainWindow mw) mw.CloseWithoutPrompt();
             Application.Current.Shutdown();

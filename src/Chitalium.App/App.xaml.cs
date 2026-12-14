@@ -164,6 +164,10 @@ public partial class App : Application
         var updates = sp.GetRequiredService<UpdateManager>();
         var dialogs = sp.GetRequiredService<IDialogService>();
 
+        // 0. Заявено възстановяване от резервно копие – преди базата да бъде отворена от каквото и да е.
+        RestoreOutcome? restored = null;
+        if (!IsDemo) restored = await sp.GetRequiredService<BackupService>().ApplyScheduledRestoreAsync();
+
         // 1. База данни: миграции с резервно копие и автоматично възстановяване при неуспех.
         var rolledBack = false;
         try
@@ -181,6 +185,27 @@ public partial class App : Application
         ThemeManager.Apply(await settings.GetAsync(SettingKeys.Theme, ThemeManager.Light));
         var license = sp.GetRequiredService<LicenseService>().Refresh();
         _log!.LogInformation("Лиценз: {State}", license.State);
+
+        if (restored is { } r)
+        {
+            if (r.Ok)
+            {
+                await sp.GetRequiredService<AuditService>().LogAsync("Възстановяване от резервно копие", "Backup", null,
+                    $"{r.Request.Source} (заявено от {r.Request.RequestedBy} на {r.Request.RequestedAt:dd.MM.yyyy HH:mm})", "Система");
+                dialogs.Info(r.Message, "Възстановяване от резервно копие");
+            }
+            else
+            {
+                if (!r.Keep)
+                    await sp.GetRequiredService<AuditService>().LogAsync("Неуспешно възстановяване от резервно копие", "Backup", null, r.Message, "Система");
+                dialogs.Error(r.Message, "Възстановяване от резервно копие");
+                if (r.Keep)
+                {
+                    Shutdown(3);
+                    return;
+                }
+            }
+        }
 
         // 2. Резултат от обновяване, подготвено при предишното изпълнение.
         var pending = await updates.CompletePendingAsync(rolledBack);
