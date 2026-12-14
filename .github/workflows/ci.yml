@@ -47,14 +47,15 @@ jobs:
           CHITALIUM_SCREENSHOTS: ${{ github.workspace }}/TestResults/screens
         run: dotnet test tests/Chitalium.App.Tests -c Release --no-build --logger "trx;LogFileName=ui.trx" --results-directory TestResults
 
+      # Пазят се само при неуспех – тогава са нужни за разбиране на грешката.
       - name: Резултати от тестовете и снимки на екраните
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@v4
         continue-on-error: true  # изчерпана квота за артефакти не бива да проваля проверката или изданието
         with:
           name: test-results
           path: TestResults
-          retention-days: 7
+          retention-days: 5
           if-no-files-found: ignore
 
   installer:
@@ -166,19 +167,23 @@ jobs:
           Assert-Data 'След деинсталиране'
 
       # Инструментът за издаване на ключове – САМО за издателя, отделно от инсталатора на програмата.
+      # Качват се само за main (след издаване) или при ръчно пускане, за да не се трупат от всяко изпращане.
       - name: CHITALIUM KeyGen
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         run: dotnet publish tools/Chitalium.KeyGen/Chitalium.KeyGen.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o keygen
 
       - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         continue-on-error: true  # изчерпана квота за артефакти не бива да проваля проверката или изданието
         with:
           name: chitalium-keygen
           path: keygen/Chitalium.KeyGen.exe
-          retention-days: 30
+          retention-days: 7
 
       - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         continue-on-error: true  # изчерпана квота за артефакти не бива да проваля проверката или изданието
         with:
           name: chitalium-installer-ci
           path: Releases/*Setup*.exe
-          retention-days: 5
+          retention-days: 3

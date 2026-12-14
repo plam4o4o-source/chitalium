@@ -159,10 +159,5 @@ jobs:
           gh release upload "${{ steps.ver.outputs.tag }}" Releases/SHA256SUMS.txt --clobber --repo $env:RELEASES_REPO
           gh release edit "${{ steps.ver.outputs.tag }}" --notes-file release-notes.md --repo $env:RELEASES_REPO
 
-      - name: Архив на пакетите
-        uses: actions/upload-artifact@v4
-        continue-on-error: true  # изчерпана квота за артефакти не бива да проваля проверката или изданието
-        with:
-          name: chitalium-${{ steps.ver.outputs.version }}
-          path: Releases
-          retention-days: 14
+      # Пакетите не се пазят като артефакт: те вече са публикувани в chitalium-releases,
+      # а копие тук би заемало ~340 MB от платеното място за всяка версия.
