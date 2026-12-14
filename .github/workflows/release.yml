@@ -161,6 +161,8 @@ jobs:
 
       - name: Архив на пакетите
         uses: actions/upload-artifact@v4
+        continue-on-error: true  # изчерпана квота за артефакти не бива да проваля проверката или изданието
         with:
           name: chitalium-${{ steps.ver.outputs.version }}
           path: Releases
+          retention-days: 14

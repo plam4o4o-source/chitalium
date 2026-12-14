@@ -50,9 +50,11 @@ jobs:
       - name: Резултати от тестовете и снимки на екраните
         if: always()
         uses: actions/upload-artifact@v4
+        continue-on-error: true  # изчерпана квота за артефакти не бива да проваля проверката или изданието
         with:
           name: test-results
           path: TestResults
+          retention-days: 7
           if-no-files-found: ignore
 
   installer:
@@ -168,13 +170,15 @@ jobs:
         run: dotnet publish tools/Chitalium.KeyGen/Chitalium.KeyGen.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o keygen
 
       - uses: actions/upload-artifact@v4
+        continue-on-error: true  # изчерпана квота за артефакти не бива да проваля проверката или изданието
         with:
           name: chitalium-keygen
           path: keygen/Chitalium.KeyGen.exe
           retention-days: 30
 
       - uses: actions/upload-artifact@v4
+        continue-on-error: true  # изчерпана квота за артефакти не бива да проваля проверката или изданието
         with:
           name: chitalium-installer-ci
           path: Releases/*Setup*.exe
-          retention-days: 14
+          retention-days: 5
