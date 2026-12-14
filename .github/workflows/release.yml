@@ -34,6 +34,12 @@ jobs:
       VPK_VERSION: 1.2.161
       # Публичното хранилище само за версиите (напр. plam4o4o-source/chitalium-releases) – променлива на хранилището.
       RELEASES_REPO: ${{ vars.RELEASES_REPO }}
+      # Входните данни стигат до скриптовете САМО като променливи на средата ($env:...).
+      # Вмъкнати направо с ${{ }} в скрипта, те стават част от кода му – напр. версия
+      # 'v1.0.0"; Remove-Item ...' би изпълнила команда с достъп до ключа за публикуване.
+      INPUT_TAG: ${{ github.event.inputs.tag }}
+      INPUT_DELTA: ${{ inputs.delta }}
+      REF_NAME: ${{ github.ref_name }}
     steps:
       - name: Проверка на хранилището за версии
         shell: pwsh
@@ -56,17 +62,20 @@ jobs:
         id: ver
         shell: pwsh
         run: |
-          $tag = "${{ github.event.inputs.tag }}"
-          if (-not $tag) { $tag = "${{ github.ref_name }}" }
+          $tag = $env:INPUT_TAG
+          if (-not $tag) { $tag = $env:REF_NAME }
           if ($tag -notmatch '^v(?<v>(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(?<pre>[0-9A-Za-z.-]+))?)$') {
             throw "Тагът '$tag' не е валидна SemVer версия (очаква се vMAJOR.MINOR.PATCH или vMAJOR.MINOR.PATCH-beta.N)."
           }
           $version = $Matches.v
           $channel = if ($Matches.pre) { 'beta' } else { 'stable' }
-          if ($Matches.pre -and $Matches.pre -notmatch '^(beta|rc)') { throw "Предварителните версии трябва да са beta.N или rc.N." }
+          if ($Matches.pre -and $Matches.pre -notmatch '^(beta|rc)(\.\d+)?$') { throw "Предварителните версии трябва да са beta.N или rc.N." }
+          $delta = if ($env:INPUT_DELTA) { $env:INPUT_DELTA } else { 'BestSpeed' }
+          if ($delta -notin @('BestSpeed', 'None')) { throw "Непозната стойност за delta: '$delta'." }
           "tag=$tag"         >> $env:GITHUB_OUTPUT
           "version=$version" >> $env:GITHUB_OUTPUT
           "channel=$channel" >> $env:GITHUB_OUTPUT
+          "delta=$delta"     >> $env:GITHUB_OUTPUT
           Write-Host "Версия $version, канал $channel"
 
       - name: Проверка на лиценза
@@ -85,8 +94,13 @@ jobs:
 
       - name: Бележки към версията от CHANGELOG.md
         shell: pwsh
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          CHANNEL: ${{ steps.ver.outputs.channel }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          DELTA: ${{ steps.ver.outputs.delta }}
         run: |
-          $v = "${{ steps.ver.outputs.version }}"
+          $v = $env:VERSION
           $lines = Get-Content CHANGELOG.md -Encoding UTF8
           $start = ($lines | Select-String -Pattern "^## \[$([regex]::Escape($v))\]" | Select-Object -First 1).LineNumber
           if (-not $start) { throw "В CHANGELOG.md липсва раздел '## [$v]'. Опишете промените преди публикуване." }
@@ -97,7 +111,13 @@ jobs:
           Get-Content release-notes.md
 
       - name: Компилиране
-        run: dotnet build Chitalium.slnx -c Release -p:Version=${{ steps.ver.outputs.version }}
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          CHANNEL: ${{ steps.ver.outputs.channel }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          DELTA: ${{ steps.ver.outputs.delta }}
+        run: dotnet build Chitalium.slnx -c Release "-p:Version=$env:VERSION"
 
       - name: Тестове
         run: |
@@ -105,33 +125,50 @@ jobs:
           dotnet test tests/Chitalium.App.Tests -c Release --no-build
 
       - name: Публикуване на програмата (self-contained, win-x64)
-        run: dotnet publish src/Chitalium.App/Chitalium.App.csproj -c Release -r win-x64 --self-contained true -p:Version=${{ steps.ver.outputs.version }} -o publish
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          CHANNEL: ${{ steps.ver.outputs.channel }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          DELTA: ${{ steps.ver.outputs.delta }}
+        run: dotnet publish src/Chitalium.App/Chitalium.App.csproj -c Release -r win-x64 --self-contained true "-p:Version=$env:VERSION" -o publish
 
       - name: Библиотеки за разпознаване на текст (OCR)
         shell: pwsh
         run: ./tools/build/Add-OcrRuntime.ps1 -PublishDir publish
 
       - name: Инсталиране на Velopack CLI
-        run: dotnet tool install -g vpk --version ${{ env.VPK_VERSION }}
+        shell: pwsh
+        run: dotnet tool install -g vpk --version $env:VPK_VERSION
 
       - name: Изтегляне на предишната версия (за delta пакети)
         shell: pwsh
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          CHANNEL: ${{ steps.ver.outputs.channel }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          DELTA: ${{ steps.ver.outputs.delta }}
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
-          $pre = @(if ("${{ steps.ver.outputs.channel }}" -eq 'beta') { '--pre' })  # празен масив, а не празен аргумент
-          vpk download github --repoUrl "https://github.com/$env:RELEASES_REPO" --channel ${{ steps.ver.outputs.channel }} --token "${{ secrets.RELEASES_TOKEN }}" -o Releases @pre
+          $pre = @(if ($env:CHANNEL -eq 'beta') { '--pre' })  # празен масив, а не празен аргумент
+          vpk download github --repoUrl "https://github.com/$env:RELEASES_REPO" --channel $env:CHANNEL --token $env:RELEASES_TOKEN -o Releases @pre
           if ($LASTEXITCODE -ne 0) { Write-Host "Няма предишна версия в канала – ще се създаде само пълен пакет."; $global:LASTEXITCODE = 0 }
 
       - name: Създаване на инсталатор и пакети за обновяване
         shell: pwsh
         env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          CHANNEL: ${{ steps.ver.outputs.channel }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          DELTA: ${{ steps.ver.outputs.delta }}
           SIGN_PARAMS: ${{ secrets.SIGN_PARAMS }}
         run: |
           $vpkArgs = @(
-            'pack', '--packId', 'Chitalium', '--packVersion', '${{ steps.ver.outputs.version }}',
+            'pack', '--packId', 'Chitalium', '--packVersion', $env:VERSION,
             '--packDir', 'publish', '--mainExe', 'Chitalium.exe', '--packTitle', 'CHITALIUM',
             '--packAuthors', 'Пламен Христов', '--icon', 'src/Chitalium.App/Assets/chitalium.ico',
-            '--channel', '${{ steps.ver.outputs.channel }}', '--releaseNotes', 'release-notes.md', '-o', 'Releases',
-            '--delta', $(if ('${{ inputs.delta }}') { '${{ inputs.delta }}' } else { 'BestSpeed' })
+            '--channel', $env:CHANNEL, '--releaseNotes', 'release-notes.md', '-o', 'Releases',
+            '--delta', $env:DELTA
           )
           # Подписване с Authenticode – само ако е зададен таен ключ SIGN_PARAMS (параметри за signtool).
           if ($env:SIGN_PARAMS) { $vpkArgs += @('--signParams', $env:SIGN_PARAMS) }
@@ -149,15 +186,19 @@ jobs:
       - name: Публикуване в GitHub Releases
         shell: pwsh
         env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          CHANNEL: ${{ steps.ver.outputs.channel }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          DELTA: ${{ steps.ver.outputs.delta }}
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
-          $pre = @(if ("${{ steps.ver.outputs.channel }}" -eq 'beta') { '--pre' })  # празен масив, а не празен аргумент
-          vpk upload github --repoUrl "https://github.com/$env:RELEASES_REPO" --channel ${{ steps.ver.outputs.channel }} `
-            --token "${{ secrets.RELEASES_TOKEN }}" -o Releases --publish --merge `
-            --releaseName "CHITALIUM ${{ steps.ver.outputs.version }}" --tag "${{ steps.ver.outputs.tag }}" @pre
+          $pre = @(if ($env:CHANNEL -eq 'beta') { '--pre' })  # празен масив, а не празен аргумент
+          vpk upload github --repoUrl "https://github.com/$env:RELEASES_REPO" --channel $env:CHANNEL `
+            --token $env:GH_TOKEN -o Releases --publish --merge `
+            --releaseName "CHITALIUM $env:VERSION" --tag $env:TAG @pre
           if ($LASTEXITCODE -ne 0) { throw "vpk upload завърши с грешка." }
-          gh release upload "${{ steps.ver.outputs.tag }}" Releases/SHA256SUMS.txt --clobber --repo $env:RELEASES_REPO
-          gh release edit "${{ steps.ver.outputs.tag }}" --notes-file release-notes.md --repo $env:RELEASES_REPO
+          gh release upload $env:TAG Releases/SHA256SUMS.txt --clobber --repo $env:RELEASES_REPO
+          gh release edit $env:TAG --notes-file release-notes.md --repo $env:RELEASES_REPO
 
       # Пакетите не се пазят като артефакт: те вече са публикувани в chitalium-releases,
       # а копие тук би заемало ~340 MB от платеното място за всяка версия.
