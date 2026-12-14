@@ -149,6 +149,10 @@ public abstract partial class ViewModelBase(IShell shell, ILogger logger) : Obse
             if (success is not null) Shell.Toast(success);
             return true;
         }
+        catch (OperationCanceledException)
+        {
+            // потребителят се е отказал в допълнителен въпрос – без съобщение
+        }
         catch (ValidationException ex)
         {
             Dialogs.Warn(ex.Message, "Проверете данните");
@@ -260,6 +264,13 @@ public static class ThemeManager
         d["Color.Accent"] = c;
         d["Brush.Accent"] = Freeze(new SolidColorBrush(c));
         d["Brush.AccentSoft"] = Freeze(new SolidColorBrush(Blend(c, bg, mix)));
+        if (accent == Accents[0]) return; // основният цвят – стойностите от темата
+        // Останалите цветни елементи (избран раздел в менюто, посочване, заглавни ленти) следват акцента.
+        d["Brush.SidebarActive"] = Freeze(new SolidColorBrush(c));
+        d["Brush.Hover"] = Freeze(new SolidColorBrush(Blend(c, bg, theme == Dark ? 0.16 : 0.07)));
+        var hero = new LinearGradientBrush(c, Blend(c, Colors.Black, theme == Dark ? 0.55 : 0.7), new Point(0, 0), new Point(1, 1));
+        hero.Freeze();
+        d["Brush.Hero"] = hero;
     }
 
     private static SolidColorBrush Freeze(SolidColorBrush b)

@@ -71,7 +71,15 @@ public partial class CashBookViewModel(IShell shell, ILogger<CashBookViewModel> 
     private void Reload()
     {
         if (_loading) return;
-        if (Editing is { Id: 0 }) Editing = null; // ново въвеждане за друг месец/сметка се отказва
+        if (Editing is { Id: 0 })
+        {
+            // ново въвеждане за друг месец/сметка се отказва – но не без потвърждение
+            if (HasUnsavedChanges && !Dialogs.Confirm("Новият запис не е запазен. Да бъде ли отхвърлен?", "Незаписани промени", true, "Отхвърли"))
+            {
+                Editing.Account = Account; // остава в текущата форма; записът се запазва в избраните сметка и дата
+            }
+            else Editing = null;
+        }
         OnPropertyChanged(nameof(IsEditing));
         _ = ReloadAsync();
     }
@@ -170,9 +178,9 @@ public partial class CashBookViewModel(IShell shell, ILogger<CashBookViewModel> 
     public string? EditingNote => Editing switch
     {
         { IsTransfer: true } => "Трансферът между каса и банка не се редактира. Ако е грешен, изтрийте го (изтриват се и двата записа) и въведете нов.",
-        { DuesPaymentId: not null } => "Записът е създаден от плащане на членски внос. Сумата и датата се променят оттам.",
+        { DuesPaymentId: not null } => "Записът е създаден от плащане на членски внос. Сумата, датата, сметката и видът се променят оттам.",
         { DonationId: not null } => "Записът е създаден от дарение. Сумата, датата и сметката се променят от „Дарения“.",
-        { BookingId: not null } => "Записът е създаден от платен наем на зала. Сумата и датата се променят от „Зали и наеми“.",
+        { BookingId: not null } => "Записът е създаден от платен наем на зала. Сумата, датата, сметката и видът се променят от „Зали и наеми“.",
         _ => null
     };
     /// <summary>Записът може да се редактира: месецът не е приключен и не е трансфер.</summary>

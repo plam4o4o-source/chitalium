@@ -72,6 +72,8 @@ public class ChitalishteDocuments(IDbFactory dbFactory, DocumentGenerator genera
         return await generator.WriteAsync(Target($"Удостоверение за дарение {d.Number}-{d.Year} {d.DonorName}"), c);
     }
 
+    private static string Days(int n) => n == 1 ? "1 ден" : $"{n} дни";
+
     /// <summary>Удостоверение за положен доброволен труд (напр. за ученици, кандидатстване, работодател).</summary>
     public async Task<string> VolunteerCertificateAsync(string name, IReadOnlyList<VolunteerWork> work, DateTime from, DateTime to)
     {
@@ -82,12 +84,12 @@ public class ChitalishteDocuments(IDbFactory dbFactory, DocumentGenerator genera
         {
             WordText.Para("УДОСТОВЕРЕНИЕ", bold: true, size: 32, align: JustificationValues.Center, spaceBefore: 400, spaceAfter: 300),
             WordText.Para($"{org.Name}" + (org.Eik.Length > 0 ? $", ЕИК {org.Eik}," : "") + $" удостоверява, че {name} е положил(а) доброволен труд в читалището " +
-                          $"в периода от {from.ToString("dd.MM.yyyy", Bg)} г. до {to.ToString("dd.MM.yyyy", Bg)} г. – общо {hours.ToString("0.##", Bg)} часа в {work.Count} дни, както следва:",
+                          $"в периода от {from.ToString("dd.MM.yyyy", Bg)} г. до {to.ToString("dd.MM.yyyy", Bg)} г. – общо {hours.ToString("0.##", Bg)} часа в {Days(work.Select(w => w.Date).Distinct().Count())}, както следва:",
                 align: JustificationValues.Both, firstLineIndent: true, spaceAfter: 160),
         };
         foreach (var w in work.OrderBy(w => w.Date))
             c.Add(WordText.Para($"{w.Date.ToString("dd.MM.yyyy", Bg)} – {w.Hours.ToString("0.##", Bg)} ч. – {w.Activity}", size: 22, indentLeft: 360));
-        c.Add(WordText.Para("Удостоверението се издава по искане на лицето, за да послужи пред където е необходимо.",
+        c.Add(WordText.Para("Удостоверението се издава по искане на лицето, за да послужи пред когото е необходимо.",
             align: JustificationValues.Both, firstLineIndent: true, spaceBefore: 240));
         c.Add(WordText.Para($"Дата: {clock.Today.ToString("dd.MM.yyyy 'г.'", Bg)}", spaceBefore: 400));
         c.Add(WordText.Para(org.HeadTitle.ToUpperInvariant() + ":  ……………………", bold: true, spaceBefore: 400));

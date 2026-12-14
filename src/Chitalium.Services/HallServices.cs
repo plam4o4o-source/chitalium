@@ -105,7 +105,7 @@ public class HallService(IDbFactory dbFactory, ICurrentUser currentUser, AuditSe
         else db.Bookings.Update(b);
         await db.SaveChangesAsync();
         // Основанието на касовия запис следва наемателя и повода.
-        if (existing?.IsPaid == true && await db.Cash.FirstOrDefaultAsync(e => e.BookingId == b.Id) is { } entry)
+        if (existing?.IsPaid == true && await db.Cash.FirstOrDefaultAsync(e => e.BookingId == b.Id) is { } entry && await cash.CanRewriteAsync(entry))
         {
             entry.Counterparty = b.Organizer;
             entry.Description = CashText(b, hall);
@@ -259,7 +259,7 @@ public class HallService(IDbFactory dbFactory, ICurrentUser currentUser, AuditSe
     }
 }
 
-public sealed record VolunteerTotal(string Name, int Entries, decimal Hours, DateTime First, DateTime Last);
+public sealed record VolunteerTotal(string Name, int Days, decimal Hours, DateTime First, DateTime Last);
 
 /// <summary>Доброволен труд: кой, кога и колко часа е работил за читалището.</summary>
 public class VolunteerService(IDbFactory dbFactory, ICurrentUser currentUser, AuditService audit, IClock clock)
@@ -333,7 +333,7 @@ public class VolunteerService(IDbFactory dbFactory, ICurrentUser currentUser, Au
     {
         var list = await SearchAsync(null, from, to);
         return list.GroupBy(v => v.VolunteerName, StringComparer.CurrentCultureIgnoreCase)
-            .Select(g => new VolunteerTotal(g.First().VolunteerName, g.Count(), g.Sum(v => v.Hours), g.Min(v => v.Date), g.Max(v => v.Date)))
+            .Select(g => new VolunteerTotal(g.First().VolunteerName, g.Select(v => v.Date.Date).Distinct().Count(), g.Sum(v => v.Hours), g.Min(v => v.Date), g.Max(v => v.Date)))
             .OrderByDescending(t => t.Hours).ThenBy(t => t.Name, StringComparer.CurrentCulture).ToList();
     }
 

@@ -63,7 +63,7 @@
                 <DataGrid Grid.Row="2" ItemsSource="{Binding Totals}" SelectedItem="{Binding SelectedTotal}">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Доброволец" Binding="{Binding Name}" Width="2*" ElementStyle="{StaticResource CellBold}" />
-                        <DataGridTextColumn Header="Дни" Binding="{Binding Entries}" Width="55" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Дни" Binding="{Binding Days}" Width="55" ElementStyle="{StaticResource CellText}" />
                         <DataGridTextColumn Header="Часове" Binding="{Binding Hours, StringFormat='0.##'}" Width="70" ElementStyle="{StaticResource CellBold}" />
                         <DataGridTextColumn Header="От" Binding="{Binding First, StringFormat=dd.MM.yyyy}" Width="85" ElementStyle="{StaticResource CellText}" />
                         <DataGridTextColumn Header="До" Binding="{Binding Last, StringFormat=dd.MM.yyyy}" Width="85" ElementStyle="{StaticResource CellText}" />

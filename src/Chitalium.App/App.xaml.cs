@@ -196,6 +196,12 @@ public partial class App : Application
         if (IsDemo)
         {
             // Демонстрация: примерни данни, без обновяване, копия и други фонови задачи.
+            // Примерните данни се въвеждат от името на администратора на временната база
+            // и независимо от лиценза на компютъра (демонстрацията не пипа истинските данни).
+            var demoUser = sp.GetRequiredService<CurrentUser>();
+            demoUser.LicenseAllowsEditing = true;
+            demoUser.User = await sp.GetRequiredService<UserService>().AutoLoginAsync()
+                            ?? throw new InvalidOperationException("Временната база няма администратор.");
             await sp.GetRequiredService<DemoDataService>().SeedAsync();
             await ShowLoginAsync();
             return;
@@ -273,6 +279,7 @@ public partial class App : Application
             sp.GetRequiredService<BackgroundIndexer>().Kick();
         });
         updates.StartPeriodicChecks();
+        StartPeriodicBackups(sp);
 
         // 5. Помощник при първо стартиране – последен, за да не задържа фоновите задачи, докато е отворен.
         await ShowSetupWizardIfNeededAsync();
@@ -335,6 +342,37 @@ public partial class App : Application
         return true;
     }
 
+    private PeriodicTimer? _backupTimer;
+
+    /// <summary>
+    /// Програмата често стои отворена с дни. Затова на всеки два часа се проверява дали е време за
+    /// автоматично копие (по зададения интервал) и копието извън компютъра се допълва.
+    /// </summary>
+    private void StartPeriodicBackups(IServiceProvider sp)
+    {
+        _backupTimer = new PeriodicTimer(TimeSpan.FromHours(2));
+        var timer = _backupTimer;
+        _ = Task.Run(async () =>
+        {
+            while (await timer.WaitForNextTickAsync())
+            {
+                try
+                {
+                    await sp.GetRequiredService<BackupService>().RunAutoBackupIfDueAsync();
+                    await sp.GetRequiredService<BackupMirrorService>().SyncAsync();
+                }
+                catch (MirrorUnavailableException)
+                {
+                    // носителят не е включен – напомнянето се показва при стартиране
+                }
+                catch (Exception ex)
+                {
+                    _log?.LogError(ex, "Периодичното резервно копие е неуспешно");
+                }
+            }
+        });
+    }
+
     /// <summary>
     /// Помощник при първо стартиране – само за нова инсталация. При обновяване от по-стара версия
     /// (вече има данни на читалището или документи) се отбелязва като преминат, без да се показва.
@@ -394,6 +432,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _services?.GetService<UpdateManager>()?.StopPeriodicChecks();
+        _backupTimer?.Dispose();
         _services?.Dispose();
         Log.CloseAndFlush();
         if (_demoDir is not null)

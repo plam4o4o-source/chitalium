@@ -185,6 +185,7 @@ public class NumberingTests
     public async Task Numbering_RestartsEveryCalendarYear()
     {
         using var env = new TestEnvironment();
+        env.Clock.Now = new DateTime(2027, 1, 5, 10, 0, 0);
         var svc = env.Get<DocumentService>();
         await svc.RegisterAsync(env.NewDoc(DocumentDirection.Incoming, date: new DateTime(2026, 12, 30)));
         var last2026 = await svc.RegisterAsync(env.NewDoc(DocumentDirection.Incoming, date: new DateTime(2026, 12, 31)));
@@ -196,6 +197,17 @@ public class NumberingTests
         Assert.Equal("ВХ-0001/02.01.2027 г.", first2027.RegIndex);
         Assert.Equal("ВХ-0002/03.01.2027 г.", second2027.RegIndex);
         Assert.Equal(3, late2026.Number);
+    }
+
+    [Fact]
+    public async Task Registration_RejectsFutureAndOutOfOrderDates()
+    {
+        using var env = new TestEnvironment();
+        var svc = env.Get<DocumentService>();
+        await Assert.ThrowsAsync<ValidationException>(() => svc.RegisterAsync(env.NewDoc(DocumentDirection.Incoming, date: new DateTime(2027, 1, 5))));
+        await svc.RegisterAsync(env.NewDoc(DocumentDirection.Incoming, date: new DateTime(2026, 12, 10)));
+        await Assert.ThrowsAsync<ValidationException>(() => svc.RegisterAsync(env.NewDoc(DocumentDirection.Incoming, date: new DateTime(2026, 12, 9))));
+        await svc.RegisterAsync(env.NewDoc(DocumentDirection.Outgoing, date: new DateTime(2026, 12, 1))); // другият регистър е отделен
     }
 
     [Fact]

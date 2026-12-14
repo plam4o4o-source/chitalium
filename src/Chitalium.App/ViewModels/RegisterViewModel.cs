@@ -294,7 +294,7 @@ public partial class RegisterViewModel : ViewModelBase
         Receipts.Clear();
         foreach (var r in doc.Receipts.OrderByDescending(r => r.SentDate)) Receipts.Add(r);
         History.Clear();
-        foreach (var h in (await _audit.GetAsync(take: 5000)).Where(a => a.EntityType == "Document" && a.EntityId == doc.Id)) History.Add(h);
+        foreach (var h in await _audit.ForEntityAsync("Document", doc.Id)) History.Add(h);
     }
 
     [RelayCommand]

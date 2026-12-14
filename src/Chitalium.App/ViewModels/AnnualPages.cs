@@ -76,6 +76,7 @@ public partial class HallsViewModel(IShell shell, ILogger<HallsViewModel> log, H
     public bool EditingPriceEditable => Editing is { IsPaid: false };
     public bool CanPay => CanEdit && Editing is { Id: > 0, IsPaid: false, Kind: BookingKind.Rental, Price: > 0 } && !HasUnsavedChanges;
     public bool CanCancelPayment => CanEdit && Editing is { Id: > 0, IsPaid: true };
+    public bool ShowPayHint => CanEdit && Editing is { IsPaid: false } && !CanPay;
     public bool CanRepeat => CanEdit && Editing is { Id: > 0 };
     public string PaidText => Editing is { PaidOn: { } p } ? $"Платено на {p:dd.MM.yyyy} г. – приходът е в касовата книга (категория „{HallService.RentCategory}“)." : "";
 
@@ -194,7 +195,7 @@ public partial class HallsViewModel(IShell shell, ILogger<HallsViewModel> log, H
 
     private void RefreshEditor()
     {
-        foreach (var p in new[] { nameof(EditingIsRental), nameof(EditingIsPaid), nameof(EditingPriceEditable), nameof(CanPay), nameof(CanCancelPayment), nameof(CanRepeat), nameof(PaidText) })
+        foreach (var p in new[] { nameof(EditingIsRental), nameof(EditingIsPaid), nameof(EditingPriceEditable), nameof(CanPay), nameof(ShowPayHint), nameof(CanCancelPayment), nameof(CanRepeat), nameof(PaidText) })
             OnPropertyChanged(p);
         UpdatePriceHint();
     }
@@ -210,6 +211,7 @@ public partial class HallsViewModel(IShell shell, ILogger<HallsViewModel> log, H
         if (HallService.TryParseTime(EditTo, out var t)) b.End = d.Date + t;
         UpdatePriceHint();
         OnPropertyChanged(nameof(CanPay));
+        OnPropertyChanged(nameof(ShowPayHint));
     }
 
     private void UpdatePriceHint()
@@ -245,7 +247,12 @@ public partial class HallsViewModel(IShell shell, ILogger<HallsViewModel> log, H
     [RelayCommand]
     private async Task RepeatAsync()
     {
-        if (Editing is not { Id: > 0 } b || RepeatUntil is not { } until) return;
+        if (Editing is not { Id: > 0 } b) return;
+        if (RepeatUntil is not { } until)
+        {
+            Dialogs.Warn("Изберете до коя дата да се повтаря резервацията.");
+            return;
+        }
         if (HasUnsavedChanges)
         {
             Dialogs.Error("Първо запазете промените по резервацията.");
@@ -266,6 +273,11 @@ public partial class HallsViewModel(IShell shell, ILogger<HallsViewModel> log, H
     [RelayCommand]
     private void StartPay()
     {
+        if (HasUnsavedChanges)
+        {
+            Dialogs.Error("Първо запазете промените по резервацията, после отбележете плащането.");
+            return;
+        }
         if (!CanPay) return;
         PayDate = clock.Today;
         PayAccount = CashAccount.Cash;
@@ -279,6 +291,11 @@ public partial class HallsViewModel(IShell shell, ILogger<HallsViewModel> log, H
     private async Task ConfirmPayAsync()
     {
         if (Editing is not { Id: > 0 } b || PayDate is not { } date) return;
+        if (HasUnsavedChanges)
+        {
+            Dialogs.Error("Резервацията е променена след отварянето на плащането. Запазете я и опитайте отново.");
+            return;
+        }
         if (await RunAsync(() => halls.PayAsync(b.Id, date, PayAccount, PayDocument), "Наемът е платен и записан в касовата книга."))
         {
             IsPaying = false;
@@ -354,7 +371,8 @@ public partial class HallsViewModel(IShell shell, ILogger<HallsViewModel> log, H
     private async Task SaveHallAsync()
     {
         if (HallEditing is not { } h) return;
-        if (!Years.TryMoney(HallRateText, out var rate))
+        var rate = 0m;
+        if (!string.IsNullOrWhiteSpace(HallRateText) && !Years.TryMoney(HallRateText, out rate))
         {
             Dialogs.Error("Цената на час е невалидна (напр. 15 или 12,50).");
             return;
@@ -406,13 +424,13 @@ public partial class VolunteersViewModel(IShell shell, ILogger<VolunteersViewMod
     public ObservableCollection<VolunteerTotal> Totals { get; } = [];
 
     [ObservableProperty] private DateTime? _from = new DateTime(clock.Today.Year, 1, 1);
-    [ObservableProperty] private DateTime? _to = new DateTime(clock.Today.Year, 12, 31);
+    [ObservableProperty] private DateTime? _to = clock.Today;
     [ObservableProperty] private string _summaryText = "";
     [ObservableProperty] private string _hoursText = "";
     [ObservableProperty] private VolunteerTotal? _selectedTotal;
 
     private DateTime FromDate => (From ?? new DateTime(clock.Today.Year, 1, 1)).Date;
-    private DateTime ToDate => (To ?? clock.Today).Date;
+    private DateTime ToDate => (To is { } t && t.Date < clock.Today ? t : clock.Today).Date; // трудът не може да е в бъдещето
 
     partial void OnFromChanged(DateTime? value) => _ = ReloadAsync();
     partial void OnToChanged(DateTime? value) => _ = ReloadAsync();
@@ -425,7 +443,7 @@ public partial class VolunteersViewModel(IShell shell, ILogger<VolunteersViewMod
     private void ThisYear()
     {
         From = new DateTime(clock.Today.Year, 1, 1);
-        To = new DateTime(clock.Today.Year, 12, 31);
+        To = clock.Today;
     }
 
     [RelayCommand]
@@ -550,9 +568,20 @@ public partial class NsiReportViewModel(IShell shell, ILogger<NsiReportViewModel
 
     private string ManualSignature() => string.Join("|", ManualValues.Select(v => v.Value.Trim()));
 
+    private int _shownYear;
+
     partial void OnYearChanged(int value)
     {
-        if (!_loading) _ = LoadAsync();
+        if (_loading || value == _shownYear) return;
+        if (HasUnsavedChanges && !Dialogs.Confirm($"Ръчните данни за {_shownYear} г. не са запазени. Да бъдат ли отхвърлени?", "Незаписани промени", true, "Отхвърли"))
+        {
+            _loading = true;
+            Year = _shownYear;
+            _loading = false;
+            return;
+        }
+        IsEditingManual = false;
+        _ = LoadAsync();
     }
 
     public override async Task OnNavigatedToAsync(object? parameter)
@@ -576,6 +605,7 @@ public partial class NsiReportViewModel(IShell shell, ILogger<NsiReportViewModel
             ManualValues.Clear();
             foreach (var f in NsiReportService.ManualFields) ManualValues.Add(new NsiManualValue(f, values.GetValueOrDefault(f.Key) ?? ""));
             _savedManual = ManualSignature();
+            _shownYear = Year;
         }
         catch (Exception ex)
         {

@@ -43,24 +43,18 @@ public class EmailImportService(DocumentService docs, AttachmentService files, C
             : (await contacts.SearchAsync()).FirstOrDefault(c => string.Equals(c.Email?.Trim(), mail.FromAddress, StringComparison.OrdinalIgnoreCase));
 
         var notes = mail.Text.Length > 0 ? Shorten(mail.Text, 1500) : null;
-        var doc = await docs.RegisterAsync(new Document
-        {
-            Direction = DocumentDirection.Incoming,
-            Subject = Shorten(mail.Subject, 500),
-            DocumentType = "Имейл",
-            Correspondent = contact?.Name ?? Shorten(mail.Correspondent, 300),
-            ContactId = contact?.Id,
-            ExternalDate = mail.Date?.Date,
-            DeliveryMethod = DeliveryMethod.Email,
-            Notes = mail.FromAddress.Length > 0 ? $"От: {mail.FromAddress}" + (notes is null ? "" : "\n\n" + notes) : notes
-        });
 
+        // Писмото и файловете от него се подготвят ПРЕДИ регистрацията – повреден прикачен файл
+        // или заключено писмо не бива да оставят регистриран номер без файлове.
         var folder = Path.Combine(Path.GetTempPath(), "chitalium-mail-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try
         {
-            await files.AddAsync(doc.Id, file);
-            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var prepared = new List<string>();
+            var eml = Path.Combine(folder, Path.GetFileName(file));
+            File.Copy(file, eml);
+            prepared.Add(eml);
+            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { eml };
             foreach (var (part, i) in Parts(message).Select((p, i) => (p, i)))
             {
                 var name = FileName(part, i);
@@ -69,14 +63,39 @@ public class EmailImportService(DocumentService docs, AttachmentService files, C
                     target = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(name)} ({n}){Path.GetExtension(name)}");
                 await using (var s = File.Create(target))
                     await part.Content!.DecodeToAsync(s);
-                await files.AddAsync(doc.Id, target);
+                prepared.Add(target);
             }
+
+            var doc = await docs.RegisterAsync(new Document
+            {
+                Direction = DocumentDirection.Incoming,
+                Subject = Shorten(mail.Subject, 500),
+                DocumentType = "Имейл",
+                Correspondent = contact?.Name ?? Shorten(mail.Correspondent, 300),
+                ContactId = contact?.Id,
+                ExternalDate = mail.Date?.Date,
+                DeliveryMethod = DeliveryMethod.Email,
+                Notes = mail.FromAddress.Length > 0 ? $"От: {mail.FromAddress}" + (notes is null ? "" : "\n\n" + notes) : notes
+            });
+            try
+            {
+                foreach (var f in prepared) await files.AddAsync(doc.Id, f);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                throw new ValidationException($"Писмото е регистрирано с № {doc.RegIndex}, но не всички файлове бяха прикачени: {ex.Message}\n" +
+                                              "Не го импортирайте отново – прикачете липсващите файлове към този номер от регистъра.");
+            }
+            return await docs.GetAsync(doc.Id) ?? doc;
+        }
+        catch (IOException ex)
+        {
+            throw new ValidationException("Писмото или файл от него не може да бъде прочетен: " + ex.Message);
         }
         finally
         {
             try { Directory.Delete(folder, true); } catch { /* временни файлове */ }
         }
-        return await docs.GetAsync(doc.Id) ?? doc;
     }
 
     private static MimeMessage Load(string file)

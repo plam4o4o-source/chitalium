@@ -66,6 +66,8 @@ public class EmailSender(SettingsService settings, ISecretProtector protector, A
     /// <summary>Проверява връзката и паролата, без да изпраща писмо.</summary>
     public async Task TestAsync(MailSettings value, CancellationToken ct = default)
     {
+        // Проверката изпраща записаната парола до посочения сървър – само за администратор.
+        if (!currentUser.IsAdmin) throw new AccessDeniedException("Само администратор може да проверява настройките на пощата.");
         using var client = await ConnectAsync(value, ct);
         await client.DisconnectAsync(true, ct);
     }

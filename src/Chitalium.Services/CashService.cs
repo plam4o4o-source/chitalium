@@ -135,7 +135,7 @@ public class CashService(IDbFactory dbFactory, ICurrentUser currentUser, AuditSe
         await using var db = DbFactory.Create();
         var entries = (await db.Cash.AsNoTracking().Include(e => e.Project)
                 .Where(e => e.Account == account && e.Date >= start && e.Date < end).ToListAsync())
-            .OrderBy(e => e.Date).ThenBy(e => e.Id).ToList();
+            .OrderBy(e => e.Date).ThenBy(e => e.Direction).ThenBy(e => e.Id).ToList(); // в рамките на деня приходите са първи
         var balance = opening;
         var n = 0;
         foreach (var e in entries)
@@ -236,12 +236,13 @@ public class CashService(IDbFactory dbFactory, ICurrentUser currentUser, AuditSe
             if (existing.IsLinked)
             {
                 // Сумата, датата и видът се поддържат от плащането/дарението.
-                if (existing.Amount != entry.Amount || existing.Date != entry.Date || existing.Direction != entry.Direction)
+                if (existing.Amount != entry.Amount || existing.Date != entry.Date || existing.Direction != entry.Direction
+                    || existing.Account != entry.Account || !string.Equals(existing.Category, entry.Category, StringComparison.CurrentCultureIgnoreCase))
                     throw new ValidationException(existing.DuesPaymentId is not null
-                        ? "Записът е от членски внос – сумата и датата се променят оттам (анулиране и ново плащане)."
+                        ? "Записът е от членски внос – сумата, датата, сметката и видът се променят оттам (анулиране и ново плащане)."
                         : existing.BookingId is not null
-                            ? "Записът е от наем на зала – сумата и датата се променят от „Зали и наеми“ (анулиране и ново плащане)."
-                            : "Записът е от дарение – сумата и датата се променят от „Дарения“.");
+                            ? "Записът е от наем на зала – сумата, датата, сметката и видът се променят от „Зали и наеми“ (анулиране и ново плащане)."
+                            : "Записът е от дарение – сумата, датата и сметката се променят от „Дарения“.");
             }
             entry.DuesPaymentId = existing.DuesPaymentId;
             entry.DonationId = existing.DonationId;
@@ -329,7 +330,35 @@ public class CashService(IDbFactory dbFactory, ICurrentUser currentUser, AuditSe
     // ---------------------------------------------------------------- свързани записи (членски внос, дарения)
 
     /// <summary>Проверка преди свързан запис (членски внос, дарение): месецът да не е приключен.</summary>
-    internal Task EnsureCanPostAsync(CashAccount account, DateTime date) => EnsureOpenAsync(account, date);
+    internal Task EnsureCanPostAsync(CashAccount account, DateTime date)
+    {
+        if (date == default || date.Year < 2000) throw new ValidationException("Невалидна дата.");
+        if (date.Date > clock.Today) throw new ValidationException("Датата е в бъдещето.");
+        return EnsureOpenAsync(account, date);
+    }
+
+    /// <summary>
+    /// Замяна на свързан запис с нов (или премахване, ако <paramref name="newAccount"/> е null): двата месеца да са отворени
+    /// и касата да не става отрицателна след общия ефект на промяната.
+    /// </summary>
+    internal async Task EnsureCanReplaceAsync(CashEntry? old, CashAccount? newAccount, DateTime newDate, decimal newAmount)
+    {
+        var changes = new List<(CashAccount, DateTime, decimal)>();
+        if (old is not null)
+        {
+            await EnsureOpenAsync(old.Account, old.Date);
+            changes.Add((old.Account, old.Date, -Signed(old)));
+        }
+        if (newAccount is { } acc)
+        {
+            await EnsureCanPostAsync(acc, newDate);
+            changes.Add((acc, newDate.Date, newAmount));
+        }
+        await EnsureCashNotNegativeAsync(changes);
+    }
+
+    /// <summary>Може ли текстът на свързан запис да се обнови (месецът му не е приключен).</summary>
+    internal async Task<bool> CanRewriteAsync(CashEntry e) => !await IsLockedAsync(e.Account, e.Date);
 
     internal async Task EnsureCanRemoveAsync(CashEntry e)
     {

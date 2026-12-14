@@ -127,7 +127,7 @@ public class DemoDataService(SettingsService settings, ContactService contacts, 
         var salon = await halls.SaveHallAsync(new Hall { Name = "Голям салон", Capacity = 180, HourlyRate = 25m });
         var library = await halls.SaveHallAsync(new Hall { Name = "Библиотека", Capacity = 30, HourlyRate = 10m });
         var rehearsal = await halls.SaveHallAsync(new Hall { Name = "Репетиционна", Capacity = 20 });
-        var tuesday = today.AddDays(((int)DayOfWeek.Tuesday - (int)today.DayOfWeek + 7) % 7 + 1);
+        var tuesday = today.AddDays(((int)DayOfWeek.Tuesday - (int)today.DayOfWeek + 6) % 7 + 1); // следващият вторник (не днес)
         var choirBooking = await halls.SaveBookingAsync(new HallBooking { HallId = rehearsal.Id, Start = tuesday.AddHours(18), End = tuesday.AddHours(20), Kind = BookingKind.Internal, Title = "Репетиция на певческата група", Organizer = "Радка Колева" });
         await halls.RepeatWeeklyAsync(choirBooking.Id, tuesday.AddDays(35));
         var party = Day(1, 20);

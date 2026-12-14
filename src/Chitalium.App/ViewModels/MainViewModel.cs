@@ -23,6 +23,9 @@ public partial class NavItem(string title, string icon, Type viewModel, object? 
     public bool HasSection => Section is not null;
 
     [ObservableProperty] private bool _isSelected;
+
+    /// <summary>Препраща състоянието към бутона в менюто (след отказана навигация бутонът може да е останал натиснат).</summary>
+    public void Resync() => OnPropertyChanged(nameof(IsSelected));
 }
 
 public partial class MainViewModel : ObservableObject, IShell
@@ -71,13 +74,14 @@ public partial class MainViewModel : ObservableObject, IShell
             new("Инвентарна книга", Icons.Bank, typeof(InventoryViewModel)),
             new("Справки и отчети", Icons.Report, typeof(ReportsViewModel)),
             new("Отчет към НСИ", Icons.Nsi, typeof(NsiReportViewModel)),
-            new("Потребители и права", Icons.Shield, typeof(UsersViewModel), null, "СИСТЕМА"),
-            new("Резервни копия", Icons.SaveCopy, typeof(BackupViewModel)),
+            new("Резервни копия", Icons.SaveCopy, typeof(BackupViewModel), null, "СИСТЕМА"),
             new("Обновявания", Icons.Sync, typeof(UpdatesViewModel)),
             new("Настройки", Icons.Settings, typeof(SettingsViewModel)),
+            new("Потребители и права", Icons.Shield, typeof(UsersViewModel)),
             new("Лиценз", Icons.Key, typeof(LicenseViewModel)),
         ];
-        if (!user.IsAdmin) NavItems.Remove(NavItems.First(n => n.ViewModel == typeof(UsersViewModel)));
+        _usersItem = NavItems.First(n => n.ViewModel == typeof(UsersViewModel));
+        _usersIndex = NavItems.IndexOf(_usersItem);
 
         _searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
         _searchTimer.Tick += async (_, _) =>
@@ -135,8 +139,23 @@ public partial class MainViewModel : ObservableObject, IShell
 
     public string? UpdateBadge => Updates.Available is { } a ? $"Нова версия {a.Version}" : null;
 
+    private readonly NavItem _usersItem;
+    private readonly int _usersIndex;
+
+    /// <summary>
+    /// „Потребители и права“ се вижда само от администратор. Проверява се при всяко отваряне на главния прозорец,
+    /// защото моделът се създава преди входа и остава същият след смяна на потребителя.
+    /// </summary>
+    private void ApplyUserRights()
+    {
+        var shown = NavItems.Contains(_usersItem);
+        if (User.IsAdmin && !shown) NavItems.Insert(Math.Min(_usersIndex, NavItems.Count), _usersItem);
+        else if (!User.IsAdmin && shown) NavItems.Remove(_usersItem);
+    }
+
     public async Task InitializeAsync()
     {
+        ApplyUserRights();
         Organization = (await OrganizationInfo.LoadAsync(_settings)).Name;
         IsDark = ThemeManager.Current == ThemeManager.Dark;
         await GoAsync(NavItems[0]);
@@ -157,7 +176,11 @@ public partial class MainViewModel : ObservableObject, IShell
         if (CurrentPage is { HasUnsavedChanges: true } &&
             !Dialogs.Confirm("Имате незаписани промени. Да бъдат ли отхвърлени?", "Незаписани промени", danger: true, yes: "Отхвърли"))
         {
-            foreach (var n in NavItems) n.IsSelected = n.ViewModel == CurrentPage.GetType() && SameParameter(n, CurrentPage);
+            foreach (var n in NavItems)
+            {
+                n.IsSelected = n.ViewModel == CurrentPage.GetType() && SameParameter(n, CurrentPage);
+                n.Resync();
+            }
             return;
         }
 
@@ -247,7 +270,7 @@ public partial class MainViewModel : ObservableObject, IShell
         };
         list.AddRange(NavItems.Select(n => new PaletteItem(n.Title, "Отвори раздела", n.Icon, () => GoAsync(n))));
         list.Add(new(IsDark ? "Светла тема" : "Тъмна тема", "Смяна на темата", Icons.Settings, ToggleThemeAsync, "тема тъмна светла dark"));
-        list.Add(new("Провери за обновяване", "Отваря „Обновявания“", Icons.Sync, () => NavigateAsync(typeof(UpdatesViewModel)), "версия update"));
+        list.Add(new("Обновявания", "Отваря „Обновявания“ – проверка за нова версия", Icons.Sync, () => NavigateAsync(typeof(UpdatesViewModel)), "версия update"));
         return list;
     }
 

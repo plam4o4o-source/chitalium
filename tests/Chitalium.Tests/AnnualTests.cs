@@ -152,7 +152,7 @@ public class VolunteerTests
         var totals = await svc.TotalsAsync(new DateTime(2026, 6, 1), new DateTime(2026, 12, 31));
         Assert.Equal(2, totals.Count);
         Assert.Equal(("Иван Петров", 6m), (totals[0].Name, totals[0].Hours));
-        Assert.Equal((3.25m, 2), (totals[1].Hours, totals[1].Entries));
+        Assert.Equal((3.25m, 2), (totals[1].Hours, totals[1].Days));
         Assert.Equal(2, (await svc.ForVolunteerAsync("ПЕТЯ СТОЯНОВА", new DateTime(2026, 1, 1), new DateTime(2026, 12, 31))).Count);
         Assert.Contains("Петя Стоянова", await svc.NamesAsync());
 
@@ -234,5 +234,85 @@ public class NsiReportTests
 
         env.LoginAs(UserRole.Reader);
         await Assert.ThrowsAsync<AccessDeniedException>(() => nsi.SaveManualValuesAsync(2026, new Dictionary<string, string>()));
+    }
+}
+
+public class ReviewFixTests
+{
+    [Fact]
+    public async Task Donation_ReduceAmount_UsesCombinedCheck_AndLinkedEntryKeepsAccount()
+    {
+        using var env = new TestEnvironment();
+        var cash = env.Get<CashService>();
+        var donations = env.Get<DonationService>();
+        var d = await donations.SaveAsync(new Donation { Date = new DateTime(2026, 12, 1), DonorName = "Петя", Amount = 100m });
+        await cash.SaveAsync(new CashEntry { Account = CashAccount.Cash, Date = new DateTime(2026, 12, 5), Direction = CashDirection.Expense, Amount = 60m, Category = "Материали и консумативи", Description = "Хартия" });
+        d.Amount = 80m;
+        await donations.SaveAsync(d); // 80 - 60 = 20 ≥ 0
+        d.Amount = 50m;
+        await Assert.ThrowsAsync<ValidationException>(() => donations.SaveAsync(d)); // 50 - 60 < 0
+
+        var entry = (await cash.MonthAsync(CashAccount.Cash, 2026, 12)).Entries.Single(e => e.DonationId == d.Id);
+        entry.Account = CashAccount.Bank;
+        await Assert.ThrowsAsync<ValidationException>(() => cash.SaveAsync(entry));
+        entry = (await cash.MonthAsync(CashAccount.Cash, 2026, 12)).Entries.Single(e => e.DonationId == d.Id);
+        entry.Category = "Наеми";
+        await Assert.ThrowsAsync<ValidationException>(() => cash.SaveAsync(entry));
+    }
+
+    [Fact]
+    public async Task Donation_RenameInClosedMonth_DoesNotRewriteBook_AndIdChecksType()
+    {
+        using var env = new TestEnvironment();
+        var cash = env.Get<CashService>();
+        var donations = env.Get<DonationService>();
+        var d = await donations.SaveAsync(new Donation { Date = new DateTime(2026, 11, 3), DonorName = "Петя", Amount = 10m });
+        await cash.CloseMonthAsync(CashAccount.Cash, 2026, 11);
+        d.DonorName = "Петя Стоянова";
+        await donations.SaveAsync(d);
+        Assert.Equal("Петя", (await cash.MonthAsync(CashAccount.Cash, 2026, 11)).Entries.Single().Counterparty);
+
+        await Assert.ThrowsAsync<ValidationException>(() => donations.SaveAsync(new Donation { Date = new DateTime(2026, 12, 1), DonorName = "Фирма", DonorType = DonorType.Company, DonorId = "12345678901", Amount = 5m }));
+        await Assert.ThrowsAsync<ValidationException>(() => donations.SaveAsync(new Donation { Date = new DateTime(2026, 12, 1), DonorName = "Лице", DonorId = "123456789", Amount = 5m }));
+        await donations.SaveAsync(new Donation { Date = new DateTime(2026, 12, 1), DonorName = "Лице", DonorId = "8001010000", Amount = 5m });
+    }
+
+    [Fact]
+    public async Task CashMonth_ListsIncomeBeforeExpenseWithinDay()
+    {
+        using var env = new TestEnvironment();
+        var cash = env.Get<CashService>();
+        await cash.SetOpeningBalanceAsync(CashAccount.Cash, 10m);
+        var day = new DateTime(2026, 12, 2);
+        // разходът е въведен първи, но приходът от същия ден го покрива
+        await cash.SaveAsync(new CashEntry { Account = CashAccount.Cash, Date = day, Direction = CashDirection.Income, Amount = 50m, Category = "Наеми", Description = "Наем" });
+        await cash.SaveAsync(new CashEntry { Account = CashAccount.Cash, Date = day, Direction = CashDirection.Expense, Amount = 40m, Category = "Материали и консумативи", Description = "Хартия" });
+        var m = await cash.MonthAsync(CashAccount.Cash, 2026, 12);
+        Assert.All(m.Entries, e => Assert.True(e.Balance >= 0));
+        Assert.Equal(CashDirection.Income, m.Entries[0].Direction);
+    }
+
+    [Fact]
+    public async Task LinkedPayment_RejectsAncientDate()
+    {
+        using var env = new TestEnvironment();
+        var halls = env.Get<HallService>();
+        var h = await halls.SaveHallAsync(new Hall { Name = "Салон" });
+        var b = await halls.SaveBookingAsync(new HallBooking { HallId = h.Id, Start = new DateTime(2026, 12, 1, 10, 0, 0), End = new DateTime(2026, 12, 1, 11, 0, 0), Kind = BookingKind.Rental, Title = "X", Organizer = "Y", Price = 5m });
+        await Assert.ThrowsAsync<ValidationException>(() => halls.PayAsync(b.Id, new DateTime(1990, 1, 1), CashAccount.Cash, null));
+    }
+}
+
+public class AuditHashTests
+{
+    [Fact]
+    public async Task Chain_VerifiesWithLocalClock()
+    {
+        using var env = new TestEnvironment();
+        env.Clock.Now = DateTime.SpecifyKind(new DateTime(2026, 12, 12, 10, 0, 0), DateTimeKind.Local); // както SystemClock
+        var audit = env.Get<AuditService>();
+        await audit.LogAsync("Тест 1");
+        await audit.LogAsync("Тест 2");
+        Assert.Null(await audit.VerifyChainAsync());
     }
 }

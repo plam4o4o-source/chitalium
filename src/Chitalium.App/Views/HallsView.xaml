@@ -216,7 +216,7 @@
                                 <Button Style="{StaticResource Btn.Success}" ui:Ui.Icon="&#xE8C7;" Content="Плати наема" Command="{Binding StartPayCommand}" HorizontalAlignment="Left"
                                         Visibility="{Binding CanPay, Converter={StaticResource BoolToVis}}" Margin="0,4,0,0" />
                                 <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Text="Запазете резервацията с цена, за да отбележите плащането."
-                                           Visibility="{Binding EditingIsPaid, Converter={StaticResource InvBoolToVis}}" Margin="0,4,0,0" />
+                                           Visibility="{Binding ShowPayHint, Converter={StaticResource BoolToVis}}" Margin="0,4,0,0" />
                                 <Border Background="{DynamicResource Brush.AccentSoft}" CornerRadius="8" Padding="12" Margin="0,8,0,0"
                                         Visibility="{Binding IsPaying, Converter={StaticResource BoolToVis}}">
                                     <StackPanel>

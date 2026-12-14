@@ -114,7 +114,16 @@ public class UpdateManager(IUpdateBackend backend, SettingsService settings, ISe
         if (release is null || !release.CanInstall) return false;
         if (State == UpdateState.ReadyToInstall) return true;
         await _gate.WaitAsync(ct);
-        var s = await GetSettingsAsync();
+        UpdateSettings s;
+        try
+        {
+            s = await GetSettingsAsync();
+        }
+        catch
+        {
+            _gate.Release(); // иначе обновяването остава заключено до рестарт
+            throw;
+        }
         try
         {
             Progress = 0;
@@ -167,7 +176,16 @@ public class UpdateManager(IUpdateBackend backend, SettingsService settings, ISe
         if (!await canCloseSafely()) return (false, "Има незавършена работа. Запишете я и опитайте отново.");
 
         await _gate.WaitAsync();
-        var s = await GetSettingsAsync();
+        UpdateSettings s;
+        try
+        {
+            s = await GetSettingsAsync();
+        }
+        catch
+        {
+            _gate.Release(); // иначе обновяването остава заключено до рестарт
+            throw;
+        }
         try
         {
             SetState(UpdateState.Installing);

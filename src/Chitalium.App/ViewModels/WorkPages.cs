@@ -205,6 +205,7 @@ public partial class GeneratorViewModel(IShell shell, ILogger<GeneratorViewModel
         await RunAsync(async () =>
         {
             var values = Fields.ToDictionary(f => f.Field.Key, f => f.Value);
+            DocumentGenerator.Validate(template, values);
             string? index = null;
             Document? registered = null;
             if (RegisterAsOutgoing && CanEdit)
@@ -223,7 +224,18 @@ public partial class GeneratorViewModel(IShell shell, ILogger<GeneratorViewModel
                 index = registered.RegIndex;
             }
 
-            var file = await generator.GenerateAsync(template, values, index);
+            string file;
+            try
+            {
+                file = await generator.GenerateAsync(template, values, index);
+            }
+            catch (Exception ex) when (registered is not null)
+            {
+                LoadRecent();
+                throw new ValidationException($"Документът е регистриран с № {registered.RegIndex}, но файлът не беше създаден: {ErrorText.Describe(ex)}\n\n" +
+                                              "Не генерирайте отново (ще се вземе нов номер) – поправете причината и прикачете файла към № " +
+                                              $"{registered.RegIndex} от регистъра.");
+            }
             var target = registered ?? LinkedDocument;
             if (target is not null && CanEdit) await files.AddAsync(target.Id, file);
             LoadRecent();
@@ -306,8 +318,9 @@ public partial class ArchiveViewModel(IShell shell, ILogger<ArchiveViewModel> lo
                 var n = y.Count(d => d.Direction == dir);
                 if (n > 0) yn.Children.Add(new ArchiveNode(dir == DocumentDirection.Incoming ? "Входяща кореспонденция" : "Изходяща кореспонденция", y.Key, dir) { Count = n });
             }
-            foreach (var cf in y.Where(d => d.CaseFile is not null).GroupBy(d => d.CaseFile!).OrderBy(g => g.Key.Index))
-                yn.Children.Add(new ArchiveNode($"Дело {cf.Key.Display}", y.Key, null, cf.Key.Id) { Count = cf.Count() });
+            // По идентификатор: всеки ред от базата идва със свой обект на делото.
+            foreach (var cf in y.Where(d => d.CaseFile is not null).GroupBy(d => d.CaseFileId).OrderBy(g => g.First().CaseFile!.Index))
+                yn.Children.Add(new ArchiveNode($"Дело {cf.First().CaseFile!.Display}", y.Key, null, cf.Key) { Count = cf.Count() });
             root.Children.Add(yn);
         }
         Tree.Add(root);

@@ -202,6 +202,7 @@ public record DeadlineItem(DeadlineKind Kind, int RefId, string Title, string? D
     public bool IsOverdue => DaysLeft < 0;
     public string DaysText => DaysLeft switch
     {
+        -1 => "просрочено с 1 ден",
         < 0 => $"просрочено с {-DaysLeft} дни",
         0 => "днес",
         1 => "утре",

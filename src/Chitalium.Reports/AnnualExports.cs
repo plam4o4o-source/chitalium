@@ -69,7 +69,7 @@ public static class AnnualExports
         {
             r++;
             ws.Cell(r, 1).Value = t.Name;
-            ws.Cell(r, 2).Value = t.Entries;
+            ws.Cell(r, 2).Value = t.Days;
             ws.Cell(r, 3).Value = t.Hours;
             ws.Cell(r, 4).Value = t.First;
             ws.Cell(r, 5).Value = t.Last;

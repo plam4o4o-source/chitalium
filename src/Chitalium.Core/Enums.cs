@@ -184,7 +184,7 @@ public static class EnumText
     {
         UserRole.Administrator => "Администратор",
         UserRole.Clerk => "Деловодител",
-        _ => "Читател (само преглед)"
+        _ => "Наблюдател (само преглед)"
     };
 
     public static string Text(this UpdateChannel v) => v == UpdateChannel.Stable ? "Стабилен (stable)" : "Тестов (beta)";

@@ -102,6 +102,9 @@ public class InventoryService(IDbFactory dbFactory, ICurrentUser currentUser, Au
         }
 
         await using var db = DbFactory.Create();
+        if (item.Id != 0 && await db.Inventory.AsNoTracking().Where(i => i.Id == item.Id).Select(i => i.Status).FirstOrDefaultAsync() == InventoryStatus.WrittenOff
+            && item.Status != InventoryStatus.WrittenOff)
+            throw new ValidationException("Активът е бракуван. Връщането в употреба е само от администратор с бутона „Отмени бракуването“.");
         if (item.InventoryNumber.Length == 0) item.InventoryNumber = await NextNumberAsync();
         if (await db.Inventory.AnyAsync(i => i.InventoryNumber == item.InventoryNumber && i.Id != item.Id))
             throw new ValidationException($"Инвентарен номер {item.InventoryNumber} вече е използван.");

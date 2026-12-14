@@ -75,7 +75,15 @@ public class DocumentService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
             var now = clock.Now;
             if (doc.RegDate == default) doc.RegDate = now.Date;
             doc.RegDate = doc.RegDate.Date;
+            // Номерата вървят по дата: без бъдещи дати (започват брояча на следващата година)
+            // и без дата преди последния регистриран документ в същия регистър.
+            if (doc.RegDate > now.Date) throw new ValidationException("Датата на регистрация е в бъдещето.");
             doc.Year = doc.RegDate.Year;
+            var lastDate = await db.Documents.Where(d => d.Direction == doc.Direction && d.Year == doc.Year)
+                .OrderByDescending(d => d.Number).Select(d => (DateTime?)d.RegDate).FirstOrDefaultAsync();
+            if (lastDate is { } last && doc.RegDate < last.Date)
+                throw new ValidationException($"Последният документ в регистъра е от {last:dd.MM.yyyy} г. Номерата вървят по дата – " +
+                                              "регистрирайте документа с тази или по-късна дата (датата на подателя се вписва в „от дата“).");
             doc.Number = await NumberingService.NextAsync(db, doc.Direction, doc.Year);
             doc.RegIndex = RegistryIndex.Format(doc.Direction, doc.Number, doc.RegDate);
             doc.CreatedAt = doc.UpdatedAt = now;

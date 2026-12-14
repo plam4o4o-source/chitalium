@@ -119,14 +119,18 @@ public class BackupMirrorService(BackupService backups, SettingsService settings
             copied++;
         }
 
-        // Старите автоматични копия в огледалото се премахват; ръчните – никога.
+        // Старите автоматични копия в огледалото се премахват; ръчните – никога. Решението се взима по копията
+        // в самото огледало (най-новите „keep“ остават), а не по локалния списък – иначе при празна или повредена
+        // локална папка (нов компютър, вирус) синхронизацията би изтрила и копията на USB паметта.
         var removed = 0;
         var wantedNames = wanted.Select(w => w.FileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var f in Directory.EnumerateFiles(targetBackups, "chitalium-*.zip"))
+        var mirrorAuto = Directory.EnumerateFiles(targetBackups, "chitalium-*.zip")
+            .Where(f => !Path.GetFileName(f).Contains("-" + BackupReasons.Manual, StringComparison.OrdinalIgnoreCase))
+            .Select(f => new FileInfo(f)).OrderByDescending(f => f.LastWriteTimeUtc).ToList();
+        foreach (var f in mirrorAuto.Skip(Math.Max(keep, 1)))
         {
-            var name = Path.GetFileName(f);
-            if (wantedNames.Contains(name) || name.Contains("-" + BackupReasons.Manual, StringComparison.OrdinalIgnoreCase)) continue;
-            File.Delete(f);
+            if (wantedNames.Contains(f.Name)) continue;
+            f.Delete();
             removed++;
         }
 
@@ -137,7 +141,9 @@ public class BackupMirrorService(BackupService backups, SettingsService settings
             {
                 ct.ThrowIfCancellationRequested();
                 var dest = Path.Combine(targetFiles, Path.GetRelativePath(paths.AttachmentsDir, f));
-                if (File.Exists(dest) && new FileInfo(dest).Length == new FileInfo(f).Length) continue;
+                // Прикачените файлове не се променят след записа – вече копираният не се презаписва
+                // (повреден или шифрован от вирус локален файл не бива да замени здравото копие).
+                if (File.Exists(dest)) continue;
                 Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
                 CopyVerified(f, dest);
                 files++;
@@ -148,7 +154,7 @@ public class BackupMirrorService(BackupService backups, SettingsService settings
             "Копие на данните на CHITALIUM.\r\n\r\n" +
             "Backups – резервни копия на базата данни (.zip). Възстановяване: CHITALIUM → Резервни копия → Възстанови от файл.\r\n" +
             "Attachments – сканираните и прикачените файлове. При възстановяване на нов компютър копирайте папката в\r\n" +
-            "%LOCALAPPDATA%\\Chitalium\\Attachments или възстановете ръчно създадено копие „с прикачените файлове“.\r\n");
+            $"{paths.AttachmentsDir} (при затворена програма) или възстановете ръчно създадено копие „с прикачените файлове“.\r\n");
         return new MirrorResult(copied, files, removed, target);
     }
 

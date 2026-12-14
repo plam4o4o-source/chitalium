@@ -231,6 +231,10 @@ public sealed class LicenseService(
             try
             {
                 var lic = Check(data.Key, now);
+                // Ключ със срок не се удължава с връщане на датата назад; безсрочният не се засяга.
+                if (clockMovedBack && lic.ExpiresOn is not null)
+                    return new LicenseStatus(LicenseState.LicenseExpired, _installationCode, lic, 0, null,
+                        "Системната дата на компютъра е по-ранна от датата на последното използване. Проверете датата и часа в Windows.");
                 return new LicenseStatus(LicenseState.Activated, _installationCode, lic, 0, null, null);
             }
             catch (ValidationException ex) when (TryReadExpired(data.Key) is { } expired)

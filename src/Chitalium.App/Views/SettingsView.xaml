@@ -151,7 +151,7 @@
                             <TextBlock Text="Външен вид" Style="{StaticResource H2}" Margin="10,0,0,0" />
                         </StackPanel>
                         <TextBlock Text="Изборът се запазва за този компютър." Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8" />
-                        <CheckBox Style="{StaticResource Toggle}" Content="Тъмна тема (Dark Premium)" IsChecked="{Binding IsDark}" />
+                        <CheckBox Style="{StaticResource Toggle}" Content="Тъмна тема" IsChecked="{Binding IsDark}" />
                         <TextBlock Text="Цвят на акцента" Style="{StaticResource Label}" />
                         <ListBox ItemsSource="{Binding Accents}" SelectedItem="{Binding Accent}" BorderThickness="0" Background="Transparent"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Цвят на акцента">

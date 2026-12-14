@@ -418,6 +418,7 @@ public partial class BackupViewModel(IShell shell, ILogger<BackupViewModel> log,
     [RelayCommand]
     private async Task SaveMirrorAsync()
     {
+        if (DemoBlocked()) return;
         if (!IsAdmin)
         {
             Dialogs.Warn("Само администратор може да променя настройките за резервни копия.");
@@ -438,6 +439,7 @@ public partial class BackupViewModel(IShell shell, ILogger<BackupViewModel> log,
     [RelayCommand]
     private async Task SyncMirrorAsync()
     {
+        if (DemoBlocked()) return;
         MirrorResult? r = null;
         try
         {
@@ -533,8 +535,17 @@ public partial class BackupViewModel(IShell shell, ILogger<BackupViewModel> log,
         await RestoreFromAsync(file, m.CreatedAt.ToString("dd.MM.yyyy HH:mm"));
     }
 
+    /// <summary>В демонстрацията копие на USB или възстановяване биха засегнали истински носител/данни.</summary>
+    private bool DemoBlocked()
+    {
+        if (!App.IsDemo) return false;
+        Dialogs.Info("В демонстрацията възстановяването и копието извън компютъра са изключени, за да не се засегнат истинските ви данни и носители.");
+        return true;
+    }
+
     private async Task RestoreFromAsync(string file, string when)
     {
+        if (DemoBlocked()) return;
         if (!Dialogs.Confirm($"Текущите данни ще бъдат заменени със състоянието от {when}.\n\nПреди това автоматично ще бъде направено копие на текущото състояние. " +
                              "След възстановяването програмата ще се рестартира.\n\nПродължавате ли?", "Възстановяване от резервно копие", true, "Възстанови")) return;
         if (await RunAsync(() => backups.RestoreAsync(file)))

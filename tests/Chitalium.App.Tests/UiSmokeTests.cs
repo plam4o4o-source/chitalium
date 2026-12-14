@@ -100,8 +100,12 @@ public class UiSmokeTests
                 await sp.GetRequiredService<DatabaseInitializer>().InitializeAsync();
                 var users = sp.GetRequiredService<UserService>();
                 await users.EnsureDefaultAdminAsync();
+                // Както при истинско стартиране: главният модел се създава преди входа.
+                _ = sp.GetRequiredService<MainViewModel>();
                 sp.GetRequiredService<CurrentUser>().User = (await users.GetAllAsync()).First(u => u.Role == UserRole.Administrator);
                 await SeedAsync(sp);
+                Step("демонстрационни данни");
+                await sp.GetRequiredService<DemoDataService>().SeedAsync();
 
                 foreach (var theme in new[] { ThemeManager.Light, ThemeManager.Dark })
                 {
@@ -111,6 +115,9 @@ public class UiSmokeTests
                     var window = new MainWindow(main) { Left = 0, Top = 0, Width = 1366, Height = 768, ShowActivated = false, ShowInTaskbar = false };
                     app.MainWindow = window;
                     window.Show();
+                    await Pump();
+                    if (!main.NavItems.Any(n => n.ViewModel == typeof(UsersViewModel)))
+                        lock (errors) errors.Add($"[{theme}] „Потребители и права“ липсва в менюто на администратора");
                     foreach (var nav in main.NavItems.ToList())
                     {
                         Step($"{theme}/{nav.Title}");
@@ -119,6 +126,21 @@ public class UiSmokeTests
                         await Task.Delay(500);
                         Screenshot(window, $"{theme}-{main.NavItems.IndexOf(nav):00}");
                         Check(errors, bindingErrors, dialogs, $"{theme}/{nav.Title}");
+
+                        // Избор на първия запис от списъка (редакторът на съществуващ запис).
+                        var page = main.CurrentPage!;
+                        if (page.GetType().GetProperty("Items")?.GetValue(page) is System.Collections.IList { Count: > 0 } items
+                            && page.GetType().GetProperty("Selected") is { CanWrite: true } selected)
+                        {
+                            Step($"{theme}/{nav.Title}/избран запис");
+                            selected.SetValue(page, items[0]);
+                            await Pump();
+                            Check(errors, bindingErrors, dialogs, $"{theme}/{nav.Title}/избран запис");
+                            if (page.GetType().GetProperty("HasUnsavedChanges")?.GetValue(page) is true)
+                                lock (errors) errors.Add($"[{theme}/{nav.Title}] току-що избран запис се отчита като променен");
+                            if (page.GetType().GetProperty("CancelCommand")?.GetValue(page) is IRelayCommand cancelSel) cancelSel.Execute(null);
+                            await Pump();
+                        }
 
                         // Отваряне на редактора (нов запис) и затварянето му без промени.
                         if (main.CurrentPage?.GetType().GetProperty("NewCommand")?.GetValue(main.CurrentPage) is IRelayCommand create && create.CanExecute(null))

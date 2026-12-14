@@ -63,12 +63,20 @@ public class DocumentGenerator(SettingsService settings, IAppPaths paths, IClock
         ], "Днес, {when}, се проведе {meeting}.\n\nПРИСЪСТВАХА:\n{present}\n\nДНЕВЕН РЕД:\n{agenda}\n\nРАЗИСКВАНИЯ И РЕШЕНИЯ:\n{decisions}\n\nПротоколчик: ………………………", false),
     ];
 
+    /// <summary>Проверка преди регистрация на изходящ номер – за да не се хаби номер при непопълнена форма.</summary>
+    public static void Validate(DocumentTemplate template, IReadOnlyDictionary<string, string> values)
+    {
+        var missing = template.Fields.FirstOrDefault(f => f.Default.Length == 0 && string.IsNullOrWhiteSpace(values.GetValueOrDefault(f.Key)));
+        if (missing is not null) throw new ValidationException($"Попълнете полето „{missing.Label}“.");
+        if (template.SourceFile is { } src && !File.Exists(src))
+            throw new ValidationException($"Файлът на шаблона „{template.Name}“ липсва: {src}");
+    }
+
     /// <summary>Попълва шаблона и записва документа. Връща пътя до създадения файл.</summary>
     public async Task<string> GenerateAsync(DocumentTemplate template, IReadOnlyDictionary<string, string> values, string? regIndex, string? targetFile = null)
     {
         var org = await OrganizationInfo.LoadAsync(settings);
-        var missing = template.Fields.FirstOrDefault(f => f.Default.Length == 0 && string.IsNullOrWhiteSpace(values.GetValueOrDefault(f.Key)));
-        if (missing is not null) throw new ValidationException($"Попълнете полето „{missing.Label}“.");
+        Validate(template, values);
 
         if (template.SourceFile is not null) return FromWord(template, values, regIndex, targetFile, org);
 

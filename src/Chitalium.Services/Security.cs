@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Chitalium.Core;
@@ -100,8 +101,18 @@ public class AuditService(IDbFactory dbFactory, ICurrentUser currentUser, IClock
         }
     }
 
-    public static string ComputeHash(AuditEntry e) => Hashing.Sha256Hex(
-        $"{e.PrevHash}|{e.Timestamp:O}|{e.UserName}|{e.Action}|{e.EntityType}|{e.EntityId}|{e.Details}");
+    /// <summary>
+    /// Хешът използва времето без часова зона: SQLite връща датата без вид (Unspecified),
+    /// а при записа тя е местна – форматът „O“ би дал различен текст и фалшива „намеса“.
+    /// </summary>
+    public static string ComputeHash(AuditEntry e) => Hash(e, e.Timestamp.ToString("yyyy-MM-dd'T'HH:mm:ss.fffffff", CultureInfo.InvariantCulture));
+
+    /// <summary>Хешът на записите отпреди 2.0.1 (време във формат „O“ с местното отместване).</summary>
+    private static string LegacyHash(AuditEntry e) =>
+        Hash(e, DateTime.SpecifyKind(e.Timestamp, DateTimeKind.Local).ToString("O", CultureInfo.InvariantCulture));
+
+    private static string Hash(AuditEntry e, string time) => Hashing.Sha256Hex(
+        $"{e.PrevHash}|{time}|{e.UserName}|{e.Action}|{e.EntityType}|{e.EntityId}|{e.Details}");
 
     public async Task<List<AuditEntry>> GetAsync(DateTime? from = null, DateTime? to = null, string? text = null, int take = 1000)
     {
@@ -118,6 +129,13 @@ public class AuditService(IDbFactory dbFactory, ICurrentUser currentUser, IClock
         return list;
     }
 
+    /// <summary>Цялата история на един запис (напр. документ), най-новите първи.</summary>
+    public async Task<List<AuditEntry>> ForEntityAsync(string entityType, int entityId)
+    {
+        await using var db = dbFactory.Create();
+        return await db.Audit.AsNoTracking().Where(a => a.EntityType == entityType && a.EntityId == entityId).OrderByDescending(a => a.Id).ToListAsync();
+    }
+
     /// <summary>Проверява веригата от хешове. Връща идентификатора на първия повреден запис или null.</summary>
     public async Task<int?> VerifyChainAsync()
     {
@@ -125,7 +143,7 @@ public class AuditService(IDbFactory dbFactory, ICurrentUser currentUser, IClock
         var prev = "";
         await foreach (var e in db.Audit.AsNoTracking().OrderBy(a => a.Id).AsAsyncEnumerable())
         {
-            if (e.PrevHash != prev || e.Hash != ComputeHash(e)) return e.Id;
+            if (e.PrevHash != prev || (e.Hash != ComputeHash(e) && e.Hash != LegacyHash(e))) return e.Id;
             prev = e.Hash;
         }
         return null;

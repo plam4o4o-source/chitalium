@@ -240,7 +240,8 @@
 
                                 <Grid Margin="0,14,0,4">
                                     <TextBlock Text="Решения" Style="{StaticResource H2}" FontSize="14" Margin="0" VerticalAlignment="Center" />
-                                    <Button HorizontalAlignment="Right" ui:Ui.Icon="&#xE710;" Content="Добави решение" Command="{Binding AddDecisionCommand}" Margin="0" />
+                                    <Button HorizontalAlignment="Right" ui:Ui.Icon="&#xE710;" Content="Добави решение" Command="{Binding AddDecisionCommand}" Margin="0"
+                                            Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" />
                                 </Grid>
                                 <TextBlock Text="Няма въведени решения." Style="{StaticResource Muted}" Visibility="{Binding Decisions.Count, Converter={StaticResource InvBoolToVis}}" />
                                 <ItemsControl ItemsSource="{Binding Decisions}">

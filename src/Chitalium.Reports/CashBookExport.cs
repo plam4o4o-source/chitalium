@@ -144,7 +144,7 @@ public static class CashBookExport
         ws.Range(h, 1, r, head.Length).Style.Border.InsideBorder = XLBorderStyleValues.Hair;
 
         r += 2;
-        var categories = CategoriesFor(months);
+        var categories = CategoriesFor([.. cashMonths, .. bankMonths]);
         foreach (var dir in new[] { CashDirection.Income, CashDirection.Expense })
         {
             ws.Cell(r, 1).Value = dir == CashDirection.Income ? "Приходи по видове (каса и банка, без вътрешните трансфери)" : "Разходи по видове (каса и банка, без вътрешните трансфери)";
@@ -351,7 +351,7 @@ public static class CashBookExport
         w.Row(["Общо", "", M(cm.Sum(m => m.Income)), M(cm.Sum(m => m.Expense)), "", "", M(bm.Sum(m => m.Income)), M(bm.Sum(m => m.Expense)), ""], widths, f.Bold, right);
         w.Y += 14;
 
-        var categories = CategoriesFor(months);
+        var categories = CategoriesFor([.. cm, .. bm]);
         double[] cw = [300, 90];
         bool[] cr = [false, true];
         foreach (var dir in new[] { CashDirection.Income, CashDirection.Expense })
@@ -361,7 +361,7 @@ public static class CashBookExport
             {
                 w.NewPage();
             }
-            w.Line(dir == CashDirection.Income ? "Приходи по видове" : "Разходи по видове", f.Bold, 4);
+            w.Line(dir == CashDirection.Income ? "Приходи по видове (каса и банка)" : "Разходи по видове (каса и банка)", f.Bold, 4);
             foreach (var c in rows)
             {
                 if (!w.Fits(20)) w.NewPage();

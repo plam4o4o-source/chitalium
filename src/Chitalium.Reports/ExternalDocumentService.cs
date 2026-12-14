@@ -21,15 +21,38 @@ public class ExternalDocumentService(DocumentService docs, AttachmentService fil
         if (!DocumentStamper.IsSupported(file))
             throw new ValidationException("Номер може да се впише в документи Word (.docx) и PDF. За други файлове регистрирайте документа и го прикачете.");
 
-        var doc = await docs.RegisterAsync(draft);
-        await files.AddAsync(doc.Id, file);
+        // Първо копие на файла: ако е отворен и заключен (напр. в Word), грешката идва преди да се вземе номер.
+        var tempDir = Path.Combine(Path.GetTempPath(), "chitalium-reg-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        var copy = Path.Combine(tempDir, Path.GetFileName(file));
         try
         {
-            var stamped = await StampToFileAsync(file, doc);
+            File.Copy(file, copy);
+        }
+        catch (IOException ex)
+        {
+            TryDeleteDir(tempDir);
+            throw new ValidationException($"Файлът не може да бъде прочетен – вероятно е отворен в друга програма. Затворете го и опитайте отново.\n\n{ex.Message}");
+        }
+
+        var doc = await docs.RegisterAsync(draft);
+        try
+        {
+            await files.AddAsync(doc.Id, copy);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            TryDeleteDir(tempDir);
+            return new ExternalRegistration(doc, null, $"Документът е регистриран с № {doc.RegIndex}, но файлът не беше прикачен: {ex.Message}\n" +
+                                                       "Не регистрирайте отново – прикачете файла към този номер от регистъра.");
+        }
+        try
+        {
+            var stamped = await StampToFileAsync(copy, doc);
             await files.AddAsync(doc.Id, stamped.File);
             return new ExternalRegistration(doc, stamped.File, stamped.Warning);
         }
-        catch (ValidationException ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             return new ExternalRegistration(doc, null, $"Документът е регистриран с № {doc.RegIndex} и оригиналът е прикачен, но номерът не можа да бъде вписан: {ex.Message}");
         }
@@ -72,5 +95,10 @@ public class ExternalDocumentService(DocumentService docs, AttachmentService fil
         if (File.Exists(target) && folder is null)
             target = Path.Combine(dir, Path.GetFileNameWithoutExtension(target) + $" {DateTime.Now:HHmmss}" + Path.GetExtension(target));
         return await Task.Run(() => stamper.Stamp(file, doc.RegIndex, doc.Direction, target, org.Name));
+    }
+
+    private static void TryDeleteDir(string dir)
+    {
+        try { Directory.Delete(dir, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 }

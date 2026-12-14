@@ -31,6 +31,9 @@ public class ReportTable
 /// <summary>Справки върху регистрите с експорт към Excel, HTML (за печат) и CSV.</summary>
 public class ReportService(IDbFactory dbFactory, SettingsService settings, IClock clock)
 {
+    /// <summary>Суми във формата на <see cref="Money"/>: „1 234,56“ (не „1,5“ от свободен текст).</summary>
+    private static readonly System.Text.RegularExpressions.Regex MoneyText = new(@"^-?\d{1,3}([ \u00A0\u202F]\d{3})*,\d{2}$");
+
     private static readonly CultureInfo Bg = CultureInfo.GetCultureInfo("bg-BG");
 
     public static readonly IReadOnlyList<ReportDefinition> Definitions =
@@ -265,8 +268,9 @@ public class ReportService(IDbFactory dbFactory, SettingsService settings, ICloc
         {
             var text = table.Rows[r][c];
             var cell = ws.Cell(6 + r, c + 1);
-            if (int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) cell.Value = n;
-            else if (text.Contains(',') && decimal.TryParse(text, NumberStyles.Number, Bg, out var money))
+            // Цели числа без водеща нула (телефони, баркодове и номера с нули остават текст).
+            if (text.Length is > 0 and <= 9 && (text == "0" || text[0] != '0') && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) cell.Value = n;
+            else if (MoneyText.IsMatch(text) && decimal.TryParse(text, NumberStyles.Number, Bg, out var money))
             {
                 // Суми („1 234,56“) – като числа, за да могат да се сумират в Excel.
                 cell.Value = money;

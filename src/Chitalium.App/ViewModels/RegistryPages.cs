@@ -19,13 +19,21 @@ public abstract partial class ListEditorViewModel<T>(IShell shell, ILogger logge
     private bool _suppress;
     private string? _snapshot;
 
-    private static readonly System.Text.Json.JsonSerializerOptions SnapshotOptions = new()
-    {
-        ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles,
-        MaxDepth = 4
-    };
+    /// <summary>
+    /// Снимка само на простите полета на записа (текст, числа, дати, изброявания). Свързаните обекти
+    /// (напр. документът на задача) не влизат – те не се редактират във формата, а EF ги свързва в кръг.
+    /// </summary>
+    private static readonly System.Reflection.PropertyInfo[] SnapshotProperties = typeof(T).GetProperties()
+        .Where(p => p.CanRead && p.CanWrite && p.GetIndexParameters().Length == 0 && IsSimple(p.PropertyType)).ToArray();
 
-    private static string Snap(T item) => System.Text.Json.JsonSerializer.Serialize(item, SnapshotOptions);
+    private static bool IsSimple(Type t)
+    {
+        t = Nullable.GetUnderlyingType(t) ?? t;
+        return t.IsPrimitive || t.IsEnum || t == typeof(string) || t == typeof(decimal) || t == typeof(DateTime) || t == typeof(Guid) || t == typeof(TimeSpan);
+    }
+
+    private static string Snap(T item) =>
+        string.Join("\u001f", SnapshotProperties.Select(p => Convert.ToString(p.GetValue(item), System.Globalization.CultureInfo.InvariantCulture)));
 
     public ObservableCollection<T> Items { get; } = [];
 
@@ -198,8 +206,8 @@ public partial class ContactsViewModel(IShell shell, ILogger<ContactsViewModel> 
     protected override async Task DeleteItemAsync(Contact item)
     {
         var n = await contacts.CountDocumentsAsync(item.Id);
-        if (n > 0 && !Dialogs.Confirm($"Контактът е свързан с {n} документа. Документите ще бъдат запазени, но връзката с контакта ще бъде премахната. Продължавате ли?",
-                "Изтриване на контакт", true, "Изтрий")) return;
+        if (n > 0 && !Dialogs.Confirm($"Контактът е свързан с {(n == 1 ? "1 документ" : $"{n} документа")}. Документите ще бъдат запазени, но връзката с контакта ще бъде премахната. Продължавате ли?",
+                "Изтриване на контакт", true, "Изтрий")) throw new OperationCanceledException();
         await contacts.DeleteAsync(item.Id);
     }
 

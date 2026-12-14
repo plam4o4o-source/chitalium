@@ -255,13 +255,14 @@
                                         <TextBox Text="{Binding Editing.DocumentNumber, UpdateSourceTrigger=PropertyChanged}" ui:Ui.Placeholder="ПКО/РКО, фактура, извлечение"
                                                  ToolTip="Номерът се предлага автоматично – следващият след последния използван за тази сметка и вид." />
                                     </StackPanel>
-                                    <StackPanel Grid.Column="2">
+                                    <StackPanel Grid.Column="2" IsEnabled="{Binding EditingAmountEditable}">
                                         <TextBlock Text="Сметка" Style="{StaticResource Label}" />
                                         <ComboBox ItemsSource="{Binding AccountOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Editing.Account}" />
                                     </StackPanel>
                                 </Grid>
                                 <TextBlock Text="Вид" Style="{StaticResource Label}" />
-                                <ComboBox ItemsSource="{Binding Categories}" Text="{Binding Editing.Category, UpdateSourceTrigger=PropertyChanged}" IsEditable="True" />
+                                <ComboBox ItemsSource="{Binding Categories}" Text="{Binding Editing.Category, UpdateSourceTrigger=PropertyChanged}" IsEditable="True"
+                                          IsEnabled="{Binding EditingAmountEditable}" />
                                 <TextBlock Text="Основание" Style="{StaticResource Label}" />
                                 <TextBox Text="{Binding Editing.Description, UpdateSourceTrigger=PropertyChanged}" ui:Ui.Placeholder="напр. Наем на салона за 12.10., Ток за м. септември" />
                                 <TextBlock Text="{Binding CounterpartyLabel}" Style="{StaticResource Label}" />

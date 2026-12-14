@@ -48,7 +48,7 @@
                         <Button ui:Ui.Icon="&#xE896;" Content="Изтегли" Command="{Binding DownloadCommand}" Margin="0,0,0,8" Visibility="{Binding CanDownload, Converter={StaticResource BoolToVis}}" />
                         <Button Style="{StaticResource Btn.Success}" ui:Ui.Icon="&#xE777;" Content="Обнови сега" Command="{Binding InstallCommand}" Margin="0,0,0,8" Visibility="{Binding CanInstall, Converter={StaticResource BoolToVis}}" />
                         <Button ui:Ui.Icon="&#xE8A5;" Content="Виж промените" Command="{Binding ViewChangesCommand}" Margin="0,0,0,8" Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}" />
-                        <Button ui:Ui.Icon="&#xE81C;" Content="История на версиите (CHANGELOG)" Command="{Binding OpenChangelogCommand}" Margin="0" />
+                        <Button ui:Ui.Icon="&#xE81C;" Content="История на версиите" Command="{Binding OpenChangelogCommand}" Margin="0" />
                     </StackPanel>
                 </Grid>
             </Border>
@@ -79,11 +79,11 @@
                                 <ColumnDefinition />
                             </Grid.ColumnDefinitions>
                             <StackPanel>
-                                <TextBlock Text="Owner" Style="{StaticResource Label}" />
+                                <TextBlock Text="Собственик (GitHub)" Style="{StaticResource Label}" />
                                 <TextBox Text="{Binding Owner, UpdateSourceTrigger=PropertyChanged}" />
                             </StackPanel>
                             <StackPanel Grid.Column="2">
-                                <TextBlock Text="Repository" Style="{StaticResource Label}" />
+                                <TextBlock Text="Хранилище (GitHub)" Style="{StaticResource Label}" />
                                 <TextBox Text="{Binding Repo, UpdateSourceTrigger=PropertyChanged}" />
                             </StackPanel>
                         </Grid>

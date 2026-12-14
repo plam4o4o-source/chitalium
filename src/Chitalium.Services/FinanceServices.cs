@@ -155,8 +155,13 @@ public class DonationService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
         if (d.Amount <= 0) throw new ValidationException(d.Kind == DonationKind.Money ? "Въведете сумата на дарението." : "Въведете оценката на дарените вещи.");
         if (decimal.Round(d.Amount, 2) != d.Amount) throw new ValidationException("Сумата може да е най-много с два знака след десетичната запетая.");
         if (d.Kind == DonationKind.InKind && d.Items is null) throw new ValidationException("Опишете дарените вещи.");
-        if (d.DonorId is { } id && !System.Text.RegularExpressions.Regex.IsMatch(id, @"^\d{9}(\d{1,4})?$"))
-            throw new ValidationException("ЕИК трябва да е 9 или 13 цифри, а ЕГН – 10 цифри.");
+        if (d.DonorId is { } id)
+        {
+            var ok = d.DonorType == DonorType.Company
+                ? System.Text.RegularExpressions.Regex.IsMatch(id, @"^(\d{9}|\d{13})$")
+                : System.Text.RegularExpressions.Regex.IsMatch(id, @"^\d{10}$");
+            if (!ok) throw new ValidationException(d.DonorType == DonorType.Company ? "ЕИК трябва да е 9 или 13 цифри." : "ЕГН трябва да е 10 цифри.");
+        }
         if (d.Kind == DonationKind.InKind) d.Account = CashAccount.Cash;
 
         await using var db = DbFactory.Create();
@@ -179,11 +184,9 @@ public class DonationService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
         var hasMoney = d.Kind == DonationKind.Money;
         var moneyChanged = hadMoney != hasMoney
                            || oldEntry is not null && (oldEntry.Amount != d.Amount || oldEntry.Date != d.Date || oldEntry.Account != d.Account);
-        if (moneyChanged)
-        {
-            if (oldEntry is not null) await cash.EnsureCanRemoveAsync(oldEntry);
-            if (d.Kind == DonationKind.Money) await cash.EnsureCanPostAsync(d.Account, d.Date);
-        }
+        if (moneyChanged) await cash.EnsureCanReplaceAsync(oldEntry, hasMoney ? d.Account : null, d.Date, d.Amount);
+        // В приключен месец текстът на касовия запис не се променя – книгата е подписана.
+        var rewrite = !moneyChanged && oldEntry is not null && await cash.CanRewriteAsync(oldEntry);
 
         await using var tx = await db.Database.BeginTransactionAsync();
         if (existing is null)
@@ -210,7 +213,7 @@ public class DonationService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
                 db.Cash.Add(e);
             }
         }
-        else if (oldEntry is not null)
+        else if (oldEntry is not null && rewrite)
         {
             oldEntry.Counterparty = d.DonorName;
             oldEntry.Description = description;
