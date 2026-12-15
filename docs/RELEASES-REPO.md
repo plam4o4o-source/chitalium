@@ -19,7 +19,7 @@
    - Repository access: **Only select repositories** → само `chitalium-releases`;
    - Permissions → Repository permissions → **Contents: Read and write**, нищо друго;
    - Expiration: 1 година (сложете си напомняне за подновяване).
-3. **Запишете токена** в частното хранилище `chitalium` → Settings → Secrets and variables → Actions:
+3. **Запишете токена** в хранилището `chitalium` → Settings → Secrets and variables → Actions:
    - **Secrets** → New repository secret: `RELEASES_TOKEN` = токенът;
    - **Variables** → New repository variable: `RELEASES_REPO` = `plam4o4o-source/chitalium-releases`.
 
@@ -27,7 +27,7 @@
 
 ## Публикуване на версия
 
-От частното хранилище: създайте таг `vX.Y.Z` или пуснете **Actions → Release → Run workflow** с име на таг. Работният поток:
+От хранилището `chitalium`: създайте таг `vX.Y.Z` или пуснете **Actions → Release → Run workflow** с име на таг. Работният поток:
 
 1. компилира и тества;
 2. създава инсталатора и пакетите с Velopack;
