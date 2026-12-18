@@ -33,6 +33,9 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
     /// <summary>Ключът за качване от полето (празно – остава запазеният).</summary>
     public string CardKey { get; set; } = "";
     private string _storedCardKey = "";
+    /// <summary>Изгледът изчиства полето за ключа (PasswordBox не се свързва с данни).</summary>
+    public event Action? CardKeyCleared;
+    private void ClearCardKey() { CardKey = ""; CardKeyCleared?.Invoke(); }
 
     private async Task LoadCardAsync()
     {
@@ -57,6 +60,12 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
         else if (st.LastError is { } err) parts.Add("Последен опит: " + err);
         else if (st.LastSync is { } last) parts.Add($"Последно изпращане: {last.ToLocalTime():dd.MM.yyyy HH:mm} ({st.LastCount} членове).");
         else parts.Add("Още не е изпращано.");
+        if (_storedCardKey.Length > 0)
+        {
+            // Първите знаци от SHA-256 на ключа – за сравнение с „keySha256“ на сървъра, без да се показва ключът.
+            var print = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(_storedCardKey)))[..8].ToLowerInvariant();
+            parts.Add($"Отпечатък на ключа: {print}…");
+        }
         if (_storedCardKey.Length == 0 && st.Enabled) parts.Add("Ключът за качване липсва (запазен е за друг потребител на Windows) – въведете го отново.");
         CardStatus = string.Join(" ", parts);
     }
@@ -69,7 +78,7 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
     {
         if (await RunAsync(() => cards.SaveSettingsAsync(CardFromForm()), "Настройките на електронната членска карта са запазени."))
         {
-            CardKey = "";
+            ClearCardKey();
             if (CardEnabled) cardSync.Kick();
             await LoadCardAsync();
         }
@@ -84,7 +93,7 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
                 await cards.SaveSettingsAsync(CardFromForm());
                 r = await cards.SyncAsync(force: true);
             })) return;
-        CardKey = "";
+        ClearCardKey();
         await LoadCardAsync();
         switch (r?.Outcome)
         {
@@ -237,6 +246,9 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
     /// <summary>Нова парола от полето (празно = остава запазената).</summary>
     public string MailPassword { get; set; } = "";
     private string _storedMailPassword = "";
+    /// <summary>Изгледът изчиства полето за паролата (PasswordBox не се свързва с данни).</summary>
+    public event Action? MailPasswordCleared;
+    private void ClearMailPassword() { MailPassword = ""; MailPasswordCleared?.Invoke(); }
 
     private async Task LoadMailAsync()
     {
@@ -266,7 +278,7 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
     {
         if (await RunAsync(() => mail.SaveSettingsAsync(MailFromForm()), "Настройките на пощата са запазени."))
         {
-            MailPassword = "";
+            ClearMailPassword();
             await LoadMailAsync();
         }
     }
