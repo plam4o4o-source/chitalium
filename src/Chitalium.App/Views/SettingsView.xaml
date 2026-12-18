@@ -120,6 +120,51 @@
                 <Border Style="{StaticResource Card}" Padding="22,18" Margin="0,0,0,16">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <TextBlock Text="&#xE77B;" Style="{StaticResource Icon}" FontSize="17" Foreground="{DynamicResource Brush.Accent}" />
+                            <TextBlock Text="Електронна членска карта" Style="{StaticResource H2}" Margin="10,0,0,0" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                   Text="Членовете със записано съгласие и издаден ПИН виждат в мобилното приложение членската си карта с QR код и платения членски внос. Изпращат се само номер, име, вид, дата на приемане, хеш на ПИН-а и платените години – без адрес, телефон и имейл. Изисква код за активация." />
+                        <Border CornerRadius="10" Padding="14,10" Margin="0,0,0,10" Background="{DynamicResource Brush.AccentSoft}">
+                            <TextBlock Text="{Binding CardStatus}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" />
+                        </Border>
+                        <Grid IsEnabled="{Binding IsAdmin}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition />
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Код за активация" Style="{StaticResource Label}" />
+                                <TextBox Text="{Binding CardActivation, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" FontFamily="Consolas" TextWrapping="Wrap" />
+                                <TextBlock Text="Адрес на сървъра" Style="{StaticResource Label}" />
+                                <TextBox Text="{Binding CardUrl, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
+                                <TextBlock Text="Ключ за качване (празно – остава запазеният)" Style="{StaticResource Label}" />
+                                <PasswordBox x:Name="CardKeyBox" PasswordChanged="OnCardKeyChanged" Margin="0,0,0,10" />
+                                <CheckBox Content="Изпращай регистъра автоматично (на 15 минути и след промяна)" IsChecked="{Binding CardEnabled}" Margin="0,4,0,10" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="IBAN за членския внос" Style="{StaticResource Label}" />
+                                <TextBox Text="{Binding CardIban, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
+                                <TextBlock Text="Титуляр на сметката" Style="{StaticResource Label}" />
+                                <TextBox Text="{Binding CardHolder, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
+                                <TextBlock Text="Банка" Style="{StaticResource Label}" />
+                                <TextBox Text="{Binding CardBank, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
+                                <TextBlock Text="Основание за плащане ({year} – година, {no} – членски №)" Style="{StaticResource Label}" />
+                                <TextBox Text="{Binding CardReason, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" ToolTip="Празно: „Членски внос {year} – № {no}“" />
+                            </StackPanel>
+                        </Grid>
+                        <WrapPanel IsEnabled="{Binding IsAdmin}">
+                            <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE74E;" Content="Запази" Command="{Binding SaveCardCommand}" />
+                            <Button ui:Ui.Icon="&#xE895;" Content="Изпрати сега" Command="{Binding SyncCardNowCommand}" />
+                            <Button Style="{StaticResource Btn.Danger}" ui:Ui.Icon="&#xE74D;" Content="Изключи и изтрий от сървъра" Command="{Binding DisableCardCommand}"
+                                    Visibility="{Binding CardEnabled, Converter={StaticResource BoolToVis}}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Padding="22,18" Margin="0,0,0,16">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                             <TextBlock Text="&#xE8A5;" Style="{StaticResource Icon}" FontSize="17" Foreground="{DynamicResource Brush.Accent}" />
                             <TextBlock Text="Бланка на документите" Style="{StaticResource H2}" Margin="10,0,0,0" />
                         </StackPanel>

@@ -293,7 +293,7 @@ public class BackupService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser c
     /// пощата (и паролата) и папката за копие извън компютъра. При възстановяване остават както са – копие от друг
     /// компютър или от неизвестен източник не може да пренасочи обновяванията или пощата.
     /// </summary>
-    public static readonly IReadOnlyList<string> LocalSettingPrefixes = ["update.", "mail.", "backup.mirror."];
+    public static readonly IReadOnlyList<string> LocalSettingPrefixes = ["update.", "mail.", "backup.mirror.", "memberscard."];
 
     /// <summary>Разопакова базата от копието във временен файл и проверява контролната сума и целостта ѝ.</summary>
     private async Task<BackupManifest> ExtractVerifiedAsync(string zipFile, string tempDb)

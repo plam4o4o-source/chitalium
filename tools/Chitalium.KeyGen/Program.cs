@@ -46,6 +46,7 @@ public static class Program
                 "verify" => Verify(opts),
                 "list" => List(opts),
                 "pubkey" => PubKey(opts),
+                "members" => Members(opts),
                 _ => Help(),
             };
         }
@@ -76,6 +77,7 @@ public static class Program
             Console.WriteLine("  4. Списък на издадените ключове");
             Console.WriteLine("  5. Провери файл .lic");
             Console.WriteLine("  6. Отвори папката с ключовете");
+            Console.WriteLine("  7. Код за активация на електронната членска карта");
             Console.WriteLine("  0. Изход");
             Console.Write("Изберете: ");
             var choice = Console.ReadLine()?.Trim();
@@ -125,6 +127,13 @@ public static class Program
                     }
                     break;
                 }
+                case "7":
+                {
+                    var org = Ask("Код на организацията (напр. yavorec): ");
+                    var expires = Ask("Валиден до (гггг-мм-дд): ");
+                    Run(["members", "--org", org, "--expires", expires]);
+                    break;
+                }
                 case "0" or null:
                     return 0;
                 default:
@@ -156,6 +165,9 @@ public static class Program
                                                  Проверява ключ.
               list                               Регистър на издадените ключове.
               pubkey                             Показва публичния ключ (за вграждане в програмата).
+              members --org <код> --expires <гггг-мм-дд>
+                                                 Код за активация на електронната членска карта
+                                                 (същият код се проверява и от моста в chyavorec.org).
 
             Общи параметри:
               --dir <папка>   Папка с ключовете и регистъра. По подразбиране: %CHITALIUM_KEYGEN_DIR%
@@ -298,6 +310,28 @@ public static class Program
             Console.WriteLine($"{r.Serial}  {r.IssuedOn:dd.MM.yyyy}  {r.Code}  {(r.ExpiresOn is { } e ? "до " + e.ToString("dd.MM.yyyy") : "безсрочен"),-14}  {r.Customer}" +
                               (r.Note.Length > 0 ? $"  ({r.Note})" : ""));
         Console.WriteLine($"Общо: {ledger.Rows.Count}");
+        return 0;
+    }
+
+    private static int Members(Options o)
+    {
+        var org = o.Require("org").Trim().ToLowerInvariant();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(org, "^[a-z0-9-]{2,40}$"))
+            throw new KeyGenException("Кодът на организацията може да съдържа само малки латински букви, цифри и тире (2–40 знака).");
+        if (!DateOnly.TryParseExact(o.Require("expires"), ["yyyy-MM-dd", "dd.MM.yyyy"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var expires))
+            throw new KeyGenException("Датата --expires трябва да е във формат гггг-мм-дд (напр. 2027-12-31).");
+        if (expires < DateOnly.FromDateTime(DateTime.Today)) throw new KeyGenException("Датата --expires е в миналото.");
+
+        using var key = LoadPrivateKey(o.Dir);
+        var code = MemberCardCrypto.CreateActivation(key, org, expires);
+        var check = MemberCardCrypto.VerifyActivation(code, Convert.ToBase64String(key.ExportSubjectPublicKeyInfo()), DateOnly.FromDateTime(DateTime.Today));
+        if (!check.IsValid || check.Org != org) throw new KeyGenException("Контролната проверка на кода е неуспешна. Кодът НЕ е издаден.");
+
+        Success($"Код за активация на електронната членска карта за „{org}“, валиден до {expires:dd.MM.yyyy}:");
+        Console.WriteLine();
+        Console.WriteLine(code);
+        Console.WriteLine();
+        Console.WriteLine("Въвежда се в CHITALIUM: Настройки → Електронна членска карта.");
         return 0;
     }
 

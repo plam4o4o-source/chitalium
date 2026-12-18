@@ -42,13 +42,14 @@ public partial class App : Application
                      typeof(AuditService), typeof(UserService), typeof(SettingsService), typeof(DocumentService), typeof(AttachmentService),
                      typeof(ContactService), typeof(InventoryService), typeof(CashService), typeof(ProjectService), typeof(DonationService), typeof(HallService), typeof(VolunteerService), typeof(NsiReportService), typeof(MemberService), typeof(MeetingService), typeof(ActivityService), typeof(ChitalishteDocuments), typeof(ReceiptService), typeof(TaskService), typeof(ReminderService), typeof(CaseFileService),
                      typeof(DashboardService), typeof(BackupService), typeof(BackupMirrorService), typeof(DatabaseInitializer), typeof(DemoDataService), typeof(ReportService), typeof(DocumentGenerator), typeof(LetterheadService), typeof(CustomTemplateService), typeof(EmailImportService), typeof(EmailSender), typeof(DocumentStamper), typeof(ExternalDocumentService),
-                     typeof(GitHubReleaseClient), typeof(UpdateManager), typeof(ToastHost)
+                     typeof(GitHubReleaseClient), typeof(UpdateManager), typeof(ToastHost), typeof(MemberCardService)
                  })
             sc.AddSingleton(t);
         sc.AddSingleton<IUpdateBackend, VelopackUpdateBackend>();
         sc.AddSingleton<IOcrEngine>(sp => new TesseractOcr(sp.GetRequiredService<ILogger<TesseractOcr>>()));
         sc.AddSingleton<ITextExtractor, TextExtractor>();
         sc.AddSingleton<BackgroundIndexer>();
+        sc.AddSingleton<MemberCardSync>();
         sc.AddTransient<SetupWizardViewModel>();
         sc.AddSingleton(new LicenseOptions(LicensingConfig.PublicKey));
         sc.AddSingleton<ILicenseStore, WindowsLicenseStore>();
@@ -305,6 +306,7 @@ public partial class App : Application
         });
         updates.StartPeriodicChecks();
         StartPeriodicBackups(sp);
+        sp.GetRequiredService<MemberCardSync>().Start();
 
         // 5. Помощник при първо стартиране – последен, за да не задържа фоновите задачи, докато е отворен.
         await ShowSetupWizardIfNeededAsync();

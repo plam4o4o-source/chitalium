@@ -20,6 +20,7 @@ public class ChitaliumDbContext(DbContextOptions<ChitaliumDbContext> options) : 
     public DbSet<InventoryItem> Inventory => Set<InventoryItem>();
     public DbSet<Member> Members => Set<Member>();
     public DbSet<DuesPayment> Dues => Set<DuesPayment>();
+    public DbSet<MemberOnlineAccess> MemberAccess => Set<MemberOnlineAccess>();
     public DbSet<BodyMember> BodyMembers => Set<BodyMember>();
     public DbSet<Meeting> Meetings => Set<Meeting>();
     public DbSet<MeetingDecision> Decisions => Set<MeetingDecision>();
@@ -84,6 +85,11 @@ public class ChitaliumDbContext(DbContextOptions<ChitaliumDbContext> options) : 
         {
             e.HasIndex(x => new { x.MemberId, x.Year }).IsUnique();
             e.HasOne(x => x.Member).WithMany(m => m.Payments).HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<MemberOnlineAccess>(e =>
+        {
+            e.HasIndex(x => x.MemberId).IsUnique();
+            e.HasOne(x => x.Member).WithMany().HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<Meeting>(e =>
         {

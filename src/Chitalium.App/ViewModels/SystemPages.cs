@@ -16,9 +16,104 @@ namespace Chitalium.App.ViewModels;
 
 public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> log, SettingsService settings, IAppPaths paths, AppInfo app,
     Chitalium.Reports.LetterheadService letterhead, AuditService audit, Chitalium.Reports.EmailSender mail,
-    IOcrEngine ocr, AttachmentService attachments)
+    IOcrEngine ocr, AttachmentService attachments, MemberCardService cards, MemberCardSync cardSync)
     : ViewModelBase(shell, log)
 {
+    // ------------------------------------------------------------ Електронна членска карта
+
+    [ObservableProperty] private bool _cardEnabled;
+    [ObservableProperty] private string _cardUrl = "";
+    [ObservableProperty] private string _cardActivation = "";
+    [ObservableProperty] private string _cardIban = "";
+    [ObservableProperty] private string _cardHolder = "";
+    [ObservableProperty] private string _cardBank = "";
+    [ObservableProperty] private string _cardReason = "";
+    [ObservableProperty] private string _cardStatus = "";
+    [ObservableProperty] private bool _cardActivated;
+    /// <summary>Ключът за качване от полето (празно – остава запазеният).</summary>
+    public string CardKey { get; set; } = "";
+    private string _storedCardKey = "";
+
+    private async Task LoadCardAsync()
+    {
+        var c = await cards.LoadSettingsAsync();
+        CardEnabled = c.Enabled;
+        CardUrl = c.Url;
+        CardActivation = c.Activation;
+        CardIban = c.Iban;
+        CardHolder = c.Holder.Length > 0 ? c.Holder : OrgName;
+        CardBank = c.Bank;
+        CardReason = c.Reason;
+        _storedCardKey = c.UploadKey;
+        var st = await cards.StatusAsync();
+        CardActivated = st.Activation.IsValid;
+        var parts = new List<string>
+        {
+            st.Activation.IsValid
+                ? $"Активирана за „{st.Activation.Org}“ до {st.Activation.Expires:dd.MM.yyyy}."
+                : "Не е активирана: " + st.Activation.Problem
+        };
+        if (!st.Enabled) parts.Add("Синхронизацията е изключена.");
+        else if (st.LastError is { } err) parts.Add("Последен опит: " + err);
+        else if (st.LastSync is { } last) parts.Add($"Последно изпращане: {last.ToLocalTime():dd.MM.yyyy HH:mm} ({st.LastCount} членове).");
+        else parts.Add("Още не е изпращано.");
+        if (_storedCardKey.Length == 0 && st.Enabled) parts.Add("Ключът за качване липсва (запазен е за друг потребител на Windows) – въведете го отново.");
+        CardStatus = string.Join(" ", parts);
+    }
+
+    private MemberCardSettings CardFromForm(bool? enabled = null) =>
+        new(enabled ?? CardEnabled, CardUrl, CardKey.Length > 0 ? CardKey : _storedCardKey, CardActivation, CardIban, CardHolder, CardBank, CardReason);
+
+    [RelayCommand]
+    private async Task SaveCardAsync()
+    {
+        if (await RunAsync(() => cards.SaveSettingsAsync(CardFromForm()), "Настройките на електронната членска карта са запазени."))
+        {
+            CardKey = "";
+            if (CardEnabled) cardSync.Kick();
+            await LoadCardAsync();
+        }
+    }
+
+    [RelayCommand]
+    private async Task SyncCardNowAsync()
+    {
+        MemberCardSyncResult? r = null;
+        if (!await RunAsync(async () =>
+            {
+                await cards.SaveSettingsAsync(CardFromForm());
+                r = await cards.SyncAsync(force: true);
+            })) return;
+        CardKey = "";
+        await LoadCardAsync();
+        switch (r?.Outcome)
+        {
+            case MemberCardSyncOutcome.Sent:
+                Shell.Toast($"Изпратени са {r.Members} членове.");
+                break;
+            case MemberCardSyncOutcome.Failed:
+                Dialogs.Error(r.Message ?? "Изпращането е неуспешно.");
+                break;
+            case MemberCardSyncOutcome.NotConfigured:
+                Dialogs.Warn("Включете синхронизацията и въведете кода за активация и ключа за качване.");
+                break;
+        }
+    }
+
+    [RelayCommand]
+    private async Task DisableCardAsync()
+    {
+        if (!Dialogs.Confirm("Синхронизацията ще бъде изключена, а данните на членовете – изтрити от сървъра. " +
+                             "Членовете няма да могат да отварят картата в приложението, докато не я включите отново.\n\nПродължаване?",
+                "Изключване на електронната членска карта", true, "Изключи и изтрий")) return;
+        MemberCardSyncResult? r = null;
+        if (!await RunAsync(async () => r = await cards.DisableAndClearAsync())) return;
+        await LoadCardAsync();
+        if (r?.Outcome == MemberCardSyncOutcome.Failed)
+            Dialogs.Error((r.Message ?? "") + "\n\nСинхронизацията остава включена – опитайте отново, когато има връзка.");
+        else Shell.Toast("Електронната членска карта е изключена.");
+    }
+
     [ObservableProperty] private string _ocrStatus = "";
 
     private async Task LoadOcrStatusAsync()
@@ -109,6 +204,7 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
         _loadingLook = false;
         RefreshLetterhead();
         await LoadMailAsync();
+        await LoadCardAsync();
         await LoadOcrStatusAsync();
     }
 

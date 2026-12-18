@@ -14,6 +14,21 @@ public sealed class FakeClock : IClock
     public DateTime Today => Now.Date;
 }
 
+/// <summary>Фалшив HTTP отговор за моста на членската карта; пази последната заявка.</summary>
+public sealed class FakeHttpHandler : HttpMessageHandler
+{
+    public List<(HttpRequestMessage Request, string Body)> Requests { get; } = [];
+    public Func<HttpRequestMessage, HttpResponseMessage> Respond { get; set; } =
+        _ => new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent("{\"ok\":true}") };
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
+        Requests.Add((request, body));
+        return Respond(request);
+    }
+}
+
 public sealed class PlainProtector : ISecretProtector
 {
     public string Protect(string plain) => "enc:" + plain;
@@ -28,6 +43,9 @@ public sealed class TestEnvironment : IDisposable
     public FakeClock Clock { get; } = new();
     public CurrentUser CurrentUser { get; } = new();
     public FakeUpdateBackend Backend { get; } = new();
+    public FakeHttpHandler Http { get; } = new();
+    /// <summary>Тестов „лицензен“ ключ – с него се подписват кодовете за активация на членската карта.</summary>
+    public static readonly System.Security.Cryptography.ECDsa CardKey = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
 
     public TestEnvironment(bool initialize = true, string appVersion = "1.0.0")
     {
@@ -41,6 +59,8 @@ public sealed class TestEnvironment : IDisposable
         sc.AddSingleton<IDbFactory>(new DbFactory(paths.DatabaseFile));
         sc.AddSingleton<ISecretProtector, PlainProtector>();
         sc.AddSingleton<IUpdateBackend>(Backend);
+        sc.AddSingleton(new HttpClient(Http));
+        sc.AddSingleton(new LicenseOptions(Convert.ToBase64String(CardKey.ExportSubjectPublicKeyInfo())));
         sc.AddSingleton<IOcrEngine>(SharedOcr.Instance);
         sc.AddSingleton<ITextExtractor, TextExtractor>();
         foreach (var t in new[]
@@ -48,7 +68,7 @@ public sealed class TestEnvironment : IDisposable
                      typeof(AuditService), typeof(UserService), typeof(SettingsService), typeof(DocumentService), typeof(AttachmentService),
                      typeof(ContactService), typeof(InventoryService), typeof(CashService), typeof(ProjectService), typeof(DonationService), typeof(HallService), typeof(VolunteerService), typeof(NsiReportService), typeof(MemberService), typeof(MeetingService), typeof(ActivityService), typeof(ReceiptService), typeof(TaskService), typeof(ReminderService), typeof(CaseFileService),
                      typeof(DashboardService), typeof(BackupService), typeof(BackupMirrorService), typeof(DatabaseInitializer), typeof(DemoDataService), typeof(UpdateManager),
-                     typeof(ReportService), typeof(DocumentGenerator), typeof(LetterheadService), typeof(CustomTemplateService), typeof(EmailImportService), typeof(EmailSender), typeof(DocumentStamper), typeof(ExternalDocumentService), typeof(ChitalishteDocuments)
+                     typeof(ReportService), typeof(DocumentGenerator), typeof(LetterheadService), typeof(CustomTemplateService), typeof(EmailImportService), typeof(EmailSender), typeof(DocumentStamper), typeof(ExternalDocumentService), typeof(ChitalishteDocuments), typeof(MemberCardService)
                  })
             sc.AddSingleton(t);
         Services = sc.BuildServiceProvider();

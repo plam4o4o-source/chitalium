@@ -516,3 +516,25 @@ public class VolunteerWork : Entity
     public DateTime CreatedAt { get; set; }
     public string SearchText { get; set; } = "";
 }
+
+/// <summary>
+/// Онлайн достъп на член до електронната членска карта. Записът съществува само докато има записано съгласие:
+/// оттегляне = изтриване на записа (и на ПИН хеша). Пази се отделно от <see cref="Member"/>, за да не може
+/// редакцията на данните на члена да изтрие ПИН-а или съгласието.
+/// </summary>
+public class MemberOnlineAccess : Entity
+{
+    public int MemberId { get; set; }
+    public Member? Member { get; set; }
+    /// <summary>Дата на писменото съгласие за обработване на данните в мобилното приложение.</summary>
+    public DateTime ConsentOn { get; set; }
+    /// <summary>Кой е записал съгласието в програмата.</summary>
+    public string ConsentRecordedBy { get; set; } = "";
+    /// <summary>Родител/настойник, дал съгласието за непълнолетен член (празно – съгласието е лично).</summary>
+    public string? GuardianName { get; set; }
+    /// <summary>PBKDF2-SHA256 хеш на ПИН-а (самият ПИН не се пази никъде).</summary>
+    public string? PinHash { get; set; }
+    public DateTime? PinIssuedOn { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}

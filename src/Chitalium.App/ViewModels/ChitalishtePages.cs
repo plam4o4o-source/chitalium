@@ -24,9 +24,20 @@ internal static class Years
 
 // ---------------------------------------------------------------- Членове и членски внос
 
-public partial class MembersViewModel(IShell shell, ILogger<MembersViewModel> log, MemberService members, ReportService reports, IClock clock)
+public partial class MembersViewModel(IShell shell, ILogger<MembersViewModel> log, MemberService members, ReportService reports, IClock clock,
+    MemberCardService cards, MemberCardSync cardSync, SettingsService settings)
     : ListEditorViewModel<Member>(shell, log)
 {
+    // Електронна членска карта (само ако модулът е активиран с код)
+    [ObservableProperty] private bool _cardActivated;
+    [ObservableProperty] private bool _hasConsent;
+    [ObservableProperty] private bool _hasPin;
+    [ObservableProperty] private string _accessText = "";
+    [ObservableProperty] private DateTime? _consentDate;
+    [ObservableProperty] private string _guardianName = "";
+    public bool ShowCard => CardActivated && Editing is { Id: > 0 } && !EditingHasLeft;
+    partial void OnCardActivatedChanged(bool value) => OnPropertyChanged(nameof(ShowCard));
+
     public override string Title => "Членове и членски внос";
     public IReadOnlyList<Option<MemberKind>> KindOptions => Options.MemberKinds;
     public IReadOnlyList<Option<MemberFilter>> FilterOptions { get; } =
@@ -62,6 +73,7 @@ public partial class MembersViewModel(IShell shell, ILogger<MembersViewModel> lo
 
     public override async Task OnNavigatedToAsync(object? parameter)
     {
+        CardActivated = await cards.IsActivatedAsync();
         var amount = await members.DefaultDuesAsync();
         DuesAmount = amount > 0 ? amount.ToString("0.00", CultureInfo.GetCultureInfo("bg-BG")) : "";
         if (parameter is int id) await SelectByIdAsync(id);
@@ -85,8 +97,18 @@ public partial class MembersViewModel(IShell shell, ILogger<MembersViewModel> lo
         PaidForYear = m.PaidForYear
     };
 
-    protected override Task<Member> SaveItemAsync(Member item) => members.SaveAsync(item);
-    protected override Task DeleteItemAsync(Member item) => members.DeleteAsync(item.Id);
+    protected override async Task<Member> SaveItemAsync(Member item)
+    {
+        var saved = await members.SaveAsync(item);
+        cardSync.Kick(); // отписан член или ново име – мостът се обновява веднага
+        return saved;
+    }
+
+    protected override async Task DeleteItemAsync(Member item)
+    {
+        await members.DeleteAsync(item.Id);
+        cardSync.Kick();
+    }
     protected override string Describe(Member item) => $"№ {item.Number} {item.FullName}";
 
     protected override void AttachEditor(Member item)
@@ -99,7 +121,85 @@ public partial class MembersViewModel(IShell shell, ILogger<MembersViewModel> lo
         OnPropertyChanged(nameof(CanRemove));
         OnPropertyChanged(nameof(CanPay));
         OnPropertyChanged(nameof(EditingHasLeft));
-        if (item.Id > 0) _ = LoadPaymentsAsync(item.Id);
+        OnPropertyChanged(nameof(ShowCard));
+        HasConsent = HasPin = false;
+        AccessText = "";
+        ConsentDate = clock.Today;
+        GuardianName = "";
+        if (item.Id > 0)
+        {
+            _ = LoadPaymentsAsync(item.Id);
+            if (CardActivated) _ = LoadAccessAsync(item.Id);
+        }
+    }
+
+    private async Task LoadAccessAsync(int id)
+    {
+        var a = await cards.GetAccessAsync(id);
+        if (Editing?.Id != id) return;
+        HasConsent = a.HasConsent;
+        HasPin = a.HasPin;
+        ConsentDate = a.ConsentOn ?? clock.Today;
+        GuardianName = a.Guardian ?? "";
+        AccessText = !a.HasConsent
+            ? "Няма записано съгласие – членът не може да ползва картата в приложението."
+            : $"Съгласие от {a.ConsentOn:dd.MM.yyyy}" + (a.Guardian is { } g ? $" (дадено от {g})" : "") + $", записано от {a.RecordedBy}. " +
+              (a.HasPin ? $"ПИН издаден на {a.PinIssuedOn:dd.MM.yyyy}." : "ПИН още не е издаден.");
+    }
+
+    [RelayCommand]
+    private async Task RecordConsentAsync()
+    {
+        if (Editing is not { Id: > 0 } m) return;
+        if (ConsentDate is null)
+        {
+            Dialogs.Error("Изберете датата на писменото съгласие.");
+            return;
+        }
+        if (await RunAsync(() => cards.RecordConsentAsync(m.Id, ConsentDate.Value, GuardianName), "Съгласието е записано."))
+        {
+            await LoadAccessAsync(m.Id);
+            cardSync.Kick();
+        }
+    }
+
+    [RelayCommand]
+    private async Task WithdrawConsentAsync()
+    {
+        if (Editing is not { Id: > 0 } m) return;
+        if (!Dialogs.Confirm($"Съгласието на {m.FullName} ще бъде оттеглено, ПИН-ът – изтрит, а картата в приложението спира да работи при следващата синхронизация.",
+                "Оттегляне на съгласието", true, "Оттегли")) return;
+        if (await RunAsync(() => cards.WithdrawConsentAsync(m.Id), "Съгласието е оттеглено."))
+        {
+            await LoadAccessAsync(m.Id);
+            cardSync.Kick();
+        }
+    }
+
+    [RelayCommand]
+    private async Task IssuePinAsync()
+    {
+        if (Editing is not { Id: > 0 } m) return;
+        if (HasPin && !Dialogs.Confirm("Ще бъде издаден нов ПИН. Старият спира да важи и членът ще трябва да влезе отново в приложението.",
+                "Нов ПИН", false, "Издай нов")) return;
+        string? pin = null;
+        if (!await RunAsync(async () => pin = await cards.IssuePinAsync(m.Id))) return;
+        await LoadAccessAsync(m.Id);
+        cardSync.Kick();
+        var text = $"ПИН за {m.FullName} (членски № {m.Number}):\n\n{pin}\n\nПИН-ът се показва само сега и не се пази в програмата. " +
+                   "Дайте го лично на члена или отпечатайте бележка.";
+        if (Dialogs.Confirm(text, "Издаден ПИН", false, "Печат на бележка", "Затвори"))
+        {
+            var org = await settings.GetAsync(SettingKeys.OrgName, "");
+            try
+            {
+                PinSlip.Print(org, m.Number, m.FullName, pin!);
+            }
+            catch (Exception ex)
+            {
+                Dialogs.Error("Печатът е неуспешен: " + ex.Message);
+            }
+        }
     }
 
     private async Task LoadPaymentsAsync(int id)
@@ -142,6 +242,7 @@ public partial class MembersViewModel(IShell shell, ILogger<MembersViewModel> lo
         }
         if (await RunAsync(() => members.PayAsync(m.Id, PayYear, amount, PayDate.Value, PayReceipt, PayByBank ? CashAccount.Bank : CashAccount.Cash), $"Членският внос за {PayYear} г. е отбелязан."))
         {
+            cardSync.Kick();
             PayReceipt = "";
             await ReloadAsync();
             await LoadPaymentsAsync(m.Id);
@@ -155,6 +256,7 @@ public partial class MembersViewModel(IShell shell, ILogger<MembersViewModel> lo
         if (!Dialogs.Confirm($"Да бъде ли анулирано плащането за {p.Year} г. ({p.Amount:N2} €)?", "Анулиране", true, "Анулирай")) return;
         if (await RunAsync(() => members.RemovePaymentAsync(p.Id), "Плащането е анулирано."))
         {
+            cardSync.Kick();
             await ReloadAsync();
             await LoadPaymentsAsync(m.Id);
         }

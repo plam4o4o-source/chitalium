@@ -252,6 +252,41 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </StackPanel>
+
+                            <!-- Електронна членска карта -->
+                            <StackPanel Visibility="{Binding ShowCard, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="Електронна членска карта" Style="{StaticResource H2}" FontSize="14" Margin="0,16,0,0" />
+                                <TextBlock Text="{Binding AccessText}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,8" />
+                                <Border Background="{DynamicResource Brush.AccentSoft}" CornerRadius="8" Padding="12,10" Margin="0,0,0,8"
+                                        Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="140" />
+                                                <ColumnDefinition Width="8" />
+                                                <ColumnDefinition />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="Писмено съгласие от" Style="{StaticResource Label}" />
+                                                <DatePicker SelectedDate="{Binding ConsentDate}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="Родител/настойник (само за непълнолетен)" Style="{StaticResource Label}" />
+                                                <TextBox Text="{Binding GuardianName, UpdateSourceTrigger=PropertyChanged}" />
+                                            </StackPanel>
+                                        </Grid>
+                                        <WrapPanel Margin="0,8,0,0">
+                                            <Button ui:Ui.Icon="&#xE8FB;" Content="Запиши съгласието" Command="{Binding RecordConsentCommand}"
+                                                    ToolTip="Членът е подписал декларация за съгласие с обработването на данните в мобилното приложение." />
+                                            <Button Style="{StaticResource Btn.Success}" ui:Ui.Icon="&#xE8D7;" Content="Издай ПИН" Command="{Binding IssuePinCommand}"
+                                                    Visibility="{Binding HasConsent, Converter={StaticResource BoolToVis}}"
+                                                    ToolTip="Нов 6-цифрен ПИН – показва се само веднъж." />
+                                            <Button Style="{StaticResource Btn.Danger}" ui:Ui.Icon="&#xE711;" Content="Оттегли съгласието" Command="{Binding WithdrawConsentCommand}"
+                                                    Visibility="{Binding HasConsent, Converter={StaticResource BoolToVis}}" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>
