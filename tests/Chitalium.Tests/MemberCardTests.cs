@@ -127,6 +127,59 @@ public class MemberCardTests
     }
 
     [Fact]
+    public void VerifierCode_FormatAndHash_MatchBridge()
+    {
+        var code = MemberCardCrypto.NewVerifierCode();
+        Assert.Equal(16, code.Length);
+        Assert.All(code, c => Assert.Contains(c, MemberCardCrypto.VerifierAlphabet));
+        Assert.NotEqual(code, MemberCardCrypto.NewVerifierCode());
+        Assert.Equal("7K3M-Q9TX-2RWD-HB4P", MemberCardCrypto.FormatVerifierCode("7K3MQ9TX2RWDHB4P"));
+        // Мостът: sha256hex(normCode(код)) – главни букви, без тирета и интервали.
+        const string expected = "02c78c5fdd936f8ee46e0347f7e814f1b8286a73351ff18520fa2de115240f7e";
+        Assert.Equal(expected, MemberCardCrypto.HashVerifierCode("7K3MQ9TX2RWDHB4P"));
+        Assert.Equal(expected, MemberCardCrypto.HashVerifierCode(" 7k3m-q9tx 2rwd-hb4p "));
+    }
+
+    [Fact]
+    public async Task Verifiers_AdminOnly_HashOnly_InSnapshot()
+    {
+        var (env, cards, _, _) = await SetupAsync();
+        using var disposeEnv = env;
+        await Assert.ThrowsAsync<ValidationException>(() => cards.AddVerifierAsync("  "));
+
+        var (v, code) = await cards.AddVerifierAsync("Мария Иванова");
+        Assert.Equal(MemberCardCrypto.HashVerifierCode(code), v.CodeHash);
+        Assert.Matches("^[a-z0-9-]{1,40}$", v.Id);
+        await Assert.ThrowsAsync<ValidationException>(() => cards.AddVerifierAsync("мария иванова"));
+        await cards.AddVerifierAsync("Георги");
+
+        var settingsJson = await env.Get<SettingsService>().GetAsync(MemberCardKeys.Verifiers);
+        Assert.DoesNotContain(code, settingsJson);
+
+        var (json, hash1, _) = await cards.BuildSnapshotAsync();
+        Assert.DoesNotContain(code, json);
+        using (var doc = JsonDocument.Parse(json))
+        {
+            var list = doc.RootElement.GetProperty("verifiers");
+            Assert.Equal(2, list.GetArrayLength());
+            Assert.Equal("Георги", list[0].GetProperty("name").GetString());
+            Assert.Equal(v.CodeHash, list[1].GetProperty("code").GetString());
+        }
+        var (empty, _, _) = await cards.BuildSnapshotAsync(empty: true);
+        Assert.Equal(0, JsonDocument.Parse(empty).RootElement.GetProperty("verifiers").GetArrayLength());
+
+        env.LoginAs(UserRole.Clerk);
+        await Assert.ThrowsAnyAsync<Exception>(() => cards.AddVerifierAsync("Служител"));
+        await Assert.ThrowsAnyAsync<Exception>(() => cards.RemoveVerifierAsync(v.Id));
+        env.LoginAs(UserRole.Administrator);
+
+        await cards.RemoveVerifierAsync(v.Id);
+        var (_, hash2, _) = await cards.BuildSnapshotAsync();
+        Assert.NotEqual(hash1, hash2); // премахването променя снимката – изпраща се при следващата синхронизация
+        Assert.Single(await cards.ListVerifiersAsync());
+    }
+
+    [Fact]
     public async Task Snapshot_OnlyConsentedWithPin_NoPersonalContactData()
     {
         var (env, cards, a, b) = await SetupAsync();

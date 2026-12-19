@@ -48,6 +48,7 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
         CardBank = c.Bank;
         CardReason = c.Reason;
         _storedCardKey = c.UploadKey;
+        await LoadVerifiersAsync();
         var st = await cards.StatusAsync();
         CardActivated = st.Activation.IsValid;
         var parts = new List<string>
@@ -124,6 +125,56 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
         if (r?.Outcome == MemberCardSyncOutcome.Failed)
             Dialogs.Error((r.Message ?? "") + "\n\nСинхронизацията остава включена – опитайте отново, когато има връзка.");
         else Shell.Toast("Електронната членска карта е изключена.");
+    }
+
+    // ---- проверяващи (служители, които проверяват QR кода на членската карта)
+
+    public ObservableCollection<MemberCardVerifier> Verifiers { get; } = [];
+    [ObservableProperty] private string _newVerifierName = "";
+
+    private async Task LoadVerifiersAsync()
+    {
+        var list = await cards.ListVerifiersAsync();
+        Verifiers.Clear();
+        foreach (var v in list) Verifiers.Add(v);
+    }
+
+    [RelayCommand]
+    private async Task AddVerifierAsync()
+    {
+        (MemberCardVerifier Verifier, string Code) r = default;
+        if (!await RunAsync(async () => r = await cards.AddVerifierAsync(NewVerifierName))) return;
+        NewVerifierName = "";
+        await LoadVerifiersAsync();
+        cardSync.Kick();
+        var code = MemberCardCrypto.FormatVerifierCode(r.Code);
+        var text = $"Код за проверка на {r.Verifier.Name}:\n\n{code}\n\n" +
+                   "Кодът се показва само сега и не се пази в програмата. Служителят го въвежда в приложението „Читалище Яворец“ → " +
+                   "„Проверка на членска карта“. Кодът важи, след като регистърът бъде изпратен към сървъра (до 15 минути).";
+        if (Dialogs.Confirm(text, "Нов проверяващ", false, "Копирай кода", "Затвори"))
+        {
+            try
+            {
+                Clipboard.SetText(code);
+                Shell.Toast("Кодът е копиран.");
+            }
+            catch (Exception ex)
+            {
+                Dialogs.Error("Копирането е неуспешно: " + ex.Message);
+            }
+        }
+    }
+
+    [RelayCommand]
+    private async Task RemoveVerifierAsync(MemberCardVerifier? v)
+    {
+        if (v is null) return;
+        if (!Dialogs.Confirm($"{v.Name} няма да може да проверява членски карти. Устройствата, на които е влязъл, спират да проверяват " +
+                             "след следващото изпращане на регистъра.\n\nПродължаване?", "Премахване на проверяващ", true, "Премахни")) return;
+        if (!await RunAsync(() => cards.RemoveVerifierAsync(v.Id))) return;
+        await LoadVerifiersAsync();
+        cardSync.Kick();
+        Shell.Toast("Проверяващият е премахнат.");
     }
 
     [ObservableProperty] private string _ocrStatus = "";

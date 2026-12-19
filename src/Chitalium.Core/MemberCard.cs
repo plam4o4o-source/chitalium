@@ -36,6 +36,32 @@ public static class MemberCardCrypto
         return up || down;
     }
 
+    /// <summary>Азбука на Crockford base32 – без I, L, O, U (не се бъркат с 1, 0 и V при преписване).</summary>
+    public const string VerifierAlphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+    public const int VerifierCodeLength = 16;
+
+    /// <summary>Нов код на проверяващ: 16 знака (80 бита), напр. „7K3M-Q9TX-2RWD-HB4P“ след <see cref="FormatVerifierCode"/>.</summary>
+    public static string NewVerifierCode()
+    {
+        var chars = new char[VerifierCodeLength];
+        for (var i = 0; i < chars.Length; i++) chars[i] = VerifierAlphabet[RandomNumberGenerator.GetInt32(VerifierAlphabet.Length)];
+        return new string(chars);
+    }
+
+    /// <summary>Като моста (normCode): главни букви, само латински букви и цифри – тирета и интервали отпадат.</summary>
+    public static string NormalizeVerifierCode(string? code) =>
+        new string((code ?? "").ToUpperInvariant().Where(c => c is >= '0' and <= '9' or >= 'A' and <= 'Z').ToArray());
+
+    /// <summary>SHA-256 (малки hex букви) на нормализирания код – само това се изпраща на моста.</summary>
+    public static string HashVerifierCode(string code) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(NormalizeVerifierCode(code)))).ToLowerInvariant();
+
+    public static string FormatVerifierCode(string code)
+    {
+        var n = NormalizeVerifierCode(code);
+        return string.Join("-", Enumerable.Range(0, (n.Length + 3) / 4).Select(i => n.Substring(i * 4, Math.Min(4, n.Length - i * 4))));
+    }
+
     /// <summary>„pbkdf2-sha256$итерации$сол(base64)$хеш(base64)“.</summary>
     public static string HashPin(string pin, int iterations = PinIterations)
     {

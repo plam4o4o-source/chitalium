@@ -29,6 +29,8 @@ public static class MemberCardKeys
     public const string Holder = "members.card.holder";
     public const string Bank = "members.card.bank";
     public const string Reason = "members.card.reason";
+    /// <summary>Проверяващи (служители с код за проверка на QR) – JSON списък; кодът се пази само като SHA-256.</summary>
+    public const string Verifiers = "members.card.verifiers";
 
     public const string DefaultUrl = "https://chyavorec.org/api/members";
 }
@@ -38,6 +40,9 @@ public sealed record MemberCardSettings(bool Enabled, string Url, string UploadK
 public sealed record MemberCardStatus(MemberCardActivation Activation, bool Enabled, bool Configured, DateTime? LastSync, int? LastCount, string? LastError);
 
 public sealed record MemberAccessInfo(bool HasConsent, DateTime? ConsentOn, string? RecordedBy, string? Guardian, bool HasPin, DateTime? PinIssuedOn);
+
+/// <summary>Служител, който проверява QR кодовете на членовете (вход в приложението с код).</summary>
+public sealed record MemberCardVerifier(string Id, string Name, string CodeHash, DateTime CreatedOn);
 
 public enum MemberCardSyncOutcome { NotConfigured, Unchanged, Sent, Failed }
 
@@ -150,6 +155,58 @@ public class MemberCardService(IDbFactory dbFactory, ICurrentUser currentUser, A
         return rem == 1;
     }
 
+    // ------------------------------------------------------------------ проверяващи
+
+    public const int MaxVerifiers = 50;
+
+    public async Task<IReadOnlyList<MemberCardVerifier>> ListVerifiersAsync()
+    {
+        var json = await settings.GetAsync(MemberCardKeys.Verifiers);
+        if (string.IsNullOrWhiteSpace(json)) return [];
+        try
+        {
+            return (JsonSerializer.Deserialize<List<MemberCardVerifier>>(json) ?? [])
+                .Where(v => v is { Id.Length: > 0, Name.Length: > 0 } && v.CodeHash is { Length: 64 })
+                .OrderBy(v => v.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>Добавя проверяващ и връща кода му – единственият път, когато кодът се вижда.</summary>
+    public async Task<(MemberCardVerifier Verifier, string Code)> AddVerifierAsync(string name)
+    {
+        RequireAdmin();
+        await RequireActivatedAsync();
+        name = (name ?? "").Trim();
+        if (name.Length == 0) throw new ValidationException("Въведете име на проверяващия.");
+        if (name.Length > 80) throw new ValidationException("Името е твърде дълго (до 80 знака).");
+        var list = (await ListVerifiersAsync()).ToList();
+        if (list.Count >= MaxVerifiers) throw new ValidationException($"Допускат се до {MaxVerifiers} проверяващи.");
+        if (list.Any(v => string.Equals(v.Name, name, StringComparison.CurrentCultureIgnoreCase)))
+            throw new ValidationException("Вече има проверяващ с това име. За нов код първо премахнете стария.");
+        var code = MemberCardCrypto.NewVerifierCode();
+        var v = new MemberCardVerifier("v" + Guid.NewGuid().ToString("N")[..12], name, MemberCardCrypto.HashVerifierCode(code), clock.Now);
+        list.Add(v);
+        await settings.SetAsync(MemberCardKeys.Verifiers, JsonSerializer.Serialize(list));
+        await Audit.LogAsync("Добавен проверяващ за електронната членска карта", "Settings", null, name);
+        return (v, code);
+    }
+
+    /// <summary>Премахва проверяващ – след следващата синхронизация кодът му спира да важи и за вече влезлите устройства.</summary>
+    public async Task RemoveVerifierAsync(string id)
+    {
+        RequireAdmin();
+        var list = (await ListVerifiersAsync()).ToList();
+        var v = list.FirstOrDefault(x => x.Id == id);
+        if (v is null) return;
+        list.Remove(v);
+        await settings.SetAsync(MemberCardKeys.Verifiers, JsonSerializer.Serialize(list));
+        await Audit.LogAsync("Премахнат проверяващ за електронната членска карта", "Settings", null, v.Name);
+    }
+
     // ------------------------------------------------------------------ съгласие и ПИН
 
     public async Task<MemberAccessInfo> GetAccessAsync(int memberId)
@@ -257,6 +314,8 @@ public class MemberCardService(IDbFactory dbFactory, ICurrentUser currentUser, A
                 bank = await settings.GetAsync(MemberCardKeys.Bank, ""),
                 reason = await settings.GetAsync(MemberCardKeys.Reason, ""),
             },
+            verifiers = (empty ? [] : await ListVerifiersAsync()).Take(MaxVerifiers)
+                .Select(v => new { id = v.Id, name = v.Name, code = v.CodeHash }).ToList(),
             members = members.Select(m => new
             {
                 no = m.Number,
