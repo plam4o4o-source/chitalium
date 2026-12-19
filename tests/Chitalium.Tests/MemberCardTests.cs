@@ -89,6 +89,27 @@ public class MemberCardTests
     }
 
     [Fact]
+    public async Task Deadlines_RemindAboutExpiringActivation()
+    {
+        Assert.Equal(new DateOnly(2030, 12, 31), MemberCardCrypto.ReadExpiry(NodeActivation));
+        Assert.Null(MemberCardCrypto.ReadExpiry("боклук"));
+        Assert.Null(MemberCardCrypto.ReadExpiry("e30.x"));   // {} – без дата
+
+        var (env, _, _, _) = await SetupAsync();             // код до 31.12.2027
+        using var disposeEnv = env;
+        var reminders = env.Get<ReminderService>();
+        Assert.DoesNotContain(await reminders.GetDeadlinesAsync(14), d => d.Kind == DeadlineKind.MemberCard);
+
+        env.Clock.Now = new DateTime(2027, 11, 20, 10, 0, 0); // 41 дни преди изтичането – извън 14-дневния прозорец, но в 45-дневния
+        var item = Assert.Single(await reminders.GetDeadlinesAsync(14), d => d.Kind == DeadlineKind.MemberCard);
+        Assert.Equal(41, item.DaysLeft);
+        Assert.Equal(new DateTime(2027, 12, 31), item.DueDate);
+
+        env.Clock.Now = new DateTime(2028, 1, 5, 10, 0, 0);  // изтекъл – остава като просрочен
+        Assert.True(Assert.Single(await reminders.GetDeadlinesAsync(14), d => d.Kind == DeadlineKind.MemberCard).IsOverdue);
+    }
+
+    [Fact]
     public async Task Consent_RequiresActivation()
     {
         using var env = new TestEnvironment();

@@ -575,6 +575,9 @@ public partial class DeadlinesViewModel(IShell shell, ILogger<DeadlinesViewModel
             case DeadlineKind.ProjectReport:
                 await shell.NavigateAsync(typeof(ProjectsViewModel), item.RefId);
                 break;
+            case DeadlineKind.MemberCard:
+                await shell.NavigateAsync(typeof(SettingsViewModel));
+                break;
             case DeadlineKind.Statutory:
                 await shell.NavigateAsync(typeof(ActivitiesViewModel), new ActivitiesNavigation(ReportYear: item.Code == "znch-report" ? item.DueDate.Year - 1 : null));
                 break;

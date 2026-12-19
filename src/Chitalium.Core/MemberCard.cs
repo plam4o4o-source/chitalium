@@ -74,6 +74,27 @@ public static class MemberCardCrypto
         return data + "." + Base64Url.EncodeToString(sig);
     }
 
+    /// <summary>
+    /// Крайната дата от кода за активация, без проверка на подписа – само за напомнянето
+    /// „изтича кодът“ (истинската проверка е <see cref="VerifyActivation"/>). null при повреден код.
+    /// </summary>
+    public static DateOnly? ReadExpiry(string? token)
+    {
+        token = (token ?? "").Trim();
+        var dot = token.IndexOf('.');
+        if (dot < 1) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(Base64Url.DecodeFromChars(token.AsSpan(0, dot)));
+            return doc.RootElement.TryGetProperty("exp", out var e) &&
+                   DateOnly.TryParseExact(e.GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+        }
+        catch (Exception ex) when (ex is FormatException or JsonException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
     public static MemberCardActivation VerifyActivation(string? token, string publicKeyBase64, DateOnly today)
     {
         token = (token ?? "").Trim();

@@ -163,6 +163,21 @@ public partial class MembersViewModel(IShell shell, ILogger<MembersViewModel> lo
         }
     }
 
+    /// <summary>Декларация за съгласие с имената и номера на члена – за подпис преди „Запиши съгласието“.</summary>
+    [RelayCommand]
+    private async Task PrintConsentAsync()
+    {
+        if (Editing is not { Id: > 0 } m) return;
+        try
+        {
+            ConsentForm.Print(await OrganizationInfo.LoadAsync(settings), m.Number, m.FullName);
+        }
+        catch (Exception ex)
+        {
+            Dialogs.Error("Печатът е неуспешен: " + ex.Message);
+        }
+    }
+
     [RelayCommand]
     private async Task WithdrawConsentAsync()
     {

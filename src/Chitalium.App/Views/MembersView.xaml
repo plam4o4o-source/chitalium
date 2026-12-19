@@ -276,6 +276,8 @@
                                             </StackPanel>
                                         </Grid>
                                         <WrapPanel Margin="0,8,0,0">
+                                            <Button ui:Ui.Icon="&#xE749;" Content="Бланка за съгласие" Command="{Binding PrintConsentCommand}"
+                                                    ToolTip="Отпечатва декларацията за съгласие с имената и номера на члена – за подпис." />
                                             <Button ui:Ui.Icon="&#xE8FB;" Content="Запиши съгласието" Command="{Binding RecordConsentCommand}"
                                                     ToolTip="Членът е подписал декларация за съгласие с обработването на данните в мобилното приложение." />
                                             <Button Style="{StaticResource Btn.Success}" ui:Ui.Icon="&#xE8D7;" Content="Издай ПИН" Command="{Binding IssuePinCommand}"

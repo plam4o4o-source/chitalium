@@ -33,9 +33,10 @@ public static class PinSlip
         table.Inlines.Add(new Bold(new Run(pin)) { FontFamily = new FontFamily("Consolas"), FontSize = 22 });
         doc.Blocks.Add(table);
         doc.Blocks.Add(new Paragraph(new Run(
-            "1. Инсталирайте приложението „Читалище Яворец“ от Google Play.\n" +
+            "1. Инсталирайте приложението „Читалище Яворец“ за Android.\n" +
             "2. Отворете „Моето“ → „Членска карта“ и въведете членския номер и ПИН-а.\n" +
-            "3. Пазете ПИН-а в тайна. При загуба поискайте нов от читалището – старият спира да важи.")));
+            "3. Пазете ПИН-а в тайна. При загуба поискайте нов от читалището – старият спира да важи.\n" +
+            "Подробни инструкции и откъде се сваля приложението: chyavorec.org/chlenska-karta")));
         doc.Blocks.Add(new Paragraph(new Run($"Издадена на {DateTime.Today:dd.MM.yyyy}. Можете да оттеглите съгласието си по всяко време в читалището – тогава достъпът спира."))
             { FontSize = 11, Foreground = Brushes.DimGray });
         dlg.PrintDocument(((IDocumentPaginatorSource)doc).DocumentPaginator, $"ПИН – членски № {memberNumber}");

@@ -16,7 +16,7 @@ namespace Chitalium.App.ViewModels;
 
 public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> log, SettingsService settings, IAppPaths paths, AppInfo app,
     Chitalium.Reports.LetterheadService letterhead, AuditService audit, Chitalium.Reports.EmailSender mail,
-    IOcrEngine ocr, AttachmentService attachments, MemberCardService cards, MemberCardSync cardSync)
+    IOcrEngine ocr, AttachmentService attachments, MemberCardService cards, MemberCardSync cardSync, IClock clock)
     : ViewModelBase(shell, log)
 {
     // ------------------------------------------------------------ Електронна членска карта
@@ -56,6 +56,9 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
                 ? $"Активирана за „{st.Activation.Org}“ до {st.Activation.Expires:dd.MM.yyyy}."
                 : "Не е активирана: " + st.Activation.Problem
         };
+        if (st.Activation is { IsValid: true, Expires: { } exp } && exp.DayNumber - DateOnly.FromDateTime(clock.Today).DayNumber is var left
+            && left <= ReminderService.MemberCardRenewDays)
+            parts.Add($"Внимание: кодът изтича след {left} дни – направете нов с KeyGen (т. 7) и го въведете тук.");
         if (!st.Enabled) parts.Add("Синхронизацията е изключена.");
         else if (st.LastError is { } err) parts.Add("Последен опит: " + err);
         else if (st.LastSync is { } last) parts.Add($"Последно изпращане: {last.ToLocalTime():dd.MM.yyyy HH:mm} ({st.LastCount} членове).");

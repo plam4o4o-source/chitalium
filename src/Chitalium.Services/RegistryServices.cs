@@ -182,7 +182,7 @@ public class TaskService(IDbFactory dbFactory, ICurrentUser currentUser, AuditSe
     }
 }
 
-public enum DeadlineKind { Document, Task, Reminder, Statutory, Decision, Mandate, ProjectReport }
+public enum DeadlineKind { Document, Task, Reminder, Statutory, Decision, Mandate, ProjectReport, MemberCard }
 
 /// <summary>Обединен запис за срок – от документ, задача или свободно напомняне.</summary>
 public record DeadlineItem(DeadlineKind Kind, int RefId, string Title, string? Details, DateTime DueDate, int DaysLeft, string? Code = null)
@@ -195,6 +195,7 @@ public record DeadlineItem(DeadlineKind Kind, int RefId, string Title, string? D
         DeadlineKind.Decision => "Решение",
         DeadlineKind.Mandate => "Мандат",
         DeadlineKind.ProjectReport => "Проект",
+        DeadlineKind.MemberCard => "Членска карта",
         _ => "Напомняне"
     };
     /// <summary>Може да се отбележи като изпълнено направо от списъка със сроковете.</summary>
@@ -213,6 +214,9 @@ public record DeadlineItem(DeadlineKind Kind, int RefId, string Title, string? D
 public class ReminderService(IDbFactory dbFactory, ICurrentUser currentUser, AuditService audit, IClock clock, SettingsService settings)
     : ServiceBase(dbFactory, currentUser, audit)
 {
+    /// <summary>Колко дни преди изтичането на кода за членската карта започва напомнянето.</summary>
+    public const int MemberCardRenewDays = 45;
+
     /// <summary>Всички неизпълнени срокове до <paramref name="daysAhead"/> дни напред, включително просрочените.</summary>
     public async Task<List<DeadlineItem>> GetDeadlinesAsync(int daysAhead = 30)
     {
@@ -266,6 +270,16 @@ public class ReminderService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
                         && p.Status != ProjectStatus.Rejected && p.Status != ProjectStatus.Completed).ToListAsync();
         items.AddRange(projects.Select(p => new DeadlineItem(DeadlineKind.ProjectReport, p.Id, $"Отчет по проект „{p.Name}“", p.Funder,
             p.ReportDeadline!.Value, Days(p.ReportDeadline.Value))));
+
+        // Кодът за активация на електронната членска карта – напомня се поне 45 дни по-рано,
+        // защото новият код се прави с KeyGen на компютъра на издателя.
+        if (MemberCardCrypto.ReadExpiry(await settings.GetAsync(MemberCardKeys.Activation)) is { } cardExp)
+        {
+            var due = cardExp.ToDateTime(TimeOnly.MinValue);
+            if (due < limit || Days(due) <= MemberCardRenewDays)
+                items.Add(new DeadlineItem(DeadlineKind.MemberCard, 0, "Изтича кодът за активация на електронната членска карта",
+                    "Нов код: Chitalium.KeyGen → 7; въвежда се в „Настройки“ → „Електронна членска карта“.", due, Days(due)));
+        }
 
         return items.OrderBy(i => i.DueDate).ToList();
 
