@@ -100,6 +100,9 @@ public class MemberCardService(IDbFactory dbFactory, ICurrentUser currentUser, A
         var iban = NormalizeIban(s.Iban);
         if (iban.Length > 0 && !IsValidIban(iban)) throw new ValidationException("IBAN-ът не е валиден – проверете цифрите.");
         var key = s.UploadKey.Trim();
+        if (LooksLikeHash(key))
+            throw new ValidationException("Това прилича на хеша (SHA-256) на ключа, а не на самия ключ. " +
+                                          "В CHITALIUM се поставя ключът; хешът отива на сървъра (keySha256).");
         if (s.Enabled && (activation.Length == 0 || key.Length == 0))
             throw new ValidationException("За да включите синхронизацията, въведете кода за активация и ключа за качване.");
 
@@ -359,6 +362,10 @@ public class MemberCardService(IDbFactory dbFactory, ICurrentUser currentUser, A
             _sync.Release();
         }
     }
+
+    /// <summary>64 шестнадесетични знака – SHA-256 в hex, т.е. хешът, поставен по погрешка вместо ключа.</summary>
+    internal static bool LooksLikeHash(string key) =>
+        key.Length == 64 && key.All(Uri.IsHexDigit);
 
     private async Task<MemberCardSyncResult> FailAsync(string message)
     {

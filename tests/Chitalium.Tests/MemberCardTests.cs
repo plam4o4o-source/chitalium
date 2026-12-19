@@ -1,3 +1,5 @@
+using System.Text;
+using System.Security.Cryptography;
 using System.Net;
 using System.Text.Json;
 using Chitalium.Core;
@@ -97,6 +99,10 @@ public class MemberCardTests
         await Assert.ThrowsAsync<ValidationException>(() => cards.SaveSettingsAsync(new MemberCardSettings(false, "", "", "боклук.боклук", "", "", "", "")));
         await Assert.ThrowsAsync<ValidationException>(() => cards.SaveSettingsAsync(new MemberCardSettings(false, "http://bridge.test", "", "", "", "", "", "")));
         await Assert.ThrowsAsync<ValidationException>(() => cards.SaveSettingsAsync(new MemberCardSettings(true, "", "", Activation(), "", "", "", "")));
+        // Хешът (SHA-256, hex) на ключа, поставен по погрешка вместо ключа.
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("upload-key-1"))).ToLowerInvariant();
+        var ex = await Assert.ThrowsAsync<ValidationException>(() => cards.SaveSettingsAsync(new MemberCardSettings(false, "", hash, "", "", "", "", "")));
+        Assert.Contains("хеша", ex.Message);
     }
 
     [Fact]
