@@ -218,7 +218,7 @@ public class MemberCardService(IDbFactory dbFactory, ICurrentUser currentUser, A
             : new MemberAccessInfo(true, a.ConsentOn, a.ConsentRecordedBy, a.GuardianName, a.PinHash is { Length: > 0 }, a.PinIssuedOn);
     }
 
-    /// <summary>Записва писменото съгласие на члена (или на родител/настойник за непълнолетен).</summary>
+    /// <summary>Записва писменото съгласие на члена (или на родител/настойник за член под 14 г.).</summary>
     public async Task RecordConsentAsync(int memberId, DateTime consentOn, string? guardianName)
     {
         RequireEdit();

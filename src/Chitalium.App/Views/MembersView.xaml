@@ -271,7 +271,8 @@
                                                 <DatePicker SelectedDate="{Binding ConsentDate}" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="2">
-                                                <TextBlock Text="Родител/настойник (само за непълнолетен)" Style="{StaticResource Label}" />
+                                                <TextBlock Text="Родител/настойник (само за член под 14 г.)" Style="{StaticResource Label}"
+                                                           ToolTip="От 14 години членът сам дава съгласие (чл. 25в ЗЗЛД). Под 14 г. – подписва родител или настойник." />
                                                 <TextBox Text="{Binding GuardianName, UpdateSourceTrigger=PropertyChanged}" />
                                             </StackPanel>
                                         </Grid>

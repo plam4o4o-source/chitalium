@@ -530,7 +530,7 @@ public class MemberOnlineAccess : Entity
     public DateTime ConsentOn { get; set; }
     /// <summary>Кой е записал съгласието в програмата.</summary>
     public string ConsentRecordedBy { get; set; } = "";
-    /// <summary>Родител/настойник, дал съгласието за непълнолетен член (празно – съгласието е лично).</summary>
+    /// <summary>Родител/настойник, дал съгласието за член под 14 г. (празно – съгласието е лично).</summary>
     public string? GuardianName { get; set; }
     /// <summary>PBKDF2-SHA256 хеш на ПИН-а (самият ПИН не се пази никъде).</summary>
     public string? PinHash { get; set; }
