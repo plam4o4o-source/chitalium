@@ -191,7 +191,7 @@ public record DeadlineItem(DeadlineKind Kind, int RefId, string Title, string? D
     {
         DeadlineKind.Document => "Документ",
         DeadlineKind.Task => "Задача",
-        DeadlineKind.Statutory => "Закон (ЗНЧ)",
+        DeadlineKind.Statutory => "Закон",
         DeadlineKind.Decision => "Решение",
         DeadlineKind.Mandate => "Мандат",
         DeadlineKind.ProjectReport => "Проект",
@@ -236,7 +236,7 @@ public class ReminderService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
         var reminders = await db.Reminders.AsNoTracking().Where(r => !r.IsDone && r.DueAt < limit).ToListAsync();
         items.AddRange(reminders.Select(r => new DeadlineItem(DeadlineKind.Reminder, r.Id, r.Title, null, r.DueAt, Days(r.DueAt))));
 
-        // Законови срокове по ЗНЧ: показва се най-близкият неизпълнен (просроченият – до 60 дни след срока).
+        // Законови срокове (ЗНЧ и общите закони за ЮЛНЦ): показва се най-близкият неизпълнен (просроченият – до 60 дни след срока).
         foreach (var s in StatutoryDeadlines.All)
         {
             foreach (var year in new[] { today.Year - 1, today.Year, today.Year + 1 })

@@ -131,9 +131,21 @@ public class MeetingTests
         items = await reminders.GetDeadlinesAsync(30);
         Assert.DoesNotContain(items, i => i.Kind is DeadlineKind.Decision or DeadlineKind.Statutory);
 
-        // По-нататък: докладът до 31 март 2027.
-        var report = Assert.Single(await reminders.GetDeadlinesAsync(120), i => i.Kind == DeadlineKind.Statutory);
-        Assert.Equal(new DateTime(2027, 3, 31), report.DueDate);
+        // По-нататък (до 11.04.2027): справките към НАП, годишният отчет пред общото събрание и докладът до кмета.
+        var next = (await reminders.GetDeadlinesAsync(120)).Where(i => i.Kind == DeadlineKind.Statutory).OrderBy(i => i.DueDate).ToList();
+        Assert.Equal(["zddfl-73", "znch-annual", "znch-report"], next.Select(i => i.Code));
+        Assert.Equal([new DateTime(2027, 2, 28), new DateTime(2027, 3, 30), new DateTime(2027, 3, 31)], next.Select(i => i.DueDate));
+
+        // Целият календар: 7 срока, с различни кодове, всеки с правно основание и валидна дата.
+        Assert.Equal(7, StatutoryDeadlines.All.Count);
+        Assert.Equal(7, StatutoryDeadlines.All.Select(d => d.Code).Distinct().Count());
+        Assert.All(StatutoryDeadlines.All, d =>
+        {
+            Assert.Contains("чл.", d.Details, StringComparison.OrdinalIgnoreCase);
+            _ = new DateTime(2027, d.Month, d.Day);
+        });
+        var year = (await reminders.GetDeadlinesAsync(366)).Where(i => i.Kind == DeadlineKind.Statutory).ToList();
+        Assert.Equal(7, year.Count);
     }
 }
 
