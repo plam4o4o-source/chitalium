@@ -75,7 +75,8 @@ public partial class MainWindow : Window
         try
         {
             var dpi = VisualTreeHelper.GetDpi(this);
-            var size = new Size(Root.ActualWidth, Root.ActualHeight);
+            // Картината на Root включва и мащаба за едър текст.
+            var size = new Size(Root.ActualWidth * ThemeManager.Scale, Root.ActualHeight * ThemeManager.Scale);
             var visual = new DrawingVisual();
             using (var dc = visual.RenderOpen())
             {

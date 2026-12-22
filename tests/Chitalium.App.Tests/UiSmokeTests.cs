@@ -301,7 +301,8 @@ public class UiSmokeTests
         var dir = Environment.GetEnvironmentVariable("CHITALIUM_SCREENSHOTS");
         if (string.IsNullOrWhiteSpace(dir) || window.Content is not FrameworkElement root) return;
         Directory.CreateDirectory(dir);
-        var size = new Size(root.ActualWidth, root.ActualHeight);
+        var scale = root.LayoutTransform.Value.M11;
+        var size = new Size(root.ActualWidth * scale, root.ActualHeight * scale);
         var visual = new System.Windows.Media.DrawingVisual();
         using (var dc = visual.RenderOpen())
         {

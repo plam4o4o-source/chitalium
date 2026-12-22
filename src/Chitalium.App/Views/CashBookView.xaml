@@ -194,7 +194,7 @@
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="№" Binding="{Binding RowNumber}" Width="34" ElementStyle="{StaticResource CellText}" />
                         <DataGridTextColumn Header="Дата" Binding="{Binding Date, StringFormat=dd.MM.yyyy}" Width="80" ElementStyle="{StaticResource CellText}" />
-                        <DataGridTextColumn Header="Документ" Binding="{Binding DocumentNumber}" Width="76" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Документ" Binding="{Binding DocumentNumber}" Width="86" ElementStyle="{StaticResource CellText}" />
                         <DataGridTextColumn Header="Основание" Binding="{Binding Description}" Width="2*" ElementStyle="{StaticResource CellText}" />
                         <DataGridTextColumn Header="Вид" Binding="{Binding Category}" Width="*" ElementStyle="{StaticResource CellText}" />
                         <DataGridTextColumn Header="Приход" Binding="{Binding Income, StringFormat='#,##0.00;-#,##0.00;#'}" Width="70" ElementStyle="{StaticResource CellText}" />
