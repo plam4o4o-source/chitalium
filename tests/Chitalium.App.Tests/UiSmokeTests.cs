@@ -137,6 +137,8 @@ public class UiSmokeTests
                             selected.SetValue(page, items[0]);
                             await Pump();
                             Check(errors, bindingErrors, dialogs, $"{theme}/{nav.Title}/избран запис");
+                            await Task.Delay(300);
+                            Screenshot(window, $"{theme}-{main.NavItems.IndexOf(nav):00}-запис");
                             if (page.GetType().GetProperty("HasUnsavedChanges")?.GetValue(page) is true)
                                 lock (errors) errors.Add($"[{theme}/{nav.Title}] току-що избран запис се отчита като променен");
                             if (page.GetType().GetProperty("CancelCommand")?.GetValue(page) is IRelayCommand cancelSel) cancelSel.Execute(null);
@@ -155,6 +157,31 @@ public class UiSmokeTests
                             await Pump();
                         }
                     }
+                    // Едър текст на малък екран: страничната лента се свива, а страницата не се отрязва.
+                    Step($"{theme}: едър текст");
+                    ThemeManager.SetScale(130);
+                    await main.NavigateAsync(typeof(RegisterViewModel), null);
+                    main.Toasts.Show("Документът е записан.", ToastKind.Success);
+                    await Pump();
+                    await Task.Delay(500);
+                    if (!Ui.GetCompact((DependencyObject)window.FindName("Sidebar")))
+                        lock (errors) errors.Add($"[{theme}] страничната лента не се свива при едър текст");
+                    Screenshot(window, $"{theme}-едър-текст");
+                    main.Toasts.DismissCommand.Execute(main.Toasts.Items[0]);
+                    await Task.Delay(700);
+                    if (main.Toasts.Items.Count > 0) lock (errors) errors.Add($"[{theme}] затвореното известие остава");
+                    ThemeManager.SetScale(100);
+                    await Pump();
+                    Check(errors, bindingErrors, dialogs, $"{theme}/едър текст");
+
+                    // Смяна на темата с отворен прозорец: преходът свършва и темата се връща.
+                    await main.ToggleThemeCommand.ExecuteAsync(null);
+                    await Task.Delay(600);
+                    if (((UIElement)window.FindName("ThemeFade")).Visibility == Visibility.Visible)
+                        lock (errors) errors.Add($"[{theme}] преходът между темите не приключва");
+                    await main.ToggleThemeCommand.ExecuteAsync(null);
+                    await Task.Delay(600);
+                    Check(errors, bindingErrors, dialogs, $"{theme}/смяна на темата");
                     window.CloseWithoutPrompt();
                 }
 
@@ -185,6 +212,8 @@ public class UiSmokeTests
                     w.Show();
                     await Pump();
                     Check(errors, bindingErrors, dialogs, w.GetType().Name);
+                    await Task.Delay(300);
+                    Screenshot(w, "прозорец-" + w.GetType().Name);
                     Step("затваряне " + w.GetType().Name);
                     w.Close();
                     await Pump();

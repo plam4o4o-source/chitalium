@@ -31,7 +31,7 @@ public class LetterheadService(IAppPaths paths, SettingsService settings, ICurre
 
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
         var temp = FilePath + ".new";
-        File.Copy(sourceFile, temp, true);
+        WritableFile.Copy(sourceFile, temp);
         try
         {
             using (var doc = WordPlaceholders.OpenEditable(temp))

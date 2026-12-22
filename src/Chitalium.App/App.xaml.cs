@@ -98,6 +98,29 @@ public partial class App : Application
         return Path.Combine(Path.GetTempPath(), $"ChitaliumDemo-{Environment.ProcessId}");
     }
 
+    /// <summary>
+    /// Изтрива оставените във временната папка страници за печат и копия (имена, адреси, телефони) по-стари от ден.
+    /// Веднага след печат не може – браузърът още ги чете.
+    /// </summary>
+    private static void CleanTempFiles()
+    {
+        try
+        {
+            foreach (var item in new DirectoryInfo(Path.GetTempPath()).EnumerateFileSystemInfos("chitalium-*"))
+            {
+                if (!System.Text.RegularExpressions.Regex.IsMatch(item.Name, @"^chitalium-([a-z]+-)?[0-9a-f]{32}(\.\w+)?$")
+                    || item.LastWriteTimeUtc > DateTime.UtcNow.AddDays(-1)) continue;
+                try
+                {
+                    if (item is DirectoryInfo dir) dir.Delete(true);
+                    else item.Delete();
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* отворен е – следващия път */ }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* временната папка е недостъпна */ }
+    }
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -302,6 +325,7 @@ public partial class App : Application
             {
                 _log!.LogError(ex, "Подготовката за разпознаване на текст е неуспешна");
             }
+            CleanTempFiles();
             sp.GetRequiredService<BackgroundIndexer>().Kick();
         });
         updates.StartPeriodicChecks();

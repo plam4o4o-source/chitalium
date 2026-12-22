@@ -18,6 +18,7 @@ public abstract partial class ListEditorViewModel<T>(IShell shell, ILogger logge
 {
     private bool _suppress;
     private string? _snapshot;
+    private int _loadVersion;
 
     /// <summary>
     /// Снимка само на простите полета на записа (текст, числа, дати, изброявания). Свързаните обекти
@@ -32,8 +33,33 @@ public abstract partial class ListEditorViewModel<T>(IShell shell, ILogger logge
         return t.IsPrimitive || t.IsEnum || t == typeof(string) || t == typeof(decimal) || t == typeof(DateTime) || t == typeof(Guid) || t == typeof(TimeSpan);
     }
 
-    private static string Snap(T item) =>
-        string.Join("\u001f", SnapshotProperties.Select(p => Convert.ToString(p.GetValue(item), System.Globalization.CultureInfo.InvariantCulture)));
+    private string Snap(T item) =>
+        string.Join("\u001f", SnapshotProperties.Select(p => Convert.ToString(p.GetValue(item), System.Globalization.CultureInfo.InvariantCulture))
+            .Append(SnapshotExtra(item)));
+
+    /// <summary>Друго съдържание на формата, чиято промяна също трябва да се пази (напр. решенията на заседание).</summary>
+    protected virtual string SnapshotExtra(T item) => "";
+
+    // Втора форма на същата страница (състав на орган, група, зала).
+    private object? _side;
+    private string? _sideSnapshot;
+
+    private static string SideSnap(object? o) => o is null ? "" : string.Join("\u001f", o.GetType().GetProperties()
+        .Where(p => p.CanRead && p.CanWrite && p.GetIndexParameters().Length == 0 && IsSimple(p.PropertyType))
+        .Select(p => Convert.ToString(p.GetValue(o), System.Globalization.CultureInfo.InvariantCulture)));
+
+    /// <summary>Запомня с какво е отворена втората форма; null – формата е затворена.</summary>
+    protected void TrackSide(object? item)
+    {
+        _side = item;
+        _sideSnapshot = SideSnap(item);
+    }
+
+    private bool SideChanged => CanEdit && _side is not null && SideSnap(_side) != _sideSnapshot;
+
+    /// <summary>Пита, преди друг ред да замени незаписаното във втората форма.</summary>
+    protected bool ConfirmReplaceSide() =>
+        !SideChanged || Dialogs.Confirm("Имате незаписани промени. Да бъдат ли отхвърлени?", "Незаписани промени", true, "Отхвърли");
 
     public ObservableCollection<T> Items { get; } = [];
 
@@ -46,7 +72,8 @@ public abstract partial class ListEditorViewModel<T>(IShell shell, ILogger logge
     public bool CanDelete => Editing is { Id: > 0 } && CanEdit;
     public int Count => Items.Count;
     /// <summary>Сравнява текущото състояние на формата със снимката при отварянето ѝ.</summary>
-    public override bool HasUnsavedChanges => Editing is not null && CanEdit && Snap(Editing) != _snapshot;
+    protected bool EditorChanged => Editing is not null && CanEdit && Snap(Editing) != _snapshot;
+    public override bool HasUnsavedChanges => EditorChanged || SideChanged;
 
     protected abstract Task<IEnumerable<T>> LoadAsync();
     protected abstract T Clone(T source);
@@ -55,6 +82,8 @@ public abstract partial class ListEditorViewModel<T>(IShell shell, ILogger logge
     protected abstract string Describe(T item);
     protected virtual T CreateNew() => new();
     protected virtual void AttachEditor(T item) { }
+    /// <summary>Преди записът да се покаже: тук се допълват падащите списъци (по-късна смяна би нулирала избора му).</summary>
+    protected virtual void PrepareEditor(T item) { }
     protected virtual void DetachEditor(T item) { }
 
     /// <summary>Обновява снимката след програмна промяна на формата, която не е потребителска редакция.</summary>
@@ -68,11 +97,14 @@ public abstract partial class ListEditorViewModel<T>(IShell shell, ILogger logge
     [RelayCommand]
     public async Task ReloadAsync()
     {
-        IsBusy = true;
+        BeginBusy();
+        var version = ++_loadVersion;
         try
         {
-            var id = Selected?.Id;
             var items = await LoadAsync();
+            // Междувременно е пуснато по-ново зареждане (бързо писане в търсенето) – старият резултат не го презаписва.
+            if (version != _loadVersion) return;
+            var id = Selected?.Id;
             Items.Clear();
             foreach (var i in items) Items.Add(i);
             OnPropertyChanged(nameof(Count));
@@ -87,7 +119,7 @@ public abstract partial class ListEditorViewModel<T>(IShell shell, ILogger logge
         }
         finally
         {
-            IsBusy = false;
+            EndBusy();
         }
     }
 
@@ -100,11 +132,16 @@ public abstract partial class ListEditorViewModel<T>(IShell shell, ILogger logge
     partial void OnSelectedChanged(T? value)
     {
         if (_suppress || value is null || value.Id == Editing?.Id) return;
-        if (HasUnsavedChanges && !Dialogs.Confirm("Имате незаписани промени. Да бъдат ли отхвърлени?", "Незаписани промени", true, "Отхвърли"))
+        if (EditorChanged && !Dialogs.Confirm("Имате незаписани промени. Да бъдат ли отхвърлени?", "Незаписани промени", true, "Отхвърли"))
         {
-            _suppress = true;
-            Selected = Items.FirstOrDefault(i => i.Id == Editing?.Id);
-            _suppress = false;
+            // Таблицата още записва избора си – връщането се прави след това, иначе остава маркиран другият ред.
+            System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(() =>
+            {
+                _suppress = true;
+                Selected = null;
+                Selected = Items.FirstOrDefault(i => i.Id == Editing?.Id);
+                _suppress = false;
+            });
             return;
         }
         BeginEdit(Clone(value));
@@ -113,6 +150,7 @@ public abstract partial class ListEditorViewModel<T>(IShell shell, ILogger logge
     protected void BeginEdit(T item)
     {
         if (Editing is not null) DetachEditor(Editing);
+        PrepareEditor(item);
         Editing = item;
         _snapshot = Snap(item);
         AttachEditor(item);
@@ -125,7 +163,7 @@ public abstract partial class ListEditorViewModel<T>(IShell shell, ILogger logge
     public void New()
     {
         if (!CanEdit) return;
-        if (HasUnsavedChanges && !Dialogs.Confirm("Имате незаписани промени. Да бъдат ли отхвърлени?", "Незаписани промени", true, "Отхвърли")) return;
+        if (EditorChanged && !Dialogs.Confirm("Имате незаписани промени. Да бъдат ли отхвърлени?", "Незаписани промени", true, "Отхвърли")) return;
         _suppress = true;
         Selected = null;
         _suppress = false;
@@ -143,14 +181,15 @@ public abstract partial class ListEditorViewModel<T>(IShell shell, ILogger logge
             _suppress = true;
             Selected = Items.FirstOrDefault(i => i.Id == saved!.Id);
             _suppress = false;
-            if (Selected is not null) BeginEdit(Clone(Selected));
+            // Записът може да не отговаря на текущия филтър – формата пак показва записаното, а не „нов“ и „незаписан“.
+            BeginEdit(Clone(Selected ?? saved!));
         }
     }
 
     [RelayCommand]
     private void Cancel()
     {
-        if (HasUnsavedChanges && !Dialogs.Confirm("Да бъдат ли отхвърлени промените?", "Отказ", true, "Отхвърли")) return;
+        if (EditorChanged && !Dialogs.Confirm("Да бъдат ли отхвърлени промените?", "Отказ", true, "Отхвърли")) return;
         if (Selected is not null) BeginEdit(Clone(Selected));
         else
         {
@@ -230,8 +269,15 @@ public partial class ContactsViewModel(IShell shell, ILogger<ContactsViewModel> 
     [RelayCommand]
     private void SendEmail()
     {
-        if (Editing?.Email is { Length: > 0 } email)
+        if (Editing?.Email is not { Length: > 0 } email) return;
+        try
+        {
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("mailto:" + email) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Dialogs.Warn($"На този компютър няма настроена програма за поща. Адресът е {email}.", "Имейл");
+        }
     }
 }
 
@@ -363,6 +409,12 @@ public partial class TasksViewModel(IShell shell, ILogger<TasksViewModel> log, T
     protected override async Task<IEnumerable<WorkTask>> LoadAsync() =>
         await tasks.SearchAsync(SearchText, OpenOnly, MineOnly ? Shell.User.User?.Id : null);
 
+    protected override void PrepareEditor(WorkTask item)
+    {
+        AssigneeOptions = AssigneeOptions.Keeping(item.AssigneeId, Items.FirstOrDefault(t => t.Id == item.Id)?.Assignee?.FullName);
+        DocumentOptions = DocumentOptions.Keeping(item.DocumentId, item.Document is { } d ? $"{d.RegIndex} – {d.Subject}" : null);
+    }
+
     protected override WorkTask CreateNew() => new() { Author = Shell.User.User?.FullName, DueDate = DateTime.Today.AddDays(7) };
 
     protected override WorkTask Clone(WorkTask t) => new()
@@ -380,6 +432,11 @@ public partial class TasksViewModel(IShell shell, ILogger<TasksViewModel> log, T
     {
         t ??= Editing;
         if (t is not { Id: > 0 }) return;
+        if (Editing?.Id == t.Id && EditorChanged)
+        {
+            Dialogs.Info("Първо запишете промените по задачата.");
+            return;
+        }
         if (await RunAsync(() => tasks.SetStateAsync(t.Id, TaskState.Done), "Задачата е изпълнена."))
         {
             await ReloadAsync();
@@ -475,6 +532,7 @@ public partial class UsersViewModel(IShell shell, ILogger<UsersViewModel> log, U
     };
 
     protected override void AttachEditor(User item) => NewPassword = "";
+    protected override string SnapshotExtra(User item) => NewPassword;
 
     protected override async Task<User> SaveItemAsync(User item)
     {

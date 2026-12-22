@@ -97,7 +97,7 @@ public class NsiReportService(IDbFactory dbFactory, SettingsService settings, Ca
         ]));
 
         // Школи, групи и състави с изявите им
-        var groups = await db.Groups.AsNoTracking().Where(g => g.IsActive).ToListAsync();
+        var groups = await db.Groups.AsNoTracking().Where(g => g.IsActive && (g.FoundedOn == null || g.FoundedOn < next)).ToListAsync();
         var events = await db.Events.AsNoTracking().Where(e => e.Date >= from && e.Date < next).ToListAsync();
         var groupRows = new List<NsiRow>();
         foreach (var kind in Enum.GetValues<GroupKind>())

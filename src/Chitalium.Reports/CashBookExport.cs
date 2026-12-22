@@ -285,7 +285,7 @@ public static class CashBookExport
                 }
             }
             if (line.Length > 0 || result.Count == 0) result.Add(line);
-            if (result.Count > 3) result = [.. result.Take(2), result[2].TrimEnd() + "…"];
+            if (result.Count > 14) result = [.. result.Take(13), result[13].TrimEnd() + "…"]; // само срещу абсурдно дълъг текст – книгата се печата и пази
             return result;
         }
     }

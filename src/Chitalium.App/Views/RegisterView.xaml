@@ -116,7 +116,7 @@
                             <TextBlock x:Name="T" Text="{Binding DueDate, StringFormat=dd.MM.yyyy, TargetNullValue=—}" VerticalAlignment="Center" />
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding IsOverdueNow}" Value="True">
-                                    <Setter TargetName="T" Property="Foreground" Value="{DynamicResource Brush.Danger}" />
+                                    <Setter TargetName="T" Property="Foreground" Value="{DynamicResource Brush.DangerText}" />
                                     <Setter TargetName="T" Property="FontWeight" Value="SemiBold" />
                                 </DataTrigger>
                             </DataTemplate.Triggers>
@@ -163,7 +163,7 @@
                 AllowDrop="True" Drop="OnDrop">
             <DockPanel>
                 <Grid DockPanel.Dock="Bottom" Margin="0,10,0,0">
-                    <TextBlock Text="&#xE7BA;  Има незаписани промени" Foreground="{DynamicResource Brush.Warning}" VerticalAlignment="Center"
+                    <TextBlock Text="&#xE7BA;  Има незаписани промени" Foreground="{DynamicResource Brush.WarningText}" VerticalAlignment="Center"
                                FontFamily="{StaticResource Font.Ui}" Visibility="{Binding IsDirty, Converter={StaticResource BoolToVis}}" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}">
                         <Button ui:Ui.Icon="&#xE711;" Content="Отказ" Command="{Binding CancelCommand}" />
@@ -281,8 +281,15 @@
                                     <DataGridTemplateColumn Width="120">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate DataType="{x:Type core:WorkTask}">
-                                                <Button Style="{StaticResource Btn.Link}" Content="Изпълнена" ui:Ui.Icon="&#xE73E;" Visibility="{Binding IsOpen, Converter={StaticResource BoolToVis}}"
-                                                        Command="{Binding Data.CompleteTaskCommand, Source={StaticResource Proxy}}" CommandParameter="{Binding}" />
+                                                <Button Style="{StaticResource Btn.Link}" Content="Изпълнена" ui:Ui.Icon="&#xE73E;"
+                                                        Command="{Binding Data.CompleteTaskCommand, Source={StaticResource Proxy}}" CommandParameter="{Binding}">
+                                                    <Button.Visibility>
+                                                        <MultiBinding Converter="{x:Static ui:AllTrueToVisibility.Instance}">
+                                                            <Binding Path="IsOpen" />
+                                                            <Binding Path="Data.CanEdit" Source="{StaticResource Proxy}" />
+                                                        </MultiBinding>
+                                                    </Button.Visibility>
+                                                </Button>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
@@ -320,7 +327,7 @@
                                                     <Button Style="{StaticResource Btn.Link}" Content="Впиши №" ui:Ui.Icon="&#xE70F;" ToolTip="Копие на файла (Word/PDF) с вписан регистрационен номер"
                                                             Visibility="{Binding Data.CanEdit, Source={StaticResource Proxy}, Converter={StaticResource BoolToVis}}"
                                                             Command="{Binding Data.StampAttachmentCommand, Source={StaticResource Proxy}}" CommandParameter="{Binding}" />
-                                                    <Button Style="{StaticResource Btn.Link}" Foreground="{DynamicResource Brush.Danger}" Content="Премахни" ui:Ui.Icon="&#xE74D;"
+                                                    <Button Style="{StaticResource Btn.Link}" Foreground="{DynamicResource Brush.DangerText}" Content="Премахни" ui:Ui.Icon="&#xE74D;"
                                                             Visibility="{Binding Data.CanEdit, Source={StaticResource Proxy}, Converter={StaticResource BoolToVis}}"
                                                             Command="{Binding Data.RemoveAttachmentCommand, Source={StaticResource Proxy}}" CommandParameter="{Binding}" />
                                                 </StackPanel>

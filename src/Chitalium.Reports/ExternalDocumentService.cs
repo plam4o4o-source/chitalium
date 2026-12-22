@@ -27,11 +27,22 @@ public class ExternalDocumentService(DocumentService docs, AttachmentService fil
         var copy = Path.Combine(tempDir, Path.GetFileName(file));
         try
         {
-            File.Copy(file, copy);
+            return await RegisterCopyAsync(file, copy, draft);
+        }
+        finally
+        {
+            TryDeleteDir(tempDir); // копие с лични данни не остава във временната папка
+        }
+    }
+
+    private async Task<ExternalRegistration> RegisterCopyAsync(string file, string copy, Document draft)
+    {
+        try
+        {
+            WritableFile.Copy(file, copy);
         }
         catch (IOException ex)
         {
-            TryDeleteDir(tempDir);
             throw new ValidationException($"Файлът не може да бъде прочетен – вероятно е отворен в друга програма. Затворете го и опитайте отново.\n\n{ex.Message}");
         }
 
@@ -42,7 +53,6 @@ public class ExternalDocumentService(DocumentService docs, AttachmentService fil
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            TryDeleteDir(tempDir);
             return new ExternalRegistration(doc, null, $"Документът е регистриран с № {doc.RegIndex}, но файлът не беше прикачен: {ex.Message}\n" +
                                                        "Не регистрирайте отново – прикачете файла към този номер от регистъра.");
         }
@@ -54,7 +64,8 @@ public class ExternalDocumentService(DocumentService docs, AttachmentService fil
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return new ExternalRegistration(doc, null, $"Документът е регистриран с № {doc.RegIndex} и оригиналът е прикачен, но номерът не можа да бъде вписан: {ex.Message}");
+            return new ExternalRegistration(doc, null, $"Документът е регистриран с № {doc.RegIndex} и оригиналът е прикачен, но номерът не можа да бъде вписан: {ex.Message}\n" +
+                                                       "Не регистрирайте отново – впишете номера на ръка върху документа.");
         }
     }
 
@@ -70,19 +81,13 @@ public class ExternalDocumentService(DocumentService docs, AttachmentService fil
         try
         {
             var source = Path.Combine(temp, attachment.FileName);
-            File.Copy(files.GetFullPath(attachment), source);
+            WritableFile.Copy(files.GetFullPath(attachment), source);
             var stamped = await StampToFileAsync(source, doc, temp);
             return (await files.AddAsync(doc.Id, stamped.File), stamped.Warning);
         }
         finally
         {
-            try
-            {
-                Directory.Delete(temp, true);
-            }
-            catch (IOException)
-            {
-            }
+            TryDeleteDir(temp);
         }
     }
 

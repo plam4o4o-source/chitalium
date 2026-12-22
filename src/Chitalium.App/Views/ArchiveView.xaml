@@ -66,7 +66,7 @@
                         <TreeView.ItemTemplate>
                             <HierarchicalDataTemplate DataType="{x:Type vm:ArchiveNode}" ItemsSource="{Binding Children}">
                                 <StackPanel Orientation="Horizontal" Margin="0,3">
-                                    <TextBlock Text="{Binding Icon}" Style="{StaticResource Icon}" FontSize="15" Foreground="{DynamicResource Brush.Warning}" />
+                                    <TextBlock Text="{Binding Icon}" Style="{StaticResource Icon}" FontSize="15" Foreground="{DynamicResource Brush.WarningText}" />
                                     <TextBlock Text="{Binding Title}" Margin="8,0,6,0" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Text}" />
                                     <Border Style="{StaticResource Pill}" Background="{DynamicResource Brush.SurfaceAlt}" Padding="7,1">
                                         <TextBlock Text="{Binding Count}" FontSize="11" Foreground="{DynamicResource Brush.TextSecondary}" />

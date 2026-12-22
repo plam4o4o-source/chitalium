@@ -21,7 +21,14 @@ internal static class WordText
         runProps.Append(new FontSize { Val = size.ToString() });
         runProps.Append(new Languages { Val = "bg-BG" });
 
-        return new Paragraph(props, new Run(runProps, new Text(text) { Space = SpaceProcessingModeValues.Preserve }));
+        var run = new Run(runProps);
+        var lines = XmlText.Clean(text).TrimEnd('\n').Split('\n');
+        for (var i = 0; i < lines.Length; i++)
+        {
+            if (i > 0) run.Append(new Break());
+            run.Append(new Text(lines[i]) { Space = SpaceProcessingModeValues.Preserve });
+        }
+        return new Paragraph(props, run);
     }
 
     public static Paragraph Rule() => new(new ParagraphProperties(

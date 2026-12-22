@@ -56,11 +56,26 @@ public partial class HallsViewModel(IShell shell, ILogger<HallsViewModel> log, H
     [ObservableProperty] private bool _isManagingHalls;
     [ObservableProperty] private Hall? _selectedHall;
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasHallEditing))]
+    [NotifyPropertyChangedFor(nameof(HasHallEditing), nameof(CanRemoveHall))]
     private Hall? _hallEditing;
     public bool HasHallEditing => HallEditing is not null;
     [ObservableProperty] private string _hallRateText = "";
     [ObservableProperty] private string _hallCapacityText = "";
+    public bool CanRemoveHall => CanEdit && HallEditing is { Id: > 0 };
+
+    partial void OnHallEditingChanged(Hall? value) => TrackSide(value);
+
+    // Цената и местата се въвеждат като текст; отразяват се и в записа, за да се усети незаписаната промяна.
+    partial void OnHallRateTextChanged(string value)
+    {
+        var rate = 0m;
+        if (HallEditing is { } h && (string.IsNullOrWhiteSpace(value) || Years.TryMoney(value, out rate)) && h.HourlyRate != rate) h.HourlyRate = rate;
+    }
+
+    partial void OnHallCapacityTextChanged(string value)
+    {
+        if (HallEditing is { } h) h.Capacity = int.TryParse(value.Trim(), out var c) ? c : null;
+    }
 
     private bool _syncing;
 
@@ -114,17 +129,13 @@ public partial class HallsViewModel(IShell shell, ILogger<HallsViewModel> log, H
         var filter = HallFilter;
         HallList.Clear();
         ActiveHalls.Clear();
-        HallFilterOptions.Clear();
-        HallFilterOptions.Add(new(null, "Всички зали"));
         foreach (var h in all)
         {
             HallList.Add(h);
-            if (h.IsActive)
-            {
-                ActiveHalls.Add(h);
-                HallFilterOptions.Add(new(h.Id, h.Name));
-            }
+            if (h.IsActive) ActiveHalls.Add(h);
         }
+        HallFilterOptions.Sync([new(null, "Всички зали"), .. all.Where(h => h.IsActive).Select(h => new Option<int?>(h.Id, h.Name))]);
+        OnPropertyChanged(nameof(EditHallId)); // залите в списъка са нови обекти – показва отново избраната
         HallFilter = filter is { } f && all.Any(h => h.Id == f) ? filter : null;
         OnPropertyChanged(nameof(HasHalls));
         OnPropertyChanged(nameof(HasNoHalls));
@@ -325,6 +336,9 @@ public partial class HallsViewModel(IShell shell, ILogger<HallsViewModel> log, H
     private async Task OpenUnpaidAsync(HallBooking? b)
     {
         if (b is null) return;
+        // Филтърът по зала или търсенето може да скриват точно този наем.
+        HallFilter = null;
+        SearchText = "";
         From = Monday(b.Start);
         await SelectByIdAsync(b.Id);
     }
@@ -355,8 +369,11 @@ public partial class HallsViewModel(IShell shell, ILogger<HallsViewModel> log, H
 
     partial void OnSelectedHallChanged(Hall? value)
     {
-        if (value is not null) EditHall(value);
+        if (value is null || value.Id == HallEditing?.Id && !_reloadHall) return;
+        if (_reloadHall || ConfirmReplaceSide()) EditHall(value);
     }
+
+    private bool _reloadHall;
 
     private void EditHall(Hall h)
     {
@@ -368,6 +385,7 @@ public partial class HallsViewModel(IShell shell, ILogger<HallsViewModel> log, H
     [RelayCommand]
     private void NewHall()
     {
+        if (!ConfirmReplaceSide()) return;
         SelectedHall = null;
         EditHall(new Hall());
     }
@@ -398,7 +416,9 @@ public partial class HallsViewModel(IShell shell, ILogger<HallsViewModel> log, H
         if (await RunAsync(async () => saved = await halls.SaveHallAsync(h), "Залата е записана."))
         {
             await LoadHallsAsync();
+            _reloadHall = true;
             SelectedHall = HallList.FirstOrDefault(x => x.Id == saved!.Id);
+            _reloadHall = false;
             await ReloadAsync();
         }
     }
@@ -466,12 +486,9 @@ public partial class VolunteersViewModel(IShell shell, ILogger<VolunteersViewMod
 
     private async Task LoadListsAsync()
     {
-        Names.Clear();
-        foreach (var n in await volunteers.NamesAsync()) Names.Add(n);
-        EventOptions.Clear();
-        EventOptions.Add(new(null, "— без връзка с проява —"));
+        Names.Sync(await volunteers.NamesAsync());
         var events = (await activities.EventsAsync(clock.Today.Year)).Concat(await activities.EventsAsync(clock.Today.Year - 1));
-        foreach (var e in events.OrderByDescending(e => e.Date)) EventOptions.Add(new(e.Id, $"{e.Date:dd.MM.yyyy} {e.Title}"));
+        EventOptions.Sync([new(null, "— без връзка с проява —"), .. events.OrderByDescending(e => e.Date).Select(e => new Option<int?>(e.Id, $"{e.Date:dd.MM.yyyy} {e.Title}"))]);
     }
 
     protected override async Task<IEnumerable<VolunteerWork>> LoadAsync()
@@ -600,7 +617,7 @@ public partial class NsiReportViewModel(IShell shell, ILogger<NsiReportViewModel
 
     private async Task LoadAsync()
     {
-        IsBusy = true;
+        BeginBusy();
         try
         {
             var report = await nsi.BuildAsync(Year);
@@ -619,7 +636,7 @@ public partial class NsiReportViewModel(IShell shell, ILogger<NsiReportViewModel
         }
         finally
         {
-            IsBusy = false;
+            EndBusy();
         }
     }
 

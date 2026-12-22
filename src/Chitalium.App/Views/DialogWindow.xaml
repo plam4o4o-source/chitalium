@@ -26,7 +26,9 @@
                 </Border>
                 <TextBlock x:Name="TitleText" Style="{StaticResource H2}" FontSize="17" Margin="14,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="320" />
             </StackPanel>
-            <TextBlock x:Name="MessageText" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextSecondary}" LineHeight="20" Margin="0,0,0,22" />
+            <ScrollViewer MaxHeight="380" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,0,0,22">
+                <TextBlock x:Name="MessageText" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextSecondary}" LineHeight="20" />
+            </ScrollViewer>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button x:Name="NoButton" IsCancel="True" Click="OnNo" />
                 <Button x:Name="YesButton" Style="{StaticResource Btn.Primary}" IsDefault="True" Margin="0" Click="OnYes" />

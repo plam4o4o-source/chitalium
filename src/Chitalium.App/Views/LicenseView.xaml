@@ -63,7 +63,7 @@
                             <StackPanel Margin="16,0,0,0">
                                 <TextBlock Text="{Binding Status.Title}" Style="{StaticResource H2}" TextWrapping="Wrap" />
                                 <TextBlock Text="{Binding Status.Description}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0" />
-                                <TextBlock Text="{Binding Status.Problem}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource Brush.Danger}"
+                                <TextBlock Text="{Binding Status.Problem}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource Brush.DangerText}"
                                            Visibility="{Binding Status.Problem, Converter={StaticResource BoolToVis}}" />
                                 <Grid Margin="0,12,0,0" Visibility="{Binding IsActivated, Converter={StaticResource BoolToVis}}">
                                     <Grid.ColumnDefinitions>
@@ -105,7 +105,7 @@
                             <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"
                                        Text="Само администратор може да активира лиценза. Обърнете се към администратора на програмата."
                                        Visibility="{Binding IsAdmin, Converter={StaticResource InvBoolToVis}}" />
-                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource Brush.Danger}"
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource Brush.DangerText}"
                                        Text="Тази компилация няма вграден публичен ключ и не може да активира лицензи. Използвайте официалния инсталатор."
                                        Visibility="{Binding IsConfigured, Converter={StaticResource InvBoolToVis}}" />
                         </StackPanel>

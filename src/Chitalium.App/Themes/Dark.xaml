@@ -9,9 +9,15 @@
     <SolidColorBrush x:Key="Brush.Border" Color="#2A3449" />
     <SolidColorBrush x:Key="Brush.Text" Color="#E8EDF6" />
     <SolidColorBrush x:Key="Brush.TextSecondary" Color="#AEB8CA" />
-    <SolidColorBrush x:Key="Brush.TextMuted" Color="#76839A" />
+    <SolidColorBrush x:Key="Brush.TextMuted" Color="#8F9CB3" />
     <SolidColorBrush x:Key="Brush.Accent" Color="#4C8DFF" />
     <SolidColorBrush x:Key="Brush.AccentSoft" Color="#1E3358" />
+    <!-- Запълнени бутони: винаги тъмният вариант на акцента, за да се чете белият надпис. -->
+    <SolidColorBrush x:Key="Brush.AccentFill" Color="#1F6FEB" />
+    <!-- Цветен текст върху повърхност. -->
+    <SolidColorBrush x:Key="Brush.SuccessText" Color="#5FD08A" />
+    <SolidColorBrush x:Key="Brush.DangerText" Color="#FF8F8F" />
+    <SolidColorBrush x:Key="Brush.WarningText" Color="#F5B74D" />
     <SolidColorBrush x:Key="Brush.OnAccent" Color="#FFFFFF" />
     <SolidColorBrush x:Key="Brush.Input" Color="#121827" />
     <SolidColorBrush x:Key="Brush.InputBorder" Color="#323D55" />
@@ -19,9 +25,9 @@
     <SolidColorBrush x:Key="Brush.GridAlt" Color="#1A2132" />
     <SolidColorBrush x:Key="Brush.Hover" Color="#212B40" />
     <SolidColorBrush x:Key="Brush.Overlay" Color="#CC05080F" />
-    <SolidColorBrush x:Key="Brush.Success" Color="#1E9E4A" />
+    <SolidColorBrush x:Key="Brush.Success" Color="#1B8740" />
     <SolidColorBrush x:Key="Brush.Danger" Color="#D93A3A" />
-    <SolidColorBrush x:Key="Brush.Warning" Color="#E08A00" />
+    <SolidColorBrush x:Key="Brush.Warning" Color="#A86200" />
     <SolidColorBrush x:Key="Brush.SuccessSoft" Color="#163A26" />
     <SolidColorBrush x:Key="Brush.WarningSoft" Color="#3D2F12" />
     <SolidColorBrush x:Key="Brush.Purple" Color="#7B4FD6" />

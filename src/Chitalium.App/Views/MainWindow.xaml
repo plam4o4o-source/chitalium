@@ -10,23 +10,23 @@
         TextOptions.TextFormattingMode="Display" UseLayoutRounding="True">
     <Grid x:Name="Root">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="272" />
+            <ColumnDefinition x:Name="SidebarColumn" Width="272" />
             <ColumnDefinition />
         </Grid.ColumnDefinitions>
 
         <!-- ============ Странична лента ============ -->
-        <Border Background="{DynamicResource Brush.Sidebar}">
+        <Border x:Name="Sidebar" Background="{DynamicResource Brush.Sidebar}">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="20,16,16,12">
+                <StackPanel x:Name="Brand" DockPanel.Dock="Top" Orientation="Horizontal" Margin="20,16,16,12">
                     <Image Source="/Chitalium;component/Assets/logo.png" Width="38" Height="38" RenderOptions.BitmapScalingMode="HighQuality" />
-                    <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                    <StackPanel x:Name="BrandText" Margin="12,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="CHITALIUM" Foreground="White" FontFamily="{StaticResource Font.Display}" FontSize="18" FontWeight="Bold" />
                         <TextBlock Text="Електронно деловодство" Foreground="{DynamicResource Brush.SidebarMuted}" FontSize="11" />
                     </StackPanel>
                 </StackPanel>
 
-                <StackPanel DockPanel.Dock="Bottom" Margin="14,8,14,14">
-                    <Border CornerRadius="10" Padding="12,8" Margin="0,0,0,10" Background="{DynamicResource Brush.Warning}"
+                <StackPanel x:Name="SidebarFooter" DockPanel.Dock="Bottom" Margin="14,8,14,14">
+                    <Border x:Name="DemoCard" CornerRadius="10" Padding="12,8" Margin="0,0,0,10" Background="{DynamicResource Brush.Warning}"
                             Visibility="{Binding IsDemo, Converter={StaticResource BoolToVis}}">
                         <StackPanel>
                             <TextBlock Text="ДЕМОНСТРАЦИЯ" Foreground="White" FontWeight="Bold" />
@@ -35,10 +35,10 @@
                         </StackPanel>
                     </Border>
                     <Button Command="{Binding OpenLicenseCommand}" Visibility="{Binding LicenseBadge, Converter={StaticResource BoolToVis}}"
-                            HorizontalAlignment="Stretch" Margin="0,0,0,10" ui:Ui.Icon="&#xE8D7;" Content="{Binding LicenseBadge}"
-                            ToolTip="Отвори „Лиценз“">
+                            HorizontalAlignment="Stretch" Margin="0,0,0,10" ui:Ui.Icon="&#xE8D7;" ToolTip="{Binding LicenseBadge}">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource Btn.Primary}">
+                                <Setter Property="Content" Value="{Binding LicenseBadge}" />
                                 <Setter Property="Background" Value="{DynamicResource Brush.Warning}" />
                                 <Setter Property="BorderBrush" Value="{DynamicResource Brush.Warning}" />
                                 <Style.Triggers>
@@ -46,15 +46,30 @@
                                         <Setter Property="Background" Value="{DynamicResource Brush.Danger}" />
                                         <Setter Property="BorderBrush" Value="{DynamicResource Brush.Danger}" />
                                     </DataTrigger>
+                                    <Trigger Property="ui:Ui.Compact" Value="True">
+                                        <Setter Property="Content" Value="{x:Null}" />
+                                        <Setter Property="Padding" Value="0,7" />
+                                    </Trigger>
                                 </Style.Triggers>
                             </Style>
                         </Button.Style>
                     </Button>
                     <Button Command="{Binding ShowUpdateCommand}" Visibility="{Binding UpdateBadge, Converter={StaticResource BoolToVis}}"
-                            Style="{StaticResource Btn.Success}" HorizontalAlignment="Stretch" Margin="0,0,0,10" ui:Ui.Icon="&#xE896;"
-                            Content="{Binding UpdateBadge}" />
+                            HorizontalAlignment="Stretch" Margin="0,0,0,10" ui:Ui.Icon="&#xE896;" ToolTip="{Binding UpdateBadge}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource Btn.Success}">
+                                <Setter Property="Content" Value="{Binding UpdateBadge}" />
+                                <Style.Triggers>
+                                    <Trigger Property="ui:Ui.Compact" Value="True">
+                                        <Setter Property="Content" Value="{x:Null}" />
+                                        <Setter Property="Padding" Value="0,7" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
                     <TextBlock Foreground="{DynamicResource Brush.SidebarMuted}" FontSize="11" HorizontalAlignment="Center">
-                        <Run Text="Версия" /> <Run Text="{Binding Version, Mode=OneWay}" />
+                        <Run x:Name="VersionLabel" Text="Версия " /><Run Text="{Binding Version, Mode=OneWay}" />
                     </TextBlock>
                 </StackPanel>
 
@@ -63,13 +78,21 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:NavItem}">
                                 <StackPanel>
-                                    <TextBlock Text="{Binding Section}" Visibility="{Binding HasSection, Converter={StaticResource BoolToVis}}"
+                                    <TextBlock x:Name="Section" Text="{Binding Section}" Visibility="{Binding HasSection, Converter={StaticResource BoolToVis}}"
                                                Foreground="{DynamicResource Brush.SidebarMuted}" FontSize="10.5" FontWeight="SemiBold" Margin="26,10,0,3" />
-                                    <RadioButton Style="{StaticResource NavItem}" Content="{Binding Title}" ui:Ui.Icon="{Binding Icon}"
+                                    <RadioButton x:Name="Nav" Style="{StaticResource NavItem}" Content="{Binding Title}" ui:Ui.Icon="{Binding Icon}"
+                                                 AutomationProperties.Name="{Binding Title}"
                                                  IsChecked="{Binding IsSelected, Mode=OneWay}"
                                                  Command="{Binding DataContext.GoCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                  CommandParameter="{Binding}" />
                                 </StackPanel>
+                                <DataTemplate.Triggers>
+                                    <Trigger Property="ui:Ui.Compact" Value="True">
+                                        <Setter TargetName="Section" Property="Text" Value="—" />
+                                        <Setter TargetName="Section" Property="Margin" Value="28,4,0,0" />
+                                        <Setter TargetName="Nav" Property="ToolTip" Value="{Binding Title}" />
+                                    </Trigger>
+                                </DataTemplate.Triggers>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -94,7 +117,7 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="&#xE825;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brush.Accent}" FontSize="18" />
-                        <TextBlock Text="{Binding Organization}" Margin="10,0,0,0" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}"
+                        <TextBlock x:Name="OrgText" Text="{Binding Organization}" ToolTip="{Binding Organization}" Margin="10,0,0,0" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}"
                                    VerticalAlignment="Center" MaxWidth="380" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
 
@@ -102,7 +125,7 @@
                         <Button Command="{Binding OpenPaletteCommand}" Style="{StaticResource Btn.Ghost}" HorizontalAlignment="Right" VerticalAlignment="Center"
                                 Margin="0,0,4,0" Padding="7,2" Panel.ZIndex="1" Content="Ctrl+K" FontSize="11" Foreground="{DynamicResource Brush.TextMuted}"
                                 ToolTip="Бързи команди: раздели, действия и документи" />
-                        <TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Margin="0" Padding="34,7,64,7"
+                        <TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Margin="0" Padding="34,7,64,7" PreviewKeyDown="OnSearchKeyDown"
                                  ui:Ui.Placeholder="Търсене в документи, контакти и задачи…  (Ctrl+F)" />
                         <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="13" HorizontalAlignment="Left" Margin="12,0,0,0"
                                    Foreground="{DynamicResource Brush.TextMuted}" IsHitTestVisible="False" />
@@ -133,7 +156,7 @@
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Style="{StaticResource Btn.Icon}" Command="{Binding ToggleThemeCommand}" ToolTip="Светла / тъмна тема" Margin="0,0,6,0"
-                                ui:Ui.Icon="&#xE706;" />
+                                ui:Ui.Icon="{Binding ThemeIcon}" />
                         <ToggleButton x:Name="UserButton" IsChecked="{Binding IsUserMenuOpen}" Cursor="Hand" FocusVisualStyle="{x:Null}">
                             <ToggleButton.Template>
                                 <ControlTemplate TargetType="ToggleButton">
@@ -169,7 +192,7 @@
                                     <StackPanel Visibility="{Binding LoginRequired, Converter={StaticResource BoolToVis}}">
                                         <Separator Margin="4,6" Background="{DynamicResource Brush.Border}" />
                                         <Button Style="{StaticResource Btn.Ghost}" HorizontalContentAlignment="Left" HorizontalAlignment="Stretch" Margin="0"
-                                                Foreground="{DynamicResource Brush.Danger}" ui:Ui.Icon="&#xE7E8;" Content="Изход от профила" Command="{Binding LogoutCommand}" />
+                                                Foreground="{DynamicResource Brush.DangerText}" ui:Ui.Icon="&#xE7E8;" Content="Изход от профила" Command="{Binding LogoutCommand}" />
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
@@ -179,13 +202,34 @@
             </Border>
 
             <!-- Съдържание с анимиран преход -->
-            <v:AnimatedContent Grid.Row="1" Content="{Binding CurrentPage}" Focusable="False" ui:Ui.IsLoading="{Binding CurrentPage.IsBusy, FallbackValue=False}" />
+            <!-- На много тесен екран страницата запазва най-малката си ширина и се превърта настрани, вместо да се отрязва. -->
+            <ScrollViewer x:Name="PageScroll" Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False">
+                <v:AnimatedContent x:Name="PageHost" Content="{Binding CurrentPage}" Focusable="False" ui:Ui.IsLoading="{Binding CurrentPage.IsBusy, FallbackValue=False}" />
+            </ScrollViewer>
 
             <!-- Известия -->
             <ItemsControl Grid.Row="1" ItemsSource="{Binding Toasts.Items}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,20" Width="360">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type ui:Toast}">
-                        <Border Style="{StaticResource Card}" Margin="0,8,0,0" Padding="14,12" Effect="{StaticResource Shadow.Popup}" RenderTransformOrigin="0.5,1">
+                        <Border Margin="0,8,0,0" RenderTransformOrigin="0.5,1" MouseEnter="OnToastEnter" MouseLeave="OnToastLeave">
+                            <Border.Style>
+                                <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                                    <Setter Property="Padding" Value="14,12" />
+                                    <Setter Property="Effect" Value="{StaticResource Shadow.Popup}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsClosing}" Value="True">
+                                            <DataTrigger.EnterActions>
+                                                <BeginStoryboard>
+                                                    <Storyboard>
+                                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.2" />
+                                                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)" To="90" Duration="0:0:0.22" />
+                                                    </Storyboard>
+                                                </BeginStoryboard>
+                                            </DataTrigger.EnterActions>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
                             <Border.RenderTransform>
                                 <TranslateTransform X="380" />
                             </Border.RenderTransform>
@@ -208,7 +252,7 @@
                                     <TextBlock Text="{Binding Icon}" Style="{StaticResource Icon}" FontSize="14" Foreground="{Binding Tone, Converter={StaticResource StatusFg}}" />
                                 </Border>
                                 <TextBlock Grid.Column="1" Text="{Binding Message}" TextWrapping="Wrap" Margin="12,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Text}" />
-                                <Button Grid.Column="2" Style="{StaticResource Btn.Icon}" Width="26" Height="26" ui:Ui.Icon="&#xE711;" VerticalAlignment="Top"
+                                <Button Grid.Column="2" Style="{StaticResource Btn.Icon}" Width="26" Height="26" ui:Ui.Icon="&#xE711;" ToolTip="Скрий известието" VerticalAlignment="Top"
                                         Command="{Binding DataContext.Toasts.DismissCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
                             </Grid>
                         </Border>
@@ -216,5 +260,8 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
         </Grid>
+
+        <!-- Картина на прозореца в старата тема, която избледнява при смяна -->
+        <Image x:Name="ThemeFade" Grid.ColumnSpan="2" Stretch="Fill" IsHitTestVisible="False" Visibility="Collapsed" />
     </Grid>
 </Window>

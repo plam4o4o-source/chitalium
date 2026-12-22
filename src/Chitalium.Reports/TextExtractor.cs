@@ -93,6 +93,7 @@ public sealed class TextExtractor(IOcrEngine? engine = null) : ITextExtractor
 
     private static string Eml(string file)
     {
+        EmailImportService.EnsureEncodings();
         var msg = MimeMessage.Load(file);
         return string.Join(' ', msg.From.ToString(), msg.To.ToString(), msg.Subject, msg.TextBody ?? HtmlToText(msg.HtmlBody));
     }

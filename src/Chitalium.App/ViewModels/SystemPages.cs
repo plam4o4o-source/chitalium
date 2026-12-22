@@ -72,6 +72,7 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
         }
         if (_storedCardKey.Length == 0 && st.Enabled) parts.Add("Ключът за качване липсва (запазен е за друг потребител на Windows) – въведете го отново.");
         CardStatus = string.Join(" ", parts);
+        _loadedCard = CardState;
     }
 
     private MemberCardSettings CardFromForm(bool? enabled = null) =>
@@ -242,7 +243,12 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
     }
 
     private string State => string.Join('|', OrgName, OrgAddress, OrgCity, OrgPhone, OrgEmail, OrgEik, OrgHead, OrgHeadTitle);
-    public override bool HasUnsavedChanges => CanEdit && State != _loaded;
+    private string MailState => string.Join('|', MailHost, MailPort, MailSecurity.Value, MailUser, MailFrom, MailFromName, MailPassword);
+    private string CardState => string.Join('|', CardEnabled, CardUrl, CardActivation, CardIban, CardHolder, CardBank, CardReason, CardKey);
+    private string? _loadedMail, _loadedCard;
+
+    public override bool HasUnsavedChanges => CanEdit && (State != _loaded
+        || _loadedMail is not null && MailState != _loadedMail || _loadedCard is not null && CardState != _loadedCard);
 
     public override async Task OnNavigatedToAsync(object? parameter)
     {
@@ -317,6 +323,7 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
         MailStatus = m.IsConfigured
             ? $"Настроено: документите се изпращат от {m.FromAddress}." + (m.Password.Length > 0 ? " Паролата е запазена шифрована." : "")
             : "Не е настроено. Попълнете данните от вашия доставчик на поща.";
+        _loadedMail = MailState;
     }
 
     private Chitalium.Reports.MailSettings MailFromForm()
@@ -542,7 +549,7 @@ public partial class BackupViewModel(IShell shell, ILogger<BackupViewModel> log,
     {
         if (Selected is not { } b) return;
         RestoreTestResult? r = null;
-        if (!await RunAsync(async () => r = await backups.TestRestoreAsync(b.FilePath)) || r is null) return;
+        if (!await RunAsync(async () => r = await Task.Run(() => backups.TestRestoreAsync(b.FilePath))) || r is null) return;
         await LoadRestoreTestAsync();
         if (r.Ok) Dialogs.Info(r.Summary + "\n\nТекущите данни не са променяни.", "Пробно възстановяване");
         else Dialogs.Warn(r.Summary, "Пробно възстановяване");
@@ -605,8 +612,8 @@ public partial class BackupViewModel(IShell shell, ILogger<BackupViewModel> log,
         MirrorResult? r = null;
         try
         {
-            IsBusy = true;
-            r = await mirror.SyncAsync();
+            BeginBusy();
+            r = await Task.Run(() => mirror.SyncAsync());
         }
         catch (MirrorUnavailableException ex)
         {
@@ -618,7 +625,7 @@ public partial class BackupViewModel(IShell shell, ILogger<BackupViewModel> log,
         }
         finally
         {
-            IsBusy = false;
+            EndBusy();
         }
         if (r is not null)
             Shell.Toast(r.BackupsCopied + r.AttachmentsCopied == 0
@@ -655,7 +662,7 @@ public partial class BackupViewModel(IShell shell, ILogger<BackupViewModel> log,
     private async Task CreateAsync()
     {
         BackupInfo? info = null;
-        if (await RunAsync(async () => info = await backups.CreateAsync(IncludeAttachments)))
+        if (await RunAsync(async () => info = await Task.Run(() => backups.CreateAsync(IncludeAttachments))))
         {
             Load();
             Shell.Toast($"Създадено е резервно копие ({info!.SizeText}).");
@@ -713,7 +720,7 @@ public partial class BackupViewModel(IShell shell, ILogger<BackupViewModel> log,
                              "Преди това автоматично ще бъде направено копие на текущото състояние.\n\n" +
                              "Настройките на този компютър (обновяване, поща, копие извън компютъра) не се променят.\n\nПродължавате ли?",
                              "Възстановяване от резервно копие", true, "Възстанови")) return;
-        if (await RunAsync(() => backups.ScheduleRestoreAsync(file)))
+        if (await RunAsync(() => Task.Run(() => backups.ScheduleRestoreAsync(file))))
         {
             Dialogs.Info("Копието е проверено. Програмата ще се затвори и ще стартира отново, за да възстанови данните.");
             if (Environment.ProcessPath is { } exe) Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });

@@ -407,6 +407,9 @@ public partial class MeetingsViewModel(IShell shell, ILogger<MeetingsViewModel> 
         }).ToList()
     };
 
+    protected override string SnapshotExtra(Meeting m) => string.Join('\u001e', m.Decisions.Select(d =>
+        string.Join('\u001f', d.Text, d.Vote, d.Responsible, d.DueDate?.ToString("yyyyMMdd", CultureInfo.InvariantCulture), d.IsDone)));
+
     protected override Task<Meeting> SaveItemAsync(Meeting item) => meetings.SaveAsync(item);
     protected override Task DeleteItemAsync(Meeting item) => meetings.DeleteAsync(item.Id);
     protected override string Describe(Meeting item) => MeetingService.Describe(item);
@@ -484,9 +487,17 @@ public partial class MeetingsViewModel(IShell shell, ILogger<MeetingsViewModel> 
         foreach (var b in list) Composition.Add(b);
     }
 
+    public bool CanRemoveMember => EditingMember is { Id: > 0 };
+
+    partial void OnEditingMemberChanged(BodyMember? value)
+    {
+        TrackSide(value);
+        OnPropertyChanged(nameof(CanRemoveMember));
+    }
+
     partial void OnSelectedMemberChanged(BodyMember? value)
     {
-        if (value is null) return;
+        if (value is null || value.Id == EditingMember?.Id || !ConfirmReplaceSide()) return;
         EditingMember = new BodyMember
         {
             Id = value.Id, Body = value.Body, Name = value.Name, Position = value.Position, MandateFrom = value.MandateFrom,
@@ -497,7 +508,7 @@ public partial class MeetingsViewModel(IShell shell, ILogger<MeetingsViewModel> 
     [RelayCommand]
     private void NewMember()
     {
-        if (!CanEdit) return;
+        if (!CanEdit || !ConfirmReplaceSide()) return;
         SelectedMember = null;
         var last = Composition.FirstOrDefault(b => b.MandateTo is null || b.MandateTo >= clock.Today);
         EditingMember = new BodyMember
@@ -563,7 +574,11 @@ public partial class ActivitiesViewModel(IShell shell, ILogger<ActivitiesViewMod
     public bool CanRemoveGroup => CanEdit && EditingGroup is { Id: > 0 };
 
     partial void OnYearChanged(int value) => _ = ReloadAsync();
-    partial void OnEditingGroupChanged(ActivityGroup? value) => OnPropertyChanged(nameof(CanRemoveGroup));
+    partial void OnEditingGroupChanged(ActivityGroup? value)
+    {
+        TrackSide(value);
+        OnPropertyChanged(nameof(CanRemoveGroup));
+    }
 
     public override async Task OnNavigatedToAsync(object? parameter)
     {
@@ -601,9 +616,13 @@ public partial class ActivitiesViewModel(IShell shell, ILogger<ActivitiesViewMod
         var list = await activities.GroupsAsync();
         Groups.Clear();
         foreach (var g in list) Groups.Add(g);
-        GroupChoices.Clear();
-        GroupChoices.Add(new Option<int?>(null, "— без състав —"));
-        foreach (var g in list) GroupChoices.Add(new Option<int?>(g.Id, g.IsActive ? g.Name : g.Name + " (неактивен)"));
+        var keep = Editing?.GroupId;
+        GroupChoices.Sync([new(null, "— без състав —"), .. list.Select(g => new Option<int?>(g.Id, g.IsActive ? g.Name : g.Name + " (неактивен)"))]);
+        if (Editing is { } e && e.GroupId != keep && list.Any(g => g.Id == keep))
+        {
+            e.GroupId = keep; // преименуван състав: редът е нов, но връзката на отворената проява остава
+            OnPropertyChanged(nameof(Editing));
+        }
     }
 
     [RelayCommand]
@@ -633,7 +652,7 @@ public partial class ActivitiesViewModel(IShell shell, ILogger<ActivitiesViewMod
 
     partial void OnSelectedGroupChanged(ActivityGroup? value)
     {
-        if (value is null) return;
+        if (value is null || value.Id == EditingGroup?.Id || !ConfirmReplaceSide()) return;
         EditingGroup = new ActivityGroup
         {
             Id = value.Id, Name = value.Name, Kind = value.Kind, Leader = value.Leader, Participants = value.Participants, AgeGroup = value.AgeGroup,
@@ -644,7 +663,7 @@ public partial class ActivitiesViewModel(IShell shell, ILogger<ActivitiesViewMod
     [RelayCommand]
     private void NewGroup()
     {
-        if (!CanEdit) return;
+        if (!CanEdit || !ConfirmReplaceSide()) return;
         SelectedGroup = null;
         EditingGroup = new ActivityGroup { Kind = GroupKind.Amateur, IsActive = true };
     }

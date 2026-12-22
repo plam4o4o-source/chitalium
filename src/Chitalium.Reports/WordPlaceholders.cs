@@ -39,32 +39,30 @@ public static class WordPlaceholders
         {
             foreach (var p in root.Descendants<Paragraph>().ToList())
             {
-                var texts = p.Descendants<Text>().ToList();
+                var texts = OwnTexts(p);
                 if (texts.Count == 0) continue;
                 var full = string.Concat(texts.Select(t => t.Text));
-                if (!values.Keys.Any(k => full.Contains(k, StringComparison.Ordinal))) continue;
+                var matches = Matches(full, values.Keys);
+                count += matches.Count;
 
-                // Ако полето е изцяло в един елемент – замяна на място (запазва форматирането на всяка част).
-                foreach (var t in texts)
-                    foreach (var (k, v) in values)
-                        if (t.Text.Contains(k, StringComparison.Ordinal))
-                        {
-                            count += Occurrences(t.Text, k);
-                            t.Text = t.Text.Replace(k, v, StringComparison.Ordinal);
-                            t.Space = SpaceProcessingModeValues.Preserve;
-                        }
-
-                // Разделено поле – текстът на абзаца отива в първия елемент (с неговото форматиране).
-                full = string.Concat(texts.Select(t => t.Text));
-                if (!values.Keys.Any(k => full.Contains(k, StringComparison.Ordinal))) continue;
-                foreach (var (k, v) in values)
+                // Отзад напред, за да не се местят позициите. Сменят се само знаците на полето: табулациите, новите редове
+                // и форматирането на останалия текст в абзаца остават, дори полето да е разделено на няколко части.
+                foreach (var (start, key) in Enumerable.Reverse(matches))
                 {
-                    count += Occurrences(full, k);
-                    full = full.Replace(k, v, StringComparison.Ordinal);
+                    var end = start + key.Length;
+                    var offset = 0;
+                    var placed = false;
+                    foreach (var t in texts.Select(t => (Text: t, Length: t.Text.Length)).ToList())
+                    {
+                        var from = Math.Max(start - offset, 0);
+                        var to = Math.Min(end - offset, t.Length);
+                        offset += t.Length;
+                        if (from >= to) continue;
+                        t.Text.Text = t.Text.Text[..from] + (placed ? "" : XmlText.Clean(values[key])) + t.Text.Text[to..];
+                        t.Text.Space = SpaceProcessingModeValues.Preserve;
+                        placed = true;
+                    }
                 }
-                texts[0].Text = full;
-                texts[0].Space = SpaceProcessingModeValues.Preserve;
-                foreach (var t in texts.Skip(1)) t.Text = "";
             }
             root.Save();
         }
@@ -118,13 +116,25 @@ public static class WordPlaceholders
         }
     }
 
-    public static string TextOf(Paragraph p) => string.Concat(p.Descendants<Text>().Select(t => t.Text));
+    public static string TextOf(Paragraph p) => string.Concat(OwnTexts(p).Select(t => t.Text));
 
-    private static int Occurrences(string s, string k)
+    /// <summary>Текстът на самия абзац – без абзаците в текстови полета, закотвени в него.</summary>
+    private static List<Text> OwnTexts(Paragraph p) =>
+        p.Descendants<Text>().Where(t => ReferenceEquals(t.Ancestors<Paragraph>().First(), p)).ToList();
+
+    private static List<(int Start, string Key)> Matches(string s, IEnumerable<string> keys)
     {
-        var n = 0;
-        for (var i = s.IndexOf(k, StringComparison.Ordinal); i >= 0; i = s.IndexOf(k, i + k.Length, StringComparison.Ordinal)) n++;
-        return n;
+        var all = keys.ToList();
+        var result = new List<(int, string)>();
+        for (var pos = 0; pos < s.Length;)
+        {
+            var next = all.Select(k => (Start: s.IndexOf(k, pos, StringComparison.Ordinal), Key: k)).Where(m => m.Start >= 0)
+                .OrderBy(m => m.Start).ThenByDescending(m => m.Key.Length).FirstOrDefault();
+            if (next.Key is null) break;
+            result.Add(next);
+            pos = next.Start + next.Key.Length;
+        }
+        return result;
     }
 
     /// <summary>Отваря .docx/.dotx за редактиране; шаблон (.dotx) се превръща в документ.</summary>

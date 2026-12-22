@@ -90,7 +90,7 @@
                         <TextBlock Text="Токен за достъп само за четене (само при частно хранилище)" Style="{StaticResource Label}" />
                         <TextBox Text="{Binding Token, UpdateSourceTrigger=PropertyChanged}" ui:Ui.Placeholder="оставете празно при публични Releases" />
                         <StackPanel Orientation="Horizontal" Margin="0,4,0,0" Visibility="{Binding HasToken, Converter={StaticResource BoolToVis}}">
-                            <TextBlock Text="&#xE72E;" Style="{StaticResource Icon}" FontSize="13" Foreground="{DynamicResource Brush.Success}" />
+                            <TextBlock Text="&#xE72E;" Style="{StaticResource Icon}" FontSize="13" Foreground="{DynamicResource Brush.SuccessText}" />
                             <TextBlock Text="Запазен е токен, защитен с Windows (DPAPI) за този компютър." Style="{StaticResource Muted}" Margin="6,0,10,0" />
                             <Button Style="{StaticResource Btn.Link}" Content="Премахни" Command="{Binding RemoveTokenCommand}" />
                         </StackPanel>

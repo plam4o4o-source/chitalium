@@ -14,6 +14,7 @@ public partial class LoginWindow : Window
     public LoginWindow(UserService users, AppInfo app)
     {
         InitializeComponent();
+        Infrastructure.ThemeManager.ScaleWindow(this);
         _users = users;
         VersionText.Text = "Версия " + app.Version;
         MouseLeftButtonDown += (_, e) =>

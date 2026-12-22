@@ -142,6 +142,7 @@
                                                 <RowDefinition />
                                                 <RowDefinition Height="22" />
                                             </Grid.RowDefinitions>
+                                            <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" />
                                             <StackPanel x:Name="Bars" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Bottom" RenderTransformOrigin="0.5,1">
                                                 <StackPanel.RenderTransform>
                                                     <ScaleTransform ScaleY="0" />

@@ -116,6 +116,7 @@ public partial class CashBookViewModel(IShell shell, ILogger<CashBookViewModel> 
         Current = await cash.MonthAsync(Account, Year, Month);
         SummaryText = $"Наличност сега: каса {ReportService.Money(await cash.BalanceAsync(CashAccount.Cash))} € · " +
                       $"банка {ReportService.Money(await cash.BalanceAsync(CashAccount.Bank))} €";
+        if (IsYearOpen) await LoadYearAsync(); // отвореният годишен преглед следва записите и избраната година
         var text = SearchText.Trim();
         return text.Length == 0
             ? Current.Entries

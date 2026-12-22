@@ -16,6 +16,10 @@ public class EmailImportService(DocumentService docs, AttachmentService files, C
 {
     private const long MaxSize = 50 * 1024 * 1024;
 
+    /// <summary>Писма от български податели още идват в windows-1251; .NET не чете тази кодировка без регистрация.</summary>
+    static EmailImportService() => EnsureEncodings();
+    internal static void EnsureEncodings() => System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+
     public static bool IsEmail(string file) => Path.GetExtension(file).Equals(".eml", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Чете писмото без да променя нищо (за потвърждение от потребителя).</summary>
@@ -52,7 +56,7 @@ public class EmailImportService(DocumentService docs, AttachmentService files, C
         {
             var prepared = new List<string>();
             var eml = Path.Combine(folder, Path.GetFileName(file));
-            File.Copy(file, eml);
+            WritableFile.Copy(file, eml);
             prepared.Add(eml);
             var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { eml };
             foreach (var (part, i) in Parts(message).Select((p, i) => (p, i)))
@@ -62,7 +66,8 @@ public class EmailImportService(DocumentService docs, AttachmentService files, C
                 for (var n = 2; !used.Add(target); n++)
                     target = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(name)} ({n}){Path.GetExtension(name)}");
                 await using (var s = File.Create(target))
-                    await part.Content!.DecodeToAsync(s);
+                    if (part is MessagePart forwarded) await forwarded.Message!.WriteToAsync(s);
+                    else await ((MimePart)part).Content!.DecodeToAsync(s);
                 prepared.Add(target);
             }
 
@@ -114,12 +119,32 @@ public class EmailImportService(DocumentService docs, AttachmentService files, C
         }
     }
 
-    private static IEnumerable<MimePart> Parts(MimeMessage message) =>
-        message.Attachments.OfType<MimePart>().Where(p => p.Content is not null);
-
-    private static string FileName(MimePart part, int index)
+    /// <summary>
+    /// Всички файлове в писмото: и вмъкнатите в текста (iPhone и Apple Mail изпращат така PDF и снимки), и препратените
+    /// като прикачени писма. Картинките от подписа (рисуват се в самия текст) не се броят.
+    /// </summary>
+    private static IEnumerable<MimeEntity> Parts(MimeMessage message)
     {
-        var name = Path.GetFileName(part.FileName ?? "");
+        var html = message.HtmlBody ?? "";
+        return message.BodyParts.Where(e => e switch
+        {
+            MessagePart m => m.Message is not null,
+            MimePart { Content: null } => false,
+            MimePart p when p.IsAttachment => true,
+            MimePart p when p.ContentType.IsMimeType("image", "*") && p.ContentId is { Length: > 0 } cid => !html.Contains("cid:" + cid, StringComparison.OrdinalIgnoreCase),
+            MimePart p => !string.IsNullOrEmpty(p.FileName) || p is not TextPart && p.ContentType.IsMimeType("image", "*"),
+            _ => false
+        });
+    }
+
+    private static string FileName(MimeEntity part, int index)
+    {
+        var name = Path.GetFileName((part as MimePart)?.FileName ?? part.ContentDisposition?.FileName ?? part.ContentType.Name ?? "");
+        if (part is MessagePart fwd)
+        {
+            if (name.Length == 0) name = string.IsNullOrWhiteSpace(fwd.Message?.Subject) ? "Препратено писмо" : fwd.Message.Subject.Trim();
+            if (!name.EndsWith(".eml", StringComparison.OrdinalIgnoreCase)) name = (name.Length > 100 ? name[..100] : name) + ".eml";
+        }
         foreach (var c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
         name = name.Trim(' ', '.');
         if (name.Length == 0) name = $"Прикачен файл {index + 1}" + (MimeTypes.TryGetExtension(part.ContentType.MimeType, out var ext) ? ext : ".bin");

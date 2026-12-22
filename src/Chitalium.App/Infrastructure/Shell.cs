@@ -20,6 +20,10 @@ public enum ToastKind { Info, Success, Warning, Error }
 public partial class Toast : ObservableObject
 {
     public required string Message { get; init; }
+    /// <summary>Изплъзва се навън, преди да бъде премахнато.</summary>
+    [ObservableProperty] private bool _isClosing;
+    /// <summary>Мишката е върху известието – не се скрива, докато се чете.</summary>
+    public bool IsHovered { get; set; }
     public ToastKind Kind { get; init; }
     public string Icon => Kind switch
     {
@@ -108,7 +112,15 @@ public sealed class DialogService : IDialogService
     public void OpenPath(string path)
     {
         if (!File.Exists(path) && !Directory.Exists(path)) throw new FileNotFoundException("Файлът не е намерен: " + path);
-        Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        try
+        {
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            // Няма програма за този вид файл (напр. без Office). Самото действие е успешно – файлът е на мястото си.
+            Warn($"Файлът е готов, но Windows не може да го отвори: {ex.Message}\n\nТой е тук:\n{path}", "Отваряне на файл");
+        }
     }
 
     public void OpenUrl(string url)
@@ -127,7 +139,20 @@ public abstract partial class ViewModelBase(IShell shell, ILogger logger) : Obse
     protected ILogger Log { get; } = logger;
     protected IDialogService Dialogs => Shell.Dialogs;
 
-    [ObservableProperty] private bool _isBusy;
+    private int _busy;
+
+    /// <summary>Работи се. Брои припокриващите се действия – първото приключило не скрива индикатора на останалите.</summary>
+    public bool IsBusy => _busy > 0;
+
+    protected void BeginBusy()
+    {
+        if (Interlocked.Increment(ref _busy) == 1) OnPropertyChanged(nameof(IsBusy));
+    }
+
+    protected void EndBusy()
+    {
+        if (Interlocked.Decrement(ref _busy) == 0) OnPropertyChanged(nameof(IsBusy));
+    }
 
     public bool CanEdit => Shell.User.CanEdit;
     public bool IsAdmin => Shell.User.IsAdmin;
@@ -142,7 +167,7 @@ public abstract partial class ViewModelBase(IShell shell, ILogger logger) : Obse
     /// <summary>Изпълнява действие и показва разбираемо съобщение при грешка.</summary>
     protected async Task<bool> RunAsync(Func<Task> action, string? success = null)
     {
-        IsBusy = true;
+        BeginBusy();
         try
         {
             await action();
@@ -168,7 +193,7 @@ public abstract partial class ViewModelBase(IShell shell, ILogger logger) : Obse
         }
         finally
         {
-            IsBusy = false;
+            EndBusy();
         }
         return false;
     }
@@ -246,6 +271,7 @@ public static class ThemeManager
         if (existing is null) dicts.Insert(0, fresh);
         else dicts[dicts.IndexOf(existing)] = fresh;
         Current = theme;
+        StatusBrushConverter.ApplyTheme(theme == Dark);
     }
 
     public static void SetAccent(string key)
@@ -263,12 +289,15 @@ public static class ThemeManager
         Color Blend(Color a, Color b, double t) => Color.FromRgb((byte)(b.R + (a.R - b.R) * t), (byte)(b.G + (a.G - b.G) * t), (byte)(b.B + (a.B - b.B) * t));
         d["Color.Accent"] = c;
         d["Brush.Accent"] = Freeze(new SolidColorBrush(c));
+        // Бял надпис върху светлия (тъмна тема) акцент не се чете – запълването е винаги с тъмния вариант.
+        var fill = accent.Light;
+        d["Brush.AccentFill"] = Freeze(new SolidColorBrush(fill));
         d["Brush.AccentSoft"] = Freeze(new SolidColorBrush(Blend(c, bg, mix)));
         if (accent == Accents[0]) return; // основният цвят – стойностите от темата
         // Останалите цветни елементи (избран раздел в менюто, посочване, заглавни ленти) следват акцента.
-        d["Brush.SidebarActive"] = Freeze(new SolidColorBrush(c));
+        d["Brush.SidebarActive"] = Freeze(new SolidColorBrush(fill));
         d["Brush.Hover"] = Freeze(new SolidColorBrush(Blend(c, bg, theme == Dark ? 0.16 : 0.07)));
-        var hero = new LinearGradientBrush(c, Blend(c, Colors.Black, theme == Dark ? 0.55 : 0.7), new Point(0, 0), new Point(1, 1));
+        var hero = new LinearGradientBrush(fill, Blend(fill, Colors.Black, theme == Dark ? 0.55 : 0.7), new Point(0, 0), new Point(1, 1));
         hero.Freeze();
         d["Brush.Hero"] = hero;
     }
@@ -283,6 +312,19 @@ public static class ThemeManager
     {
         Scale = Math.Clamp(percent, 90, 150) / 100.0;
         ScaleChanged?.Invoke();
+    }
+
+    /// <summary>„Едър текст“ и в отделните прозорци (съобщения, вход, помощник) – доколкото се побират на екрана.</summary>
+    public static void ScaleWindow(Window w)
+    {
+        if (w.Content is not FrameworkElement root) return;
+        var area = SystemParameters.WorkArea;
+        var s = Math.Min(Scale, area.Width / w.Width);
+        if (!double.IsNaN(w.Height)) s = Math.Min(s, area.Height / w.Height);
+        if (double.IsNaN(s) || Math.Abs(s - 1) < 0.01 || Scale > 1 && s < 1) return;
+        root.LayoutTransform = new ScaleTransform(s, s);
+        w.Width *= s;
+        if (!double.IsNaN(w.Height)) w.Height *= s;
     }
 
     /// <summary>
@@ -341,8 +383,9 @@ public sealed partial class ToastHost
             var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(kind == ToastKind.Error ? 8 : 4) };
             timer.Tick += (_, _) =>
             {
+                if (t.IsHovered) return; // чете се – изчаква до следващото отброяване
                 timer.Stop();
-                Items.Remove(t);
+                Dismiss(t);
             };
             timer.Start();
         }
@@ -352,6 +395,23 @@ public sealed partial class ToastHost
         else d.BeginInvoke(Add);
     }
 
+    /// <summary>Известието първо се плъзга навън (XAML следи IsClosing), после се премахва.</summary>
     [RelayCommand]
-    private void Dismiss(Toast t) => Items.Remove(t);
+    private void Dismiss(Toast t)
+    {
+        if (t.IsClosing) return;
+        if (ThemeManager.ReducedMotion)
+        {
+            Items.Remove(t);
+            return;
+        }
+        t.IsClosing = true;
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(240) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            Items.Remove(t);
+        };
+        timer.Start();
+    }
 }

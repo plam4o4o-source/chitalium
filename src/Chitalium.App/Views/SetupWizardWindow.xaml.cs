@@ -11,6 +11,7 @@ public partial class SetupWizardWindow : Window
     public SetupWizardWindow(SetupWizardViewModel vm)
     {
         InitializeComponent();
+        Infrastructure.ThemeManager.ScaleWindow(this);
         DataContext = _vm = vm;
         vm.CloseRequested += done => DialogResult = done;
         MouseLeftButtonDown += (_, e) =>

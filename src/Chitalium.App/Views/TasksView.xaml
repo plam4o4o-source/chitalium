@@ -57,7 +57,7 @@
                                 <TextBlock x:Name="T" Text="{Binding DueDate, StringFormat=dd.MM.yyyy}" VerticalAlignment="Center" />
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding IsOverdueNow}" Value="True">
-                                        <Setter TargetName="T" Property="Foreground" Value="{DynamicResource Brush.Danger}" />
+                                        <Setter TargetName="T" Property="Foreground" Value="{DynamicResource Brush.DangerText}" />
                                         <Setter TargetName="T" Property="FontWeight" Value="SemiBold" />
                                     </DataTrigger>
                                 </DataTemplate.Triggers>

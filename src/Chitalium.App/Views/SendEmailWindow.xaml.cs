@@ -23,6 +23,7 @@ public partial class SendEmailWindow : Window
     public SendEmailWindow(EmailSender sender, Document doc, string to, string signature)
     {
         InitializeComponent();
+        Infrastructure.ThemeManager.ScaleWindow(this);
         _sender = sender;
         _doc = doc;
         Hint.Text = $"Документ {doc.RegIndex}: {doc.Subject}";
@@ -43,12 +44,19 @@ public partial class SendEmailWindow : Window
     {
         ErrorText.Visibility = Visibility.Collapsed;
         SendButton.IsEnabled = false;
+        _sending = new CancellationTokenSource();
         SendButton.Content = "Изпращане…";
         try
         {
             await _sender.SendAsync(_doc, ToBox.Text, SubjectBox.Text, BodyBox.Text,
-                _files.Where(f => f.Selected).Select(f => f.Attachment).ToList());
+                _files.Where(f => f.Selected).Select(f => f.Attachment).ToList(), _sending.Token);
+            _sending = null;
             DialogResult = true;
+        }
+        catch (OperationCanceledException)
+        {
+            ErrorText.Text = "Изпращането е прекъснато – писмото не е изпратено.";
+            ErrorText.Visibility = Visibility.Visible;
         }
         catch (Exception ex) when (ex is ValidationException or AccessDeniedException)
         {
@@ -62,10 +70,34 @@ public partial class SendEmailWindow : Window
         }
         finally
         {
+            _sending = null;
             SendButton.IsEnabled = true;
+            CancelButton.IsEnabled = true;
             SendButton.Content = "Изпрати";
         }
     }
 
-    private void OnCancel(object sender, RoutedEventArgs e) => DialogResult = false;
+    private CancellationTokenSource? _sending;
+
+    private void OnCancel(object sender, RoutedEventArgs e)
+    {
+        if (_sending is null) DialogResult = false;
+        else StopSending();
+    }
+
+    /// <summary>Прозорецът остава, докато стане ясно изпратено ли е писмото – иначе потребителят би го пратил втори път.</summary>
+    private void StopSending()
+    {
+        CancelButton.IsEnabled = false;
+        SendButton.Content = "Прекъсване…";
+        _sending?.Cancel();
+    }
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (_sending is null) return;
+        e.Cancel = true;
+        StopSending();
+    }
 }

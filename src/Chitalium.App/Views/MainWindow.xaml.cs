@@ -4,6 +4,8 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using Chitalium.App.Infrastructure;
 using Chitalium.App.ViewModels;
 
@@ -23,8 +25,11 @@ public partial class MainWindow : Window
             ApplyTitleBarTheme();
             await vm.InitializeAsync();
         };
-        vm.ThemeChanged += ApplyTitleBarTheme;
+        vm.ThemeChanged += OnThemeChanged;
+        vm.ThemeChanging += CaptureForFade;
         ApplyScale();
+        SizeChanged += (_, _) => ApplyCompact();
+        PageScroll.SizeChanged += (_, _) => PageHost.Width = Math.Max(PageScroll.ActualWidth, MinPageWidth);
         ThemeManager.ScaleChanged += ApplyScale;
         Closed += (_, _) => ThemeManager.ScaleChanged -= ApplyScale;
         InputBindings.Add(new KeyBinding(new RelayCommandAdapter(() =>
@@ -36,13 +41,110 @@ public partial class MainWindow : Window
     }
 
     /// <summary>„Едър текст“: целият интерфейс се мащабира (текст, бутони, таблици).</summary>
-    private void ApplyScale() =>
+    private void ApplyScale()
+    {
         Root.LayoutTransform = Math.Abs(ThemeManager.Scale - 1) < 0.01 ? Transform.Identity : new ScaleTransform(ThemeManager.Scale, ThemeManager.Scale);
+        ApplyCompact();
+    }
+
+    private const double MinPageWidth = 840;
+    /// <summary>Под тази полезна ширина страничната лента показва само иконите.</summary>
+    private const double CompactBelow = 1120;
+
+    private void ApplyCompact()
+    {
+        var width = (ActualWidth > 0 ? ActualWidth : Width) / ThemeManager.Scale;
+        var compact = width < CompactBelow;
+        if (compact == Ui.GetCompact(Sidebar)) return;
+        Ui.SetCompact(Sidebar, compact);
+        SidebarColumn.Width = new GridLength(compact ? 68 : 272);
+        BrandText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        Brand.Margin = compact ? new Thickness(15, 16, 0, 12) : new Thickness(20, 16, 16, 12);
+        SidebarFooter.Margin = compact ? new Thickness(10, 8, 10, 14) : new Thickness(14, 8, 14, 14);
+        DemoCard.MaxHeight = compact ? 0 : double.PositiveInfinity;
+        DemoCard.Padding = compact ? new Thickness(0) : new Thickness(12, 8, 12, 8);
+        VersionLabel.Text = compact ? "" : "Версия ";
+        OrgText.MaxWidth = compact ? 220 : 380;
+    }
+
+    // ---------------------------------------------------------------- преход при смяна на темата
+
+    private void CaptureForFade()
+    {
+        if (ThemeManager.ReducedMotion || !IsVisible || Root.ActualWidth < 1) return;
+        try
+        {
+            var dpi = VisualTreeHelper.GetDpi(this);
+            var size = new Size(Root.ActualWidth, Root.ActualHeight);
+            var visual = new DrawingVisual();
+            using (var dc = visual.RenderOpen())
+            {
+                dc.DrawRectangle(Background, null, new Rect(size));
+                dc.DrawRectangle(new VisualBrush(Root), null, new Rect(size));
+            }
+            var bmp = new RenderTargetBitmap((int)Math.Ceiling(size.Width * dpi.DpiScaleX), (int)Math.Ceiling(size.Height * dpi.DpiScaleY),
+                dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+            bmp.Render(visual);
+            bmp.Freeze();
+            ThemeFade.BeginAnimation(OpacityProperty, null);
+            ThemeFade.Source = bmp;
+            ThemeFade.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex) when (ex is OutOfMemoryException or ArgumentException or COMException)
+        {
+            ClearFade(); // без преход – темата просто се сменя
+        }
+    }
+
+    private void OnThemeChanged()
+    {
+        ApplyTitleBarTheme();
+        if (ThemeFade.Source is null) return;
+        var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(260));
+        fade.Completed += (_, _) => ClearFade();
+        ThemeFade.BeginAnimation(OpacityProperty, fade);
+    }
+
+    private void ClearFade()
+    {
+        ThemeFade.Source = null;
+        ThemeFade.Visibility = Visibility.Collapsed;
+    }
+
+    // ---------------------------------------------------------------- известия и търсене
+
+    private void OnToastEnter(object sender, MouseEventArgs e) => SetHover(sender, true);
+    private void OnToastLeave(object sender, MouseEventArgs e) => SetHover(sender, false);
+
+    private static void SetHover(object sender, bool hover)
+    {
+        if (sender is FrameworkElement { DataContext: Toast t }) t.IsHovered = hover;
+    }
+
+    private void OnSearchKeyDown(object sender, KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Escape when _vm.SearchText.Length > 0:
+                _vm.SearchText = "";
+                break;
+            case Key.Enter when _vm.IsSearchOpen:
+                _vm.OpenFirstHit();
+                break;
+            case Key.Down when _vm.IsSearchOpen && SearchList.Items.Count > 0:
+                SearchList.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+                break;
+            default:
+                return;
+        }
+        e.Handled = true;
+    }
 
     public void CloseWithoutPrompt()
     {
         _skipPrompt = true;
-        _vm.ThemeChanged -= ApplyTitleBarTheme;
+        _vm.ThemeChanged -= OnThemeChanged;
+        _vm.ThemeChanging -= CaptureForFade;
         Close();
     }
 

@@ -13,6 +13,7 @@ public partial class ChangePasswordWindow : Window
     public ChangePasswordWindow(UserService users, User user, bool forced)
     {
         InitializeComponent();
+        Infrastructure.ThemeManager.ScaleWindow(this);
         _users = users;
         _user = user;
         Hint.Text = forced

@@ -103,7 +103,7 @@ public partial class CustomTemplateService(IAppPaths paths, ICurrentUser current
         for (var i = 2; File.Exists(target); i++) target = Path.Combine(Dir, $"{name} ({i}).docx");
 
         var temp = target + ".new";
-        File.Copy(sourceFile, temp, true);
+        WritableFile.Copy(sourceFile, temp);
         try
         {
             using (var doc = WordPlaceholders.OpenEditable(temp)) // .dotx → .docx и проверка, че се отваря

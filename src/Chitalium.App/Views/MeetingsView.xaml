@@ -106,7 +106,8 @@
                         </StackPanel>
                     </Grid>
                     <Grid Margin="0,10,0,0">
-                        <Button Style="{StaticResource Btn.Danger}" ui:Ui.Icon="&#xE74D;" Content="Премахни" Command="{Binding DeleteMemberCommand}" HorizontalAlignment="Left" />
+                        <Button Style="{StaticResource Btn.Danger}" ui:Ui.Icon="&#xE74D;" Content="Премахни" Command="{Binding DeleteMemberCommand}" HorizontalAlignment="Left"
+                                Visibility="{Binding CanRemoveMember, Converter={StaticResource BoolToVis}}" />
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                             <Button ui:Ui.Icon="&#xE711;" Content="Отказ" Command="{Binding CancelMemberCommand}" />
                             <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE74E;" Content="Запази" Command="{Binding SaveMemberCommand}" Margin="0" />

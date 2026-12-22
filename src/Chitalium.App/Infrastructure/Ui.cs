@@ -44,6 +44,13 @@ public static class Ui
     public static bool GetIsLoading(DependencyObject o) => (bool)o.GetValue(IsLoadingProperty);
     public static void SetIsLoading(DependencyObject o, bool v) => o.SetValue(IsLoadingProperty, v);
 
+    /// <summary>Тясна странична лента – само икони (малък екран или едър текст).</summary>
+    public static readonly DependencyProperty CompactProperty =
+        DependencyProperty.RegisterAttached("Compact", typeof(bool), typeof(Ui), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
+
+    public static bool GetCompact(DependencyObject o) => (bool)o.GetValue(CompactProperty);
+    public static void SetCompact(DependencyObject o, bool v) => o.SetValue(CompactProperty, v);
+
     /// <summary>Пулсиране на скелета, докато е видим (изключено при „по-малко анимации“).</summary>
     public static readonly DependencyProperty ShimmerProperty =
         DependencyProperty.RegisterAttached("Shimmer", typeof(bool), typeof(Ui), new PropertyMetadata(false, OnShimmerChanged));
@@ -86,7 +93,7 @@ public static class Ui
             t.Text = to.ToString("N0", CultureInfo.GetCultureInfo("bg-BG"));
             return;
         }
-        t.BeginAnimation(CountCurrentProperty, new Int32Animation(0, to, TimeSpan.FromMilliseconds(Math.Min(900, 350 + to * 20)))
+        t.BeginAnimation(CountCurrentProperty, new Int32Animation((int)t.GetValue(CountCurrentProperty), to, TimeSpan.FromMilliseconds(Math.Min(900, 350 + to * 20)))
             { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
     }
 }
@@ -169,6 +176,34 @@ public sealed class StatusBrushConverter : IValueConverter
 {
     public bool Foreground { get; set; }
 
+    // Тъмен вариант на цвета за светлата тема и светъл за тъмната: етикетът се чете (контраст поне 4,5:1).
+    private static readonly Dictionary<string, (Color Light, Color Dark)> TextColors = new()
+    {
+        ["blue"] = (Color.FromRgb(0x1D, 0x5F, 0xD1), Color.FromRgb(0x7F, 0xB0, 0xFF)),
+        ["amber"] = (Color.FromRgb(0x8F, 0x56, 0x00), Color.FromRgb(0xF5, 0xB7, 0x4D)),
+        ["green"] = (Color.FromRgb(0x14, 0x6C, 0x33), Color.FromRgb(0x5F, 0xD0, 0x8A)),
+        ["red"] = (Color.FromRgb(0xB4, 0x25, 0x25), Color.FromRgb(0xFF, 0x8F, 0x8F)),
+        ["gray"] = (Color.FromRgb(0x56, 0x62, 0x76), Color.FromRgb(0xAE, 0xB8, 0xCA)),
+        ["purple"] = (Color.FromRgb(0x66, 0x39, 0xC0), Color.FromRgb(0xB7, 0x9C, 0xFF))
+    };
+
+    // Общи (незамразени) четки: при смяна на темата се сменя само цветът им и показаните етикети се обновяват сами.
+    private static readonly Dictionary<string, SolidColorBrush> TextBrushes = [];
+    private static bool _dark;
+
+    public static void ApplyTheme(bool dark)
+    {
+        _dark = dark;
+        foreach (var (tone, brush) in TextBrushes) brush.Color = dark ? TextColors[tone].Dark : TextColors[tone].Light;
+    }
+
+    private static SolidColorBrush TextBrush(string tone)
+    {
+        if (!TextBrushes.TryGetValue(tone, out var b))
+            TextBrushes[tone] = b = new SolidColorBrush(_dark ? TextColors[tone].Dark : TextColors[tone].Light);
+        return b;
+    }
+
     private static readonly Dictionary<string, Color> Colors = new()
     {
         ["blue"] = Color.FromRgb(0x2F, 0x7B, 0xF5),
@@ -205,8 +240,9 @@ public sealed class StatusBrushConverter : IValueConverter
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
+        if (Foreground) return TextBrush(Tone(value));
         var c = Colors[Tone(value)];
-        var brush = new SolidColorBrush(Foreground ? c : Color.FromArgb(0x2E, c.R, c.G, c.B));
+        var brush = new SolidColorBrush(Color.FromArgb(0x2E, c.R, c.G, c.B));
         brush.Freeze();
         return brush;
     }

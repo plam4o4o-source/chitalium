@@ -16,6 +16,7 @@ public partial class UpdateAvailableWindow : Window
     public UpdateAvailableWindow(UpdateManager updates, ReleaseInfo release, MainViewModel main)
     {
         InitializeComponent();
+        Infrastructure.ThemeManager.ScaleWindow(this);
         _updates = updates;
         _release = release;
         _main = main;
@@ -107,7 +108,7 @@ public partial class UpdateAvailableWindow : Window
     private void ShowStatus(string text, bool error)
     {
         StatusText.Text = text;
-        StatusText.Foreground = (System.Windows.Media.Brush)FindResource(error ? "Brush.Danger" : "Brush.TextSecondary");
+        StatusText.Foreground = (System.Windows.Media.Brush)FindResource(error ? "Brush.DangerText" : "Brush.TextSecondary");
         StatusText.Visibility = Visibility.Visible;
     }
 

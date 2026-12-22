@@ -77,11 +77,11 @@
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Text" Value="неплатен" />
-                                                <Setter Property="Foreground" Value="{DynamicResource Brush.Warning}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource Brush.WarningText}" />
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding PaidForYear}" Value="True">
                                                         <Setter Property="Text" Value="платен" />
-                                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Success}" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource Brush.SuccessText}" />
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>

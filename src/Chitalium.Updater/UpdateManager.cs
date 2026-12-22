@@ -81,8 +81,14 @@ public class UpdateManager(IUpdateBackend backend, SettingsService settings, ISe
             {
                 log.LogWarning(ex, "Проверката за обновяване е неуспешна");
                 LastError = Describe(ex);
-                SetState(Available is null ? UpdateState.Error : UpdateState.Available);
+                // Вече изтеглената версия остава готова за инсталиране и без интернет.
+                SetState(Available is null ? UpdateState.Error : previous == UpdateState.ReadyToInstall ? UpdateState.ReadyToInstall : UpdateState.Available);
                 return new UpdateCheckResult(false, Available, LastError);
+            }
+            catch (OperationCanceledException)
+            {
+                SetState(previous);
+                throw;
             }
         }
         finally

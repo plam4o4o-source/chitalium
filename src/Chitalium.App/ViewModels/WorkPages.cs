@@ -48,6 +48,12 @@ public partial class GeneratorViewModel(IShell shell, ILogger<GeneratorViewModel
         if (value is not null) ExternalCorrespondent = value.Name;
     }
 
+    partial void OnExternalCorrespondentChanged(string value)
+    {
+        // Друг кореспондент – връзката с избрания преди това контакт отпада.
+        if (ExternalContact is { } c && !value.Contains(c.Name, StringComparison.CurrentCultureIgnoreCase)) ExternalContact = null;
+    }
+
     [RelayCommand]
     private void PickExternal()
     {
@@ -85,6 +91,12 @@ public partial class GeneratorViewModel(IShell shell, ILogger<GeneratorViewModel
         }));
         if (result is null) return;
 
+        // Документът вече има номер, дори вписването да не е успяло – попълнената форма би подканила за втори номер.
+        ExternalFile = null;
+        ExternalSubject = "";
+        ExternalCorrespondent = "";
+        ExternalContact = null;
+        LoadRecent();
         if (result.StampedFile is null)
         {
             Dialogs.Warn(result.Message!, "Номерът не е вписан");
@@ -92,11 +104,6 @@ public partial class GeneratorViewModel(IShell shell, ILogger<GeneratorViewModel
         }
         if (result.Message is not null) Dialogs.Warn(result.Message, "Електронен подпис");
         Shell.Toast($"Документът е регистриран с № {result.Document.RegIndex} и номерът е вписан.");
-        ExternalFile = null;
-        ExternalSubject = "";
-        ExternalCorrespondent = "";
-        ExternalContact = null;
-        LoadRecent();
         Dialogs.OpenPath(result.StampedFile);
     }
 
@@ -174,14 +181,40 @@ public partial class GeneratorViewModel(IShell shell, ILogger<GeneratorViewModel
         LoadRecent();
     }
 
+    // Попълненото се пази по шаблон: смяна на шаблона или „Обнови“ не го губят.
+    private readonly Dictionary<(string Template, string Field), string> _typed = [];
+    private readonly Dictionary<string, string> _baseline = [];
+
+    public override bool HasUnsavedChanges => Fields.Any(f => f.Value != _baseline.GetValueOrDefault(f.Field.Key, "")) || _typed.Count > 0;
+
+    private void KeepTyped(string template)
+    {
+        foreach (var f in Fields)
+        {
+            if (f.Value != _baseline.GetValueOrDefault(f.Field.Key, "")) _typed[(template, f.Field.Key)] = f.Value;
+            else _typed.Remove((template, f.Field.Key));
+        }
+    }
+
+    partial void OnSelectedTemplateChanging(DocumentTemplate? oldValue, DocumentTemplate? newValue)
+    {
+        if (oldValue is not null) KeepTyped(oldValue.Id);
+    }
+
     partial void OnSelectedTemplateChanged(DocumentTemplate? value)
     {
         Fields.Clear();
+        _baseline.Clear();
         OnPropertyChanged(nameof(CanRemoveTemplate));
         if (value is null) return;
         foreach (var f in value.Fields) Fields.Add(new TemplateFieldValue(f));
         RegisterAsOutgoing = value.HasRecipient && LinkedDocument is null;
         if (LinkedDocument is not null) Prefill(LinkedDocument.Correspondent, LinkedDocument.Contact?.FullAddress, LinkedDocument.Subject);
+        foreach (var f in Fields)
+        {
+            _baseline[f.Field.Key] = f.Value;
+            if (_typed.Remove((value.Id, f.Field.Key), out var typed)) f.Value = typed;
+        }
     }
 
     partial void OnSelectedContactChanged(Contact? value)
@@ -237,12 +270,22 @@ public partial class GeneratorViewModel(IShell shell, ILogger<GeneratorViewModel
                                               $"{registered.RegIndex} от регистъра.");
             }
             var target = registered ?? LinkedDocument;
-            if (target is not null && CanEdit) await files.AddAsync(target.Id, file);
+            // Документът вече е създаден: попълненото не се води незаписано.
+            foreach (var f in Fields) _baseline[f.Field.Key] = f.Value;
             LoadRecent();
-            Dialogs.OpenPath(file);
+            try
+            {
+                if (target is not null && CanEdit) await files.AddAsync(target.Id, file);
+            }
+            catch (Exception ex)
+            {
+                throw new ValidationException((registered is null ? "Документът е създаден" : $"Документът е създаден и регистриран с № {registered.RegIndex}") +
+                                              $", но файлът не беше прикачен: {ErrorText.Describe(ex)}\n\nНе генерирайте отново – прикачете файла от папка „Generated“ към № {target!.RegIndex}:\n{file}");
+            }
             Shell.Toast(registered is not null
                 ? $"Документът е създаден и регистриран с № {registered.RegIndex}."
                 : target is not null ? $"Документът е създаден и прикачен към {target.RegIndex}." : "Документът е създаден.");
+            Dialogs.OpenPath(file);
         });
     }
 
@@ -529,7 +572,11 @@ public partial class DeadlinesViewModel(IShell shell, ILogger<DeadlinesViewModel
     [RelayCommand]
     private async Task AddReminderAsync()
     {
-        if (string.IsNullOrWhiteSpace(NewTitle) || NewDate is null) return;
+        if (string.IsNullOrWhiteSpace(NewTitle) || NewDate is null)
+        {
+            Dialogs.Info("Въведете текст и дата на напомнянето.");
+            return;
+        }
         if (await RunAsync(() => reminders.SaveAsync(new Reminder { Title = NewTitle.Trim(), DueAt = NewDate.Value.Date }), "Напомнянето е добавено."))
         {
             NewTitle = "";
@@ -623,9 +670,14 @@ public partial class ReportsViewModel(IShell shell, ILogger<ReportsViewModel> lo
             Dialogs.Warn("Началната дата е след крайната.");
             return;
         }
+        var key = (Selected.Kind, From.Value, To.Value);
+        var version = ++_buildVersion;
         await RunAsync(async () =>
         {
-            _table = await reports.BuildAsync(Selected.Kind, From.Value, To.Value);
+            var built = await reports.BuildAsync(key.Kind, key.Item2, key.Item3);
+            if (version != _buildVersion) return; // избрана е друга справка
+            _table = built;
+            _builtFor = key;
             var dt = new DataTable();
             foreach (var c in _table.Columns)
             {
@@ -639,12 +691,27 @@ public partial class ReportsViewModel(IShell shell, ILogger<ReportsViewModel> lo
         });
     }
 
+    private int _buildVersion;
+    private (ReportKind, DateTime, DateTime)? _builtFor;
+
+    /// <summary>Файлът винаги е за избраните в момента справка и период, дори „Генерирай“ да не е натиснат.</summary>
+    private async Task<bool> EnsureCurrentAsync()
+    {
+        if (Selected is null || From is null || To is null)
+        {
+            Dialogs.Info("Изберете справка и период.");
+            return false;
+        }
+        if (_builtFor != (Selected.Kind, From.Value, To.Value)) await BuildAsync();
+        return _table is not null && _builtFor == (Selected.Kind, From.Value, To.Value);
+    }
+
     private string FileName(string ext) => $"{Selected?.Title} {clock.Today:yyyy-MM-dd}.{ext}";
 
     [RelayCommand]
     private async Task ExportExcelAsync()
     {
-        if (_table is null) return;
+        if (!await EnsureCurrentAsync() || _table is null) return;
         var file = Dialogs.SaveFile(FileName("xlsx"), "Excel|*.xlsx");
         if (file is null) return;
         var table = _table;
@@ -654,7 +721,7 @@ public partial class ReportsViewModel(IShell shell, ILogger<ReportsViewModel> lo
     [RelayCommand]
     private async Task ExportCsvAsync()
     {
-        if (_table is null) return;
+        if (!await EnsureCurrentAsync() || _table is null) return;
         var file = Dialogs.SaveFile(FileName("csv"), "CSV (разделител ;)|*.csv");
         if (file is null) return;
         var table = _table;
@@ -664,7 +731,7 @@ public partial class ReportsViewModel(IShell shell, ILogger<ReportsViewModel> lo
     [RelayCommand]
     private async Task PrintAsync()
     {
-        if (_table is null) return;
+        if (!await EnsureCurrentAsync() || _table is null) return;
         var table = _table;
         await RunAsync(async () =>
         {

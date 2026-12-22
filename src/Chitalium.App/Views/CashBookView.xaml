@@ -162,11 +162,11 @@
                 </StackPanel>
                 <StackPanel Grid.Column="2" Margin="0,0,28,0">
                     <TextBlock Text="Приходи" Style="{StaticResource Muted}" />
-                    <TextBlock Text="{Binding IncomeText}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Success}" />
+                    <TextBlock Text="{Binding IncomeText}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Brush.SuccessText}" />
                 </StackPanel>
                 <StackPanel Grid.Column="3" Margin="0,0,28,0">
                     <TextBlock Text="Разходи" Style="{StaticResource Muted}" />
-                    <TextBlock Text="{Binding ExpenseText}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Danger}" />
+                    <TextBlock Text="{Binding ExpenseText}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Brush.DangerText}" />
                 </StackPanel>
                 <StackPanel Grid.Column="4">
                     <TextBlock Text="Наличност в края (пренася се)" Style="{StaticResource Muted}" />

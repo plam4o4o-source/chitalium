@@ -200,6 +200,8 @@ public record DeadlineItem(DeadlineKind Kind, int RefId, string Title, string? D
     };
     /// <summary>Може да се отбележи като изпълнено направо от списъка със сроковете.</summary>
     public bool CanComplete => Kind is DeadlineKind.Reminder or DeadlineKind.Statutory or DeadlineKind.Decision;
+    /// <summary>Има запис или раздел, който да се отвори (напомнянията и общите законови срокове живеят само в „Срокове“).</summary>
+    public bool HasSource => Kind is not (DeadlineKind.Reminder or DeadlineKind.Statutory) || Code is "znch-report" or "znch-plan";
     public bool IsOverdue => DaysLeft < 0;
     public string DaysText => DaysLeft switch
     {

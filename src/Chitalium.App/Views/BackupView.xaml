@@ -85,7 +85,9 @@
                     </DataGrid.Columns>
                 </DataGrid>
             </DockPanel>
-            <StackPanel Grid.Column="2">
+            <!-- На малък екран или при едър текст картите не се побират – колоната се превърта. -->
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Margin="0,0,-10,0" Padding="0,0,10,0">
+            <StackPanel>
                 <Border Style="{StaticResource Card}" Padding="18,16">
                     <StackPanel IsEnabled="{Binding IsAdmin}">
                         <TextBlock Text="Автоматично архивиране" Style="{StaticResource H2}" FontSize="16" />
@@ -124,7 +126,7 @@
                                 <Button DockPanel.Dock="Right" Content="…" Command="{Binding PickMirrorFolderCommand}" Margin="6,0,0,0" ToolTip="Избор на папка" />
                                 <TextBox Text="{Binding MirrorFolder, UpdateSourceTrigger=PropertyChanged}" ui:Ui.Placeholder="напр. E:\ (USB памет)" />
                             </DockPanel>
-                            <TextBlock Text="{Binding MirrorWarning}" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap" FontSize="12" Margin="0,4,0,0"
+                            <TextBlock Text="{Binding MirrorWarning}" Foreground="{DynamicResource Brush.DangerText}" TextWrapping="Wrap" FontSize="12" Margin="0,4,0,0"
                                        Visibility="{Binding MirrorWarning, Converter={StaticResource BoolToVis}}" />
                             <TextBlock Text="Пазени автоматични копия там" Style="{StaticResource Label}" />
                             <TextBox Text="{Binding MirrorKeep, UpdateSourceTrigger=PropertyChanged}" />
@@ -148,6 +150,7 @@
                     </StackPanel>
                 </Border>
             </StackPanel>
+            </ScrollViewer>
         </Grid>
     </Grid>
 </UserControl>

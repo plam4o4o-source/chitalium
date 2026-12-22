@@ -13,6 +13,7 @@ public partial class CommandPaletteWindow : Window
     public CommandPaletteWindow(CommandPaletteViewModel vm)
     {
         InitializeComponent();
+        Infrastructure.ThemeManager.ScaleWindow(this);
         DataContext = _vm = vm;
         vm.SelectFirst();
         Loaded += (_, _) => QueryBox.Focus();

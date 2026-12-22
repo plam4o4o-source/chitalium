@@ -52,15 +52,11 @@ public partial class InventoryViewModel(IShell shell, ILogger<InventoryViewModel
     private async Task LoadListsAsync()
     {
         var categories = await inventory.CategoriesAsync();
-        Categories.Clear();
-        foreach (var c in categories) Categories.Add(c);
         var selected = CategoryFilter;
-        CategoryFilterOptions.Clear();
-        CategoryFilterOptions.Add(AllCategories);
-        foreach (var c in categories) CategoryFilterOptions.Add(c);
-        if (!CategoryFilterOptions.Contains(selected)) CategoryFilter = AllCategories;
-        Locations.Clear();
-        foreach (var l in await inventory.LocationsAsync()) Locations.Add(l);
+        Categories.Sync(categories);
+        CategoryFilterOptions.Sync([AllCategories, .. categories]);
+        CategoryFilter = CategoryFilterOptions.Contains(selected) ? selected : AllCategories;
+        Locations.Sync(await inventory.LocationsAsync());
     }
 
     protected override async Task<IEnumerable<InventoryItem>> LoadAsync()

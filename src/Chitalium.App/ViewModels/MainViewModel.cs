@@ -90,7 +90,7 @@ public partial class MainViewModel : ObservableObject, IShell
             await RunSearchAsync();
         };
 
-        License.Changed += _ => Application.Current?.Dispatcher.BeginInvoke(() => OnPropertyChanged(nameof(LicenseBadge)));
+        License.Changed += _ => Application.Current?.Dispatcher.BeginInvoke(RefreshLicense);
         Updates.Changed += () => Application.Current?.Dispatcher.BeginInvoke(() => OnPropertyChanged(nameof(UpdateBadge)));
         Updates.UpdateFound += r => Application.Current?.Dispatcher.BeginInvoke(() => ShowUpdateWindow(r));
     }
@@ -111,7 +111,12 @@ public partial class MainViewModel : ObservableObject, IShell
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private bool _isSearchOpen;
     [ObservableProperty] private bool _isUserMenuOpen;
-    [ObservableProperty] private bool _isDark;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ThemeIcon))]
+    private bool _isDark;
+
+    /// <summary>Слънце в тъмната тема (към светла), луна в светлата.</summary>
+    public string ThemeIcon => IsDark ? "\uE706" : "\uE708";
 
     public string UserName => User.User?.FullName ?? "";
     public string UserRole => User.Role.Text();
@@ -122,7 +127,7 @@ public partial class MainViewModel : ObservableObject, IShell
     public string? LicenseBadge => License.Status.State switch
     {
         LicenseState.Activated => null,
-        LicenseState.Trial => $"Пробен период: {License.Status.TrialDaysLeft} дни",
+        LicenseState.Trial => $"Пробен период: {License.Status.TrialDaysLeft} {(License.Status.TrialDaysLeft == 1 ? "ден" : "дни")}",
         _ => "Само за преглед – въведете ключ",
     };
 
@@ -224,7 +229,9 @@ public partial class MainViewModel : ObservableObject, IShell
     {
         try
         {
-            var hits = await _dashboard.SearchAsync(SearchText);
+            var text = SearchText;
+            var hits = await _dashboard.SearchAsync(text);
+            if (text != SearchText || string.IsNullOrWhiteSpace(text)) return; // текстът вече е друг – резултатът е остарял
             SearchResults.Clear();
             foreach (var h in hits) SearchResults.Add(h);
             IsSearchOpen = true;
@@ -233,6 +240,12 @@ public partial class MainViewModel : ObservableObject, IShell
         {
             _log.LogError(ex, "Грешка при търсене");
         }
+    }
+
+    /// <summary>Enter в полето за търсене отваря първия резултат.</summary>
+    public void OpenFirstHit()
+    {
+        if (IsSearchOpen && SearchResults.Count > 0) OpenSearchHitCommand.Execute(SearchResults[0]);
     }
 
     [RelayCommand]
@@ -285,7 +298,9 @@ public partial class MainViewModel : ObservableObject, IShell
     [RelayCommand]
     private async Task ToggleThemeAsync()
     {
+        IsUserMenuOpen = false;
         var theme = ThemeManager.Current == ThemeManager.Dark ? ThemeManager.Light : ThemeManager.Dark;
+        ThemeChanging?.Invoke();
         ThemeManager.Apply(theme);
         IsDark = theme == ThemeManager.Dark;
         ThemeChanged?.Invoke();
@@ -293,6 +308,9 @@ public partial class MainViewModel : ObservableObject, IShell
     }
 
     public event Action? ThemeChanged;
+
+    /// <summary>Непосредствено преди смяната – прозорецът запазва картината си за плавен преход.</summary>
+    public event Action? ThemeChanging;
 
     [RelayCommand]
     private void ChangePassword()
@@ -312,6 +330,9 @@ public partial class MainViewModel : ObservableObject, IShell
         IsUserMenuOpen = false;
         if (CurrentPage is { HasUnsavedChanges: true } &&
             !Dialogs.Confirm("Имате незаписани промени. Да излезете ли въпреки това?", "Изход", danger: true, yes: "Изход")) return;
+        // Следващият потребител не бива да вижда страницата и незаписаното на предишния.
+        CurrentPage = null;
+        SearchText = "";
         ((App)Application.Current).Logout();
     }
 

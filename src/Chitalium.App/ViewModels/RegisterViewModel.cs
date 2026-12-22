@@ -275,21 +275,40 @@ public partial class RegisterViewModel : ViewModelBase
         if (_loading || value is null || value.Id == _current?.Id) return;
         if (HasUnsavedChanges && !Dialogs.Confirm("Имате незаписани промени в документа. Да бъдат ли отхвърлени?", "Незаписани промени", true, "Отхвърли"))
         {
-            _loading = true;
-            SelectedDocument = Documents.FirstOrDefault(d => d.Id == _current?.Id);
-            _loading = false;
+            // Таблицата още записва избора си – връщането се прави след това, иначе остава маркиран другият ред.
+            System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(() =>
+            {
+                _loading = true;
+                SelectedDocument = null;
+                SelectedDocument = Documents.FirstOrDefault(d => d.Id == _current?.Id);
+                _loading = false;
+            });
             return;
         }
         _ = OpenAsync(value.Id);
     }
 
+    private int _openVersion;
+
+    /// <summary>Действията, които презареждат документа, не бива мълчаливо да отхвърлят написаното във формата.</summary>
+    private bool RequireSaved()
+    {
+        if (!HasUnsavedChanges) return true;
+        Dialogs.Info("Първо запишете промените в документа.");
+        return false;
+    }
+
     private async Task OpenAsync(int id)
     {
+        var version = ++_openVersion;
         await RunAsync(async () =>
         {
             var doc = await _docs.GetAsync(id) ?? throw new ValidationException("Документът не е намерен.");
+            if (version != _openVersion) return; // междувременно е избран друг документ
             _current = doc;
             _loading = true;
+            CaseFileOptions = CaseFileOptions.Keeping(doc.CaseFileId, doc.CaseFile?.Display);
+            RelatedOptions = RelatedOptions.Keeping(doc.RelatedDocumentId, doc.RelatedDocument is { } rel ? $"{rel.RegIndex} – {rel.Subject}" : null);
             Editor.Load(doc);
             SelectedContact = ContactOptions.FirstOrDefault(c => c.Id == doc.ContactId);
             _loading = false;
@@ -307,11 +326,15 @@ public partial class RegisterViewModel : ViewModelBase
         Attachments.Clear();
         foreach (var a in doc.Attachments.OrderBy(a => a.AddedAt)) Attachments.Add(a);
         DocTasks.Clear();
-        foreach (var t in await _tasks.SearchAsync()) if (t.DocumentId == doc.Id) DocTasks.Add(t);
+        var tasks = await _tasks.SearchAsync();
+        if (_current?.Id != doc.Id) return;
+        foreach (var t in tasks) if (t.DocumentId == doc.Id) DocTasks.Add(t);
         Receipts.Clear();
         foreach (var r in doc.Receipts.OrderByDescending(r => r.SentDate)) Receipts.Add(r);
         History.Clear();
-        foreach (var h in await _audit.ForEntityAsync("Document", doc.Id)) History.Add(h);
+        var history = await _audit.ForEntityAsync("Document", doc.Id);
+        if (_current?.Id != doc.Id) return;
+        foreach (var h in history) History.Add(h);
     }
 
     [RelayCommand]
@@ -319,6 +342,7 @@ public partial class RegisterViewModel : ViewModelBase
     {
         if (!CanEdit) return;
         if (HasUnsavedChanges && !Dialogs.Confirm("Имате незаписани промени. Да бъдат ли отхвърлени?", "Незаписани промени", true, "Отхвърли")) return;
+        _openVersion++;
         _current = null;
         _loading = true;
         SelectedDocument = null;
@@ -359,14 +383,22 @@ public partial class RegisterViewModel : ViewModelBase
     {
         if (_loading) return;
         IsDirty = true;
+        // Въведен е друг кореспондент: връзката със стария контакт отпада (иначе писмото би тръгнало към неговия адрес).
+        if (e.PropertyName == nameof(DocumentEditor.Correspondent) && Editor.ContactId is not null
+            && ContactOptions.FirstOrDefault(c => c.Id == Editor.ContactId) is { } contact
+            && !Editor.Correspondent.Contains(contact.Name, StringComparison.CurrentCultureIgnoreCase))
+        {
+            Editor.ContactId = null;
+            SelectedContact = null;
+        }
         if (e.PropertyName == nameof(DocumentEditor.RegDate)) _ = UpdatePreviewAsync();
     }
 
     partial void OnSelectedContactChanged(Contact? value)
     {
         if (_loading || value is null) return;
-        Editor.ContactId = value.Id;
         Editor.Correspondent = value.Name;
+        Editor.ContactId = value.Id;
     }
 
     [RelayCommand]
@@ -416,7 +448,7 @@ public partial class RegisterViewModel : ViewModelBase
     [RelayCommand]
     private async Task CompleteAsync()
     {
-        if (_current is null) return;
+        if (_current is null || !RequireSaved()) return;
         await RunAsync(() => _docs.SetStatusAsync(_current.Id, DocumentStatus.Completed), "Документът е приключен.");
         await SearchAsync();
         await OpenAsync(_current.Id);
@@ -425,7 +457,7 @@ public partial class RegisterViewModel : ViewModelBase
     [RelayCommand]
     private async Task ArchiveAsync()
     {
-        if (_current is null) return;
+        if (_current is null || !RequireSaved()) return;
         if (!Dialogs.Confirm($"Документ {_current.RegIndex} ще бъде приключен и преместен в електронния архив. Продължавате ли?", "Архивиране", yes: "Архивирай")) return;
         if (await RunAsync(() => _docs.SetArchivedAsync(_current.Id, true), "Документът е преместен в архива."))
         {
@@ -534,12 +566,7 @@ public partial class RegisterViewModel : ViewModelBase
     [RelayCommand]
     private async Task SendEmailAsync()
     {
-        if (_current is null || IsNew) return;
-        if (HasUnsavedChanges)
-        {
-            Dialogs.Info("Първо запишете промените в документа.");
-            return;
-        }
+        if (_current is null || IsNew || !RequireSaved()) return;
         Chitalium.Reports.MailSettings? cfg = null;
         Document? doc = null;
         if (!await RunAsync(async () =>
@@ -633,7 +660,12 @@ public partial class RegisterViewModel : ViewModelBase
     [RelayCommand]
     private async Task AddTaskAsync()
     {
-        if (_current is null || string.IsNullOrWhiteSpace(NewTaskTitle)) return;
+        if (_current is null || !RequireSaved()) return;
+        if (string.IsNullOrWhiteSpace(NewTaskTitle))
+        {
+            Dialogs.Info("Въведете текста на резолюцията.");
+            return;
+        }
         await RunAsync(async () =>
         {
             var t = await _tasks.SaveAsync(new WorkTask
@@ -656,7 +688,7 @@ public partial class RegisterViewModel : ViewModelBase
     [RelayCommand]
     private async Task CompleteTaskAsync(WorkTask? t)
     {
-        if (t is null || _current is null) return;
+        if (t is null || _current is null || !RequireSaved()) return;
         if (await RunAsync(() => _tasks.SetStateAsync(t.Id, TaskState.Done), "Задачата е отбелязана като изпълнена."))
             await OpenAsync(_current.Id);
     }

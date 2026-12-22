@@ -35,7 +35,7 @@
                     <TextBlock><Run Text="Предстоящи" /> <Run Text="{Binding CountUpcoming, Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
                 </RadioButton>
                 <RadioButton Style="{StaticResource Chip}" GroupName="DlFilter" IsChecked="{Binding FilterOverdue}">
-                    <TextBlock><Run Text="Просрочени" /> <Run Text="{Binding CountOverdue, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Danger}" /></TextBlock>
+                    <TextBlock><Run Text="Просрочени" /> <Run Text="{Binding CountOverdue, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.DangerText}" /></TextBlock>
                 </RadioButton>
             </StackPanel>
             <Button HorizontalAlignment="Right" ui:Ui.Icon="&#xE72C;" Content="Обнови" Command="{Binding RefreshCommand}" Margin="0" />
@@ -49,7 +49,7 @@
             <Border Style="{StaticResource Card}" Padding="8">
                 <Grid>
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{Binding Items.Count, Converter={StaticResource InvBoolToVis}}">
-                        <TextBlock Text="&#xE73E;" Style="{StaticResource Icon}" FontSize="36" Foreground="{DynamicResource Brush.Success}" />
+                        <TextBlock Text="&#xE73E;" Style="{StaticResource Icon}" FontSize="36" Foreground="{DynamicResource Brush.SuccessText}" />
                         <TextBlock Text="Няма срокове по избрания филтър." Style="{StaticResource Muted}" Margin="0,12,0,0" />
                     </StackPanel>
                     <ListBox ItemsSource="{Binding Items}" BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Stretch">
@@ -74,7 +74,8 @@
                                         <TextBlock Text="{Binding DaysText}" Style="{StaticResource PillText}" Foreground="{Binding IsOverdue, Converter={StaticResource StatusFg}}" />
                                     </Border>
                                     <StackPanel Grid.Column="3" Orientation="Horizontal">
-                                        <Button Style="{StaticResource Btn.Icon}" ui:Ui.Icon="&#xE8A7;" ToolTip="Отвори" Command="{Binding Data.OpenCommand, Source={StaticResource Proxy}}" CommandParameter="{Binding}" />
+                                        <Button Style="{StaticResource Btn.Icon}" ui:Ui.Icon="&#xE8A7;" ToolTip="Отвори" Command="{Binding Data.OpenCommand, Source={StaticResource Proxy}}" CommandParameter="{Binding}"
+                                                Visibility="{Binding HasSource, Converter={StaticResource BoolToVis}}" />
                                         <Button Style="{StaticResource Btn.Icon}" ui:Ui.Icon="&#xE73E;" ToolTip="Отбележи като изпълнено" Command="{Binding Data.CompleteCommand, Source={StaticResource Proxy}}" CommandParameter="{Binding}">
                                             <Button.Visibility>
                                                 <MultiBinding Converter="{x:Static ui:AllTrueToVisibility.Instance}">

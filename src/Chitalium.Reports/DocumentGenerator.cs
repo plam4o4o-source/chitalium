@@ -124,13 +124,16 @@ public class DocumentGenerator(SettingsService settings, IAppPaths paths, IClock
         if (!File.Exists(template.SourceFile)) throw new ValidationException("Файлът на шаблона липсва. Добавете шаблона отново.");
         var file = targetFile ?? Path.Combine(paths.GeneratedDir, $"{template.Name} {clock.Now:yyyy-MM-dd HHmmss}.docx");
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        File.Copy(template.SourceFile!, file, true);
-        using var doc = WordPlaceholders.OpenEditable(file);
-        var all = CustomTemplateService.Values(template, values, org, clock.Today);
-        foreach (var (k, v) in Values(regIndex)) all[k] = v;
-        WordPlaceholders.ReplaceAll(doc, all);
-        WordPlaceholders.ExpandLineBreaks(doc);
-        return file;
+        return WritableFile.OrDelete(file, () =>
+        {
+            WritableFile.Copy(template.SourceFile!, file);
+            using var doc = WordPlaceholders.OpenEditable(file);
+            var all = CustomTemplateService.Values(template, values, org, clock.Today);
+            foreach (var (k, v) in Values(regIndex)) all[k] = v;
+            WordPlaceholders.ReplaceAll(doc, all);
+            WordPlaceholders.ExpandLineBreaks(doc);
+            return file;
+        });
     }
 
     /// <summary>Записва съдържанието върху бланката (Word файл на читалището или вградена бланка от данните му).</summary>
@@ -142,12 +145,15 @@ public class DocumentGenerator(SettingsService settings, IAppPaths paths, IClock
         return WriteWithLetterhead(file, content.ToList(), numberLine, null, org);
     }
 
-    private string WriteWithLetterhead(string file, List<OpenXmlElement> content, Paragraph? numberLine, string? regIndex, OrganizationInfo org)
+    private string WriteWithLetterhead(string file, List<OpenXmlElement> content, Paragraph? numberLine, string? regIndex, OrganizationInfo org) =>
+        WritableFile.OrDelete(file, () => WriteLetterhead(file, content, numberLine, regIndex, org));
+
+    private string WriteLetterhead(string file, List<OpenXmlElement> content, Paragraph? numberLine, string? regIndex, OrganizationInfo org)
     {
         if (letterhead.Exists)
         {
             // Бланка от Word: копие на файла (с лого, колонтитули и стилове) + съдържанието на мястото на {СЪДЪРЖАНИЕ}.
-            File.Copy(letterhead.FilePath, file, true);
+            WritableFile.Copy(letterhead.FilePath, file);
             using var doc = WordPlaceholders.OpenEditable(file);
             if (numberLine is not null && !WordPlaceholders.Contains(doc, WordPlaceholders.Number) && !WordPlaceholders.Contains(doc, WordPlaceholders.RegIndex))
                 content.Insert(0, numberLine);

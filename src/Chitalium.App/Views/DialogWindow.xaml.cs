@@ -9,6 +9,7 @@ public partial class DialogWindow : Window
     public DialogWindow(string title, string message, DialogKind kind, string yes, string? no)
     {
         InitializeComponent();
+        Infrastructure.ThemeManager.ScaleWindow(this);
         Title = title;
         TitleText.Text = title;
         MessageText.Text = message;
@@ -26,7 +27,15 @@ public partial class DialogWindow : Window
         IconText.Text = icon;
         IconBg.Background = (System.Windows.Media.Brush)new StatusBrushConverter().Convert(tone, typeof(object), null, null!);
         IconText.Foreground = (System.Windows.Media.Brush)new StatusBrushConverter { Foreground = true }.Convert(tone, typeof(object), null, null!);
-        if (kind == DialogKind.Danger && no is not null) YesButton.Style = (Style)FindResource("Btn.Primary");
+        if (kind == DialogKind.Danger && no is not null)
+        {
+            // Необратимо действие: червен бутон, а Enter избира безопасния отговор.
+            YesButton.SetResourceReference(BackgroundProperty, "Brush.Danger");
+            YesButton.SetResourceReference(BorderBrushProperty, "Brush.Danger");
+            YesButton.IsDefault = false;
+            NoButton.IsDefault = true;
+        }
+        Loaded += (_, _) => (NoButton.IsDefault ? NoButton : YesButton).Focus();
         MouseLeftButtonDown += (_, e) =>
         {
             if (e.ButtonState == MouseButtonState.Pressed) DragMove();

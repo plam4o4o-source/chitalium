@@ -58,7 +58,7 @@ public class DocumentStamper
 
     private static StampResult StampWord(string source, string regIndex, DocumentDirection direction, string target)
     {
-        File.Copy(source, target, true);
+        WritableFile.Copy(source, target);
         try
         {
             using var doc = WordPlaceholders.OpenEditable(target);
@@ -113,6 +113,13 @@ public class DocumentStamper
         {
             if (pdf.PageCount == 0) throw new ValidationException("PDF файлът няма страници.");
             var page = pdf.Pages[0];
+            // Рисува се в собствените координати на страницата, а завъртането (/Rotate – типично за скенери и телефони)
+            // и видимата област (CropBox) се отчитат тук; иначе печатът пада настрани или извън видимото.
+            var rotate = ((page.Rotate % 360) + 360) % 360;
+            page.Rotate = 0;
+            page.Orientation = PdfSharp.PageOrientation.Portrait;
+            var media = page.MediaBox;
+            var box = Visible(page.CropBox, media);
             using (var gfx = XGraphics.FromPdfPage(page, XGraphicsPdfPageOptions.Append))
             {
                 var title = new XFont(PdfFonts.Family, 7, XFontStyleEx.Regular);
@@ -124,7 +131,17 @@ public class DocumentStamper
                 const double pad = 5, margin = 14;
                 var width = lines.Max(l => gfx.MeasureString(l.Text, l.Font).Width) + 2 * pad;
                 var height = lines.Sum(l => l.Font.GetHeight()) + 2 * pad;
-                var x = page.Width.Point - width - margin;
+                // Горният десен ъгъл, както го вижда читателят, става начало на координатите (y – надолу).
+                var (cornerX, cornerY) = rotate switch
+                {
+                    90 => (box.X1, box.Y2),
+                    180 => (box.X1, box.Y1),
+                    270 => (box.X2, box.Y1),
+                    _ => (box.X2, box.Y2)
+                };
+                gfx.TranslateTransform(cornerX, page.Height.Point - cornerY);
+                gfx.RotateTransform(-rotate);
+                var x = -width - margin;
                 var y = margin;
                 var blue = XColor.FromArgb(31, 78, 121);
                 gfx.DrawRectangle(new XPen(blue, 1), new XSolidBrush(XColor.FromArgb(235, 255, 255, 255)), x, y, width, height);
@@ -135,6 +152,7 @@ public class DocumentStamper
                     cy += font.GetHeight();
                 }
             }
+            page.Rotate = rotate;
             try
             {
                 pdf.Save(target);
@@ -146,6 +164,14 @@ public class DocumentStamper
             }
         }
         return new StampResult(target, false, warning);
+    }
+
+    private static PdfRectangle Visible(PdfRectangle crop, PdfRectangle media)
+    {
+        if (crop.IsZero || crop.Width <= 0 || crop.Height <= 0) return media;
+        // CropBox може да излиза извън листа – вижда се само общата част.
+        double x1 = Math.Max(crop.X1, media.X1), y1 = Math.Max(crop.Y1, media.Y1), x2 = Math.Min(crop.X2, media.X2), y2 = Math.Min(crop.Y2, media.Y2);
+        return x2 > x1 && y2 > y1 ? new PdfRectangle(new XPoint(x1, y1), new XPoint(x2, y2)) : media;
     }
 
     private static string Truncate(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";

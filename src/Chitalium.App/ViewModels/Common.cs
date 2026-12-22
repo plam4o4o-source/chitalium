@@ -8,8 +8,34 @@ public record Option<T>(T Value, string Text)
     public override string ToString() => Text;
 }
 
+public static class CollectionExtensions
+{
+    /// <summary>
+    /// Изравнява списъка с новия, без да го изчиства. Clear() нулира избора в падащите списъци, а той се записва
+    /// обратно в отворения запис – така се губеше съставът на проява или филтърът по категория.
+    /// </summary>
+    public static void Sync<T>(this System.Collections.ObjectModel.ObservableCollection<T> target, IEnumerable<T> source)
+    {
+        var items = source.ToList();
+        for (var i = target.Count - 1; i >= 0; i--)
+            if (!items.Contains(target[i])) target.RemoveAt(i);
+        for (var i = 0; i < items.Count; i++)
+        {
+            var at = target.IndexOf(items[i]);
+            if (at == i) continue;
+            if (at > i) target.Move(at, i);
+            else target.Insert(i, items[i]);
+        }
+        while (target.Count > items.Count) target.RemoveAt(target.Count - 1);
+    }
+}
+
 public static class Options
 {
+    /// <summary>Добавя стойността на отворения запис, ако вече не се предлага (неактивно дело, деактивиран потребител, стар документ).</summary>
+    public static IReadOnlyList<Option<int?>> Keeping(this IReadOnlyList<Option<int?>> options, int? value, string? text) =>
+        value is null || options.Any(o => o.Value == value) ? options : [.. options, new Option<int?>(value, text ?? $"№ {value}")];
+
     private static List<Option<T>> All<T>(Func<T, string> text) where T : struct, Enum =>
         Enum.GetValues<T>().Select(v => new Option<T>(v, text(v))).ToList();
 
