@@ -29,16 +29,16 @@
                 <ColumnDefinition />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <WrapPanel>
+            <ui:GapWrapPanel>
                 <Button Style="{StaticResource Btn.Success}" ui:Ui.Icon="&#xE710;" Content="Нова задача" Command="{Binding NewCommand}"
                         Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" />
                 <Button ui:Ui.Icon="&#xE73E;" Content="Отбележи като изпълнена" Command="{Binding CompleteCommand}" CommandParameter="{Binding Selected}" IsEnabled="{Binding CanDelete}" />
-            </WrapPanel>
-            <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
+            </ui:GapWrapPanel>
+            <ui:GapWrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
                 <CheckBox Content="Само отворени" IsChecked="{Binding OpenOnly}" VerticalAlignment="Center" Margin="0,0,14,0" />
                 <CheckBox Content="Само моите" IsChecked="{Binding MineOnly}" VerticalAlignment="Center" Margin="0,0,14,0" />
                 <TextBox Width="280" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" ui:Ui.Placeholder="Търсене…" Margin="0" />
-            </WrapPanel>
+            </ui:GapWrapPanel>
         </Grid>
         <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>

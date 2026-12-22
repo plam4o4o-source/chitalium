@@ -490,7 +490,7 @@ public partial class ProjectsViewModel(IShell shell, ILogger<ProjectsViewModel> 
     {
         var list = await projects.SearchAsync(SearchText, OpenOnly);
         var due = await projects.DueReportsAsync(clock.Today.AddDays(30));
-        SummaryText = $"{list.Count} проекта" + (due.Count > 0 ? $" · отчети със срок до 30 дни: {due.Count}" : "");
+        SummaryText = $"{list.Count} {(list.Count == 1 ? "проект" : "проекта")}" + (due.Count > 0 ? $" · отчети със срок до 30 дни: {due.Count}" : "");
         return list;
     }
 

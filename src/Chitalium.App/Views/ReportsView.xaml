@@ -59,7 +59,7 @@
                             <ColumnDefinition />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <WrapPanel>
+                        <ui:GapWrapPanel>
                             <StackPanel Orientation="Horizontal" Visibility="{Binding Selected.UsesPeriod, Converter={StaticResource BoolToVis}, FallbackValue=Visible}">
                                 <TextBlock Text="От" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource Brush.TextSecondary}" />
                                 <DatePicker Width="140" SelectedDate="{Binding From}" Margin="0,0,12,0" />
@@ -67,7 +67,7 @@
                                 <DatePicker Width="140" SelectedDate="{Binding To}" Margin="0,0,12,0" />
                             </StackPanel>
                             <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE768;" Content="Генерирай" Command="{Binding BuildCommand}" />
-                        </WrapPanel>
+                        </ui:GapWrapPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
                             <Button ui:Ui.Icon="&#xE9F9;" Content="Excel" Command="{Binding ExportExcelCommand}" />
                             <Button ui:Ui.Icon="&#xE8A5;" Content="CSV" Command="{Binding ExportCsvCommand}" />

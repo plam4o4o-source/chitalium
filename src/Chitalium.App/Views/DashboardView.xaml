@@ -34,13 +34,13 @@
             <Border Style="{StaticResource Card}" Margin="0,0,0,18" Visibility="{Binding IsCustomizing, Converter={StaticResource BoolToVis}}">
                 <StackPanel>
                     <TextBlock Text="Елементи на началното табло" Style="{StaticResource H2}" />
-                    <WrapPanel>
+                    <ui:GapWrapPanel>
                         <CheckBox Style="{StaticResource Toggle}" Content="Статистика" IsChecked="{Binding ShowStats}" Margin="0,0,28,8" />
                         <CheckBox Style="{StaticResource Toggle}" Content="Диаграма по месеци" IsChecked="{Binding ShowChart}" Margin="0,0,28,8" />
                         <CheckBox Style="{StaticResource Toggle}" Content="Предстоящи срокове" IsChecked="{Binding ShowDeadlines}" Margin="0,0,28,8" />
                         <CheckBox Style="{StaticResource Toggle}" Content="Последни документи" IsChecked="{Binding ShowRecent}" Margin="0,0,28,8" />
                         <CheckBox Style="{StaticResource Toggle}" Content="Бързи справки" IsChecked="{Binding ShowQuick}" Margin="0,0,28,8" />
-                    </WrapPanel>
+                    </ui:GapWrapPanel>
                     <Button Style="{StaticResource Btn.Primary}" Content="Запази изгледа" ui:Ui.Icon="&#xE74E;" HorizontalAlignment="Left" Margin="0,6,0,0"
                             Command="{Binding SaveLayoutCommand}" />
                 </StackPanel>

@@ -80,7 +80,7 @@ public partial class MainWindow : Window
             using (var dc = visual.RenderOpen())
             {
                 dc.DrawRectangle(Background, null, new Rect(size));
-                dc.DrawRectangle(new VisualBrush(Root), null, new Rect(size));
+                dc.DrawRectangle(new VisualBrush(Root) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(size) }, null, new Rect(size));
             }
             var bmp = new RenderTargetBitmap((int)Math.Ceiling(size.Width * dpi.DpiScaleX), (int)Math.Ceiling(size.Height * dpi.DpiScaleY),
                 dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);

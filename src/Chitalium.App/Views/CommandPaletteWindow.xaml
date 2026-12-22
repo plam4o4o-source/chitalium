@@ -5,7 +5,8 @@
         xmlns:vm="clr-namespace:Chitalium.App.ViewModels"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
         Width="620" Height="480" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        FontFamily="{StaticResource Font.Ui}" FontSize="13" Title="Бързи команди">
+        FontFamily="{StaticResource Font.Ui}" FontSize="13" Title="Бързи команди"
+        Foreground="{DynamicResource Brush.Text}">
     <Border Style="{StaticResource Card}" Margin="20" Padding="0" Effect="{StaticResource Shadow.Popup}" VerticalAlignment="Top" RenderTransformOrigin="0.5,0">
         <Border.RenderTransform>
             <ScaleTransform ScaleX="0.97" ScaleY="0.97" />

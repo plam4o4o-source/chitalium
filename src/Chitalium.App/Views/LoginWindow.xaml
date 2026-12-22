@@ -4,7 +4,8 @@
         xmlns:ui="clr-namespace:Chitalium.App.Infrastructure"
         Title="CHITALIUM – вход" Icon="/Chitalium;component/Assets/chitalium.ico"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
-        Width="860" Height="540" WindowStartupLocation="CenterScreen" FontFamily="{StaticResource Font.Ui}" FontSize="13">
+        Width="860" Height="540" WindowStartupLocation="CenterScreen" FontFamily="{StaticResource Font.Ui}" FontSize="13"
+        Foreground="{DynamicResource Brush.Text}">
     <Border CornerRadius="16" Margin="16" Background="{DynamicResource Brush.Surface}" Effect="{StaticResource Shadow.Popup}" ClipToBounds="True">
         <Grid>
             <Grid.ColumnDefinitions>

@@ -28,7 +28,7 @@
                 <ColumnDefinition />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <WrapPanel>
+            <ui:GapWrapPanel>
                 <Button Style="{StaticResource Btn.Success}" ui:Ui.Icon="&#xE710;" Content="Нов член" Command="{Binding NewCommand}"
                         Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" />
                 <Button ui:Ui.Icon="&#xE9F9;" Content="Excel" Command="{Binding ExportCommand}" ToolTip="Книгата на членовете като Excel файл" />
@@ -39,12 +39,12 @@
                              ToolTip="Годишен размер на членския внос според решението на общото събрание" />
                     <Button Style="{StaticResource Btn.Icon}" ui:Ui.Icon="&#xE74E;" Command="{Binding SaveDuesAmountCommand}" ToolTip="Запази размера на членския внос" />
                 </StackPanel>
-            </WrapPanel>
-            <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
+            </ui:GapWrapPanel>
+            <ui:GapWrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
                 <ComboBox Width="190" ItemsSource="{Binding FilterOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Filter}" Margin="0,0,10,0" />
                 <ComboBox Width="90" ItemsSource="{Binding YearOptions}" SelectedItem="{Binding Year}" Margin="0,0,10,0" ToolTip="Година на членския внос" />
                 <TextBox Width="240" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" ui:Ui.Placeholder="Търсене по №, име, адрес, телефон…" Margin="0" />
-            </WrapPanel>
+            </ui:GapWrapPanel>
         </Grid>
         <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
@@ -276,7 +276,7 @@
                                                 <TextBox Text="{Binding GuardianName, UpdateSourceTrigger=PropertyChanged}" />
                                             </StackPanel>
                                         </Grid>
-                                        <WrapPanel Margin="0,8,0,0">
+                                        <ui:GapWrapPanel Margin="0,8,0,0">
                                             <Button ui:Ui.Icon="&#xE749;" Content="Бланка за съгласие" Command="{Binding PrintConsentCommand}"
                                                     ToolTip="Отпечатва декларацията за съгласие с имената и номера на члена – за подпис." />
                                             <Button ui:Ui.Icon="&#xE8FB;" Content="Запиши съгласието" Command="{Binding RecordConsentCommand}"
@@ -286,7 +286,7 @@
                                                     ToolTip="Нов 6-цифрен ПИН – показва се само веднъж." />
                                             <Button Style="{StaticResource Btn.Danger}" ui:Ui.Icon="&#xE711;" Content="Оттегли съгласието" Command="{Binding WithdrawConsentCommand}"
                                                     Visibility="{Binding HasConsent, Converter={StaticResource BoolToVis}}" />
-                                        </WrapPanel>
+                                        </ui:GapWrapPanel>
                                     </StackPanel>
                                 </Border>
                             </StackPanel>

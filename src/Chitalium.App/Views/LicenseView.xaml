@@ -98,10 +98,10 @@
                             <TextBox Text="{Binding KeyText, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" Height="96"
                                      VerticalContentAlignment="Top" FontFamily="Consolas" FontSize="12" IsEnabled="{Binding IsAdmin}"
                                      ToolTip="Лицензионен ключ" />
-                            <WrapPanel Margin="0,12,0,0" IsEnabled="{Binding IsAdmin}">
+                            <ui:GapWrapPanel Margin="0,12,0,0" IsEnabled="{Binding IsAdmin}">
                                 <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE8D7;" Content="Активирай" Command="{Binding ActivateCommand}" />
                                 <Button ui:Ui.Icon="&#xE8E5;" Content="Зареди от файл…" Command="{Binding LoadFileCommand}" />
-                            </WrapPanel>
+                            </ui:GapWrapPanel>
                             <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"
                                        Text="Само администратор може да активира лиценза. Обърнете се към администратора на програмата."
                                        Visibility="{Binding IsAdmin, Converter={StaticResource InvBoolToVis}}" />
@@ -124,10 +124,10 @@
                                          FontFamily="Consolas" FontSize="20" FontWeight="Bold" HorizontalContentAlignment="Center"
                                          Foreground="{DynamicResource Brush.Accent}" ToolTip="Код на инсталацията" />
                             </Border>
-                            <WrapPanel Margin="0,12,0,0">
+                            <ui:GapWrapPanel Margin="0,12,0,0">
                                 <Button ui:Ui.Icon="&#xE8C8;" Content="Копирай" Command="{Binding CopyCodeCommand}" />
                                 <Button ui:Ui.Icon="&#xE715;" Content="Поискай ключ по имейл" Command="{Binding RequestKeyCommand}" />
-                            </WrapPanel>
+                            </ui:GapWrapPanel>
                         </StackPanel>
                     </Border>
 

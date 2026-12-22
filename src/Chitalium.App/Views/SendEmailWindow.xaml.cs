@@ -29,7 +29,7 @@ public partial class SendEmailWindow : Window
         Hint.Text = $"Документ {doc.RegIndex}: {doc.Subject}";
         ToBox.Text = to;
         SubjectBox.Text = $"{doc.Subject} (изх. № {DocumentGenerator.NumberPart(doc.RegIndex)})";
-        BodyBox.Text = $"Здравейте,\n\nИзпращаме Ви приложено писмо с изх. № {doc.RegIndex}.\n\nПоздрави,\n{signature}";
+        BodyBox.Text = $"Здравейте,\n\nИзпращаме Ви приложено писмо с изх. № {doc.RegIndex.TrimEnd('.')}.\n\nПоздрави,\n{signature}";
         _files = doc.Attachments.OrderBy(a => a.AddedAt).Select(a => new MailFileChoice(a, true)).ToList();
         FilesList.ItemsSource = _files;
         if (_files.Count == 0) NoFiles.Visibility = Visibility.Visible;

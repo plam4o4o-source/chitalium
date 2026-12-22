@@ -111,10 +111,10 @@
                                 <TextBox Text="{Binding MailFromName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
                             </StackPanel>
                         </Grid>
-                        <WrapPanel IsEnabled="{Binding IsAdmin}">
+                        <ui:GapWrapPanel IsEnabled="{Binding IsAdmin}">
                             <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE74E;" Content="Запази" Command="{Binding SaveMailCommand}" />
                             <Button ui:Ui.Icon="&#xE8FB;" Content="Провери връзката" Command="{Binding TestMailCommand}" />
-                        </WrapPanel>
+                        </ui:GapWrapPanel>
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Card}" Padding="22,18" Margin="0,0,0,16">
@@ -154,12 +154,12 @@
                                 <TextBox Text="{Binding CardReason, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" ToolTip="Празно: „Членски внос {year} – № {no}“" />
                             </StackPanel>
                         </Grid>
-                        <WrapPanel IsEnabled="{Binding IsAdmin}">
+                        <ui:GapWrapPanel IsEnabled="{Binding IsAdmin}">
                             <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE74E;" Content="Запази" Command="{Binding SaveCardCommand}" />
                             <Button ui:Ui.Icon="&#xE895;" Content="Изпрати сега" Command="{Binding SyncCardNowCommand}" />
                             <Button Style="{StaticResource Btn.Danger}" ui:Ui.Icon="&#xE74D;" Content="Изключи и изтрий от сървъра" Command="{Binding DisableCardCommand}"
                                     Visibility="{Binding CardEnabled, Converter={StaticResource BoolToVis}}" />
-                        </WrapPanel>
+                        </ui:GapWrapPanel>
                         <StackPanel Margin="0,16,0,0" Visibility="{Binding CardActivated, Converter={StaticResource BoolToVis}}">
                             <TextBlock Text="Проверяващи" Style="{StaticResource Label}" FontWeight="SemiBold" />
                             <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
@@ -204,14 +204,14 @@
                         <Border CornerRadius="10" Padding="14,10" Margin="0,0,0,10" Background="{DynamicResource Brush.AccentSoft}">
                             <TextBlock Text="{Binding LetterheadStatus}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" />
                         </Border>
-                        <WrapPanel IsEnabled="{Binding IsAdmin}">
+                        <ui:GapWrapPanel IsEnabled="{Binding IsAdmin}">
                             <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE8E5;" Content="Зареди бланка (.docx)…" Command="{Binding ImportLetterheadCommand}" />
                             <Button ui:Ui.Icon="&#xE8A5;" Content="Създай от данните на организацията" Command="{Binding CreateLetterheadCommand}" />
                             <Button ui:Ui.Icon="&#xE70F;" Content="Редактирай в Word" Command="{Binding EditLetterheadCommand}"
                                     Visibility="{Binding HasLetterhead, Converter={StaticResource BoolToVis}}" />
                             <Button Style="{StaticResource Btn.Danger}" ui:Ui.Icon="&#xE74D;" Content="Премахни" Command="{Binding RemoveLetterheadCommand}"
                                     Visibility="{Binding HasLetterhead, Converter={StaticResource BoolToVis}}" />
-                        </WrapPanel>
+                        </ui:GapWrapPanel>
                         <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="19">
                             <Run Text="Полета, които можете да напишете в бланката:" FontWeight="SemiBold" />
                             <LineBreak /><Run Text="{}{НОМЕР} – номер и дата (0001/12.12.2026 г.)    {}{РЕГ_ИНДЕКС} – пълен индекс (ИЗХ-0001/12.12.2026 г.)" />
@@ -233,7 +233,7 @@
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Цвят на акцента">
                             <ListBox.ItemsPanel>
                                 <ItemsPanelTemplate>
-                                    <WrapPanel />
+                                    <ui:GapWrapPanel />
                                 </ItemsPanelTemplate>
                             </ListBox.ItemsPanel>
                             <ListBox.ItemContainerStyle>
@@ -296,7 +296,7 @@
                         </Grid>
                         <TextBlock Text="Папка с данни" Style="{StaticResource Label}" />
                         <TextBox Text="{Binding DataFolder, Mode=OneWay}" IsReadOnly="True" />
-                        <WrapPanel Margin="0,10,0,0">
+                        <ui:GapWrapPanel Margin="0,10,0,0">
                             <Button ui:Ui.Icon="&#xE82F;" Content="Помощник за настройка" Command="{Binding OpenSetupWizardCommand}"
                                     Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" />
                             <Button ui:Ui.Icon="&#xE768;" Content="Демонстрация с примерни данни" Command="{Binding OpenDemoCommand}"
@@ -306,7 +306,7 @@
                             <Button ui:Ui.Icon="&#xE777;" Content="Обновяване на програмата" Command="{Binding OpenUpdatesCommand}" />
                             <Button ui:Ui.Icon="&#xE8F7;" Content="Резервни копия" Command="{Binding OpenBackupsCommand}" />
                             <Button ui:Ui.Icon="&#xE8D7;" Content="Лиценз и компоненти" Command="{Binding OpenLicenseCommand}" />
-                        </WrapPanel>
+                        </ui:GapWrapPanel>
                     </StackPanel>
                 </Border>
         </StackPanel>

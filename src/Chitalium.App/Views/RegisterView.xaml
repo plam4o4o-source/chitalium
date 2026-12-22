@@ -31,7 +31,7 @@
         </StackPanel>
 
         <!-- Лента с действия -->
-        <WrapPanel Grid.Row="1" Margin="0,0,0,12">
+        <ui:GapWrapPanel Grid.Row="1" Margin="0,0,0,12">
             <Button Style="{StaticResource Btn.Success}" ui:Ui.Icon="&#xE710;" Content="{Binding NewLabel}" Command="{Binding NewCommand}"
                     Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" />
             <Button ui:Ui.Icon="&#xE715;" Content="От имейл…" Command="{Binding ImportEmailCommand}"
@@ -69,11 +69,11 @@
                     Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" />
             <Button ui:Ui.Icon="&#xE749;" Content="Печат" Command="{Binding PrintCommand}" />
             <Button ui:Ui.Icon="&#xE9F9;" Content="Експорт в Excel" Command="{Binding ExportCommand}" />
-        </WrapPanel>
+        </ui:GapWrapPanel>
 
         <!-- Филтри -->
         <Border Grid.Row="2" Style="{StaticResource Card}" Padding="14,12,14,2" Margin="0,0,0,12">
-            <WrapPanel>
+            <ui:GapWrapPanel>
                 <StackPanel Margin="0,0,12,0" Width="138">
                     <TextBlock Text="Период от" Style="{StaticResource Label}" />
                     <DatePicker SelectedDate="{Binding From}" />
@@ -99,7 +99,7 @@
                     <CheckBox Content="Само просрочени" IsChecked="{Binding OverdueOnly}" Margin="0,0,14,0" VerticalAlignment="Center" />
                     <Button Style="{StaticResource Btn.Ghost}" ui:Ui.Icon="&#xE894;" Content="Изчисти" Command="{Binding ClearFiltersCommand}" />
                 </StackPanel>
-            </WrapPanel>
+            </ui:GapWrapPanel>
         </Border>
 
         <!-- Регистър -->

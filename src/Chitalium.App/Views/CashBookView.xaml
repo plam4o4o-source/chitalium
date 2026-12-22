@@ -27,7 +27,7 @@
                 <ColumnDefinition />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <WrapPanel>
+            <ui:GapWrapPanel>
                 <Button Style="{StaticResource Btn.Success}" ui:Ui.Icon="&#xE710;" Content="Приход" Command="{Binding NewIncomeCommand}"
                         Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" ToolTip="Нов приход в избрания месец" />
                 <Button ui:Ui.Icon="&#xE738;" Content="Разход" Command="{Binding NewExpenseCommand}"
@@ -41,14 +41,14 @@
                 <Button ui:Ui.Icon="&#xEA90;" Content="PDF" Command="{Binding ExportPdfCommand}" ToolTip="За печат и подпис" />
                 <Button ui:Ui.Icon="&#xE8EF;" Content="Начална наличност" Command="{Binding ToggleOpeningCommand}"
                         Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" ToolTip="Наличността в касата и банката при започване на работа с програмата" />
-            </WrapPanel>
-            <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
+            </ui:GapWrapPanel>
+            <ui:GapWrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
                 <ComboBox Width="160" ItemsSource="{Binding AccountOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Account}" Margin="0,0,10,0" />
                 <Button ui:Ui.Icon="&#xE76B;" Command="{Binding PreviousMonthCommand}" ToolTip="Предходен месец" Margin="0,0,4,0" />
                 <ComboBox Width="120" ItemsSource="{Binding MonthOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Month}" Margin="0,0,4,0" />
                 <ComboBox Width="80" ItemsSource="{Binding YearOptions}" SelectedItem="{Binding Year}" Margin="0,0,4,0" />
                 <Button ui:Ui.Icon="&#xE76C;" Command="{Binding NextMonthCommand}" ToolTip="Следващ месец" Margin="0" />
-            </WrapPanel>
+            </ui:GapWrapPanel>
         </Grid>
 
         <!-- Трансфер, начална наличност -->
@@ -58,7 +58,7 @@
                     <TextBlock Text="Трансфер между каса и банка" Style="{StaticResource H2}" FontSize="15" />
                     <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"
                                Text="Записва се като разход в едната сметка и приход в другата. Не влиза в приходите и разходите по видове." />
-                    <WrapPanel>
+                    <ui:GapWrapPanel>
                         <StackPanel Margin="0,0,12,0">
                             <TextBlock Text="Посока" Style="{StaticResource Label}" />
                             <ComboBox Width="240" ItemsSource="{Binding TransferOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding TransferFrom}" />
@@ -79,7 +79,7 @@
                             <Button ui:Ui.Icon="&#xE711;" Content="Затвори" Command="{Binding ToggleTransferCommand}" />
                             <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE74E;" Content="Запиши трансфера" Command="{Binding ConfirmTransferCommand}" Margin="0" />
                         </StackPanel>
-                    </WrapPanel>
+                    </ui:GapWrapPanel>
                 </StackPanel>
             </Border>
             <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,12" Visibility="{Binding IsOpeningOpen, Converter={StaticResource BoolToVis}}">
@@ -87,7 +87,7 @@
                     <TextBlock Text="Начална наличност" Style="{StaticResource H2}" FontSize="15" />
                     <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"
                                Text="Наличността в касата и по банковата сметка преди първия запис в програмата (напр. от хартиената касова книга). Не може да се променя, след като има приключени месеци." />
-                    <WrapPanel>
+                    <ui:GapWrapPanel>
                         <StackPanel Margin="0,0,12,0">
                             <TextBlock Text="Каса, €" Style="{StaticResource Label}" />
                             <TextBox Width="130" Text="{Binding OpeningCash, UpdateSourceTrigger=PropertyChanged}" />
@@ -100,7 +100,7 @@
                             <Button ui:Ui.Icon="&#xE711;" Content="Затвори" Command="{Binding ToggleOpeningCommand}" />
                             <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE74E;" Content="Запази" Command="{Binding SaveOpeningCommand}" Margin="0" />
                         </StackPanel>
-                    </WrapPanel>
+                    </ui:GapWrapPanel>
                 </StackPanel>
             </Border>
             <!-- Годишен преглед -->
@@ -192,14 +192,14 @@
                          Margin="0,0,0,8" HorizontalAlignment="Left" Width="320" />
                 <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="№" Binding="{Binding RowNumber}" Width="40" ElementStyle="{StaticResource CellText}" />
-                        <DataGridTextColumn Header="Дата" Binding="{Binding Date, StringFormat=dd.MM.yyyy}" Width="85" ElementStyle="{StaticResource CellText}" />
-                        <DataGridTextColumn Header="Документ" Binding="{Binding DocumentNumber}" Width="90" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="№" Binding="{Binding RowNumber}" Width="34" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Дата" Binding="{Binding Date, StringFormat=dd.MM.yyyy}" Width="80" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Документ" Binding="{Binding DocumentNumber}" Width="76" ElementStyle="{StaticResource CellText}" />
                         <DataGridTextColumn Header="Основание" Binding="{Binding Description}" Width="2*" ElementStyle="{StaticResource CellText}" />
                         <DataGridTextColumn Header="Вид" Binding="{Binding Category}" Width="*" ElementStyle="{StaticResource CellText}" />
-                        <DataGridTextColumn Header="Приход" Binding="{Binding Income, StringFormat='#,##0.00;-#,##0.00;#'}" Width="85" ElementStyle="{StaticResource CellText}" />
-                        <DataGridTextColumn Header="Разход" Binding="{Binding Expense, StringFormat='#,##0.00;-#,##0.00;#'}" Width="85" ElementStyle="{StaticResource CellText}" />
-                        <DataGridTextColumn Header="Наличност" Binding="{Binding Balance, StringFormat=N2}" Width="95" ElementStyle="{StaticResource CellBold}" />
+                        <DataGridTextColumn Header="Приход" Binding="{Binding Income, StringFormat='#,##0.00;-#,##0.00;#'}" Width="70" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Разход" Binding="{Binding Expense, StringFormat='#,##0.00;-#,##0.00;#'}" Width="70" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Наличност" Binding="{Binding Balance, StringFormat=N2}" Width="84" ElementStyle="{StaticResource CellBold}" />
                     </DataGrid.Columns>
                 </DataGrid>
             </DockPanel>

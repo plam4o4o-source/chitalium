@@ -127,6 +127,9 @@ public class UiSmokeTests
                         await Task.Delay(500);
                         Screenshot(window, $"{theme}-{main.NavItems.IndexOf(nav):00}");
                         Check(errors, bindingErrors, dialogs, $"{theme}/{nav.Title}");
+                        if (theme == ThemeManager.Dark)
+                            foreach (var text in BlackTexts(window).Take(5))
+                                lock (errors) errors.Add($"[{theme}/{nav.Title}] черен текст на тъмен фон: „{text}“");
 
                         // Избор на първия запис от списъка (редакторът на съществуващ запис).
                         var page = main.CurrentPage!;
@@ -304,7 +307,7 @@ public class UiSmokeTests
         {
             // Фонът е на самия прозорец, затова се рисува отделно (иначе снимката е с черен фон).
             dc.DrawRectangle(window.Background, null, new Rect(size));
-            dc.DrawRectangle(new System.Windows.Media.VisualBrush(root), null, new Rect(size));
+            dc.DrawRectangle(new System.Windows.Media.VisualBrush(root) { ViewboxUnits = System.Windows.Media.BrushMappingMode.Absolute, Viewbox = new Rect(size) }, null, new Rect(size));
         }
         var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)size.Width, (int)size.Height, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
         bmp.Render(visual);
@@ -324,6 +327,16 @@ public class UiSmokeTests
             var c = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
             if (c is TextBlock { Text.Length: > 0 } t) yield return t.Text;
             foreach (var x in FindTexts(c)) yield return x;
+        }
+    }
+
+    private static IEnumerable<string> BlackTexts(DependencyObject root)
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var c = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            if (c is TextBlock { IsVisible: true, Text.Length: > 0, Foreground: System.Windows.Media.SolidColorBrush b } t && b.Color == System.Windows.Media.Colors.Black) yield return t.Text;
+            foreach (var x in BlackTexts(c)) yield return x;
         }
     }
 

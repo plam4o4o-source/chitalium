@@ -39,16 +39,16 @@
                 <ColumnDefinition />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <WrapPanel>
+            <ui:GapWrapPanel>
                 <Button Style="{StaticResource Btn.Success}" ui:Ui.Icon="&#xE710;" Content="Нова проява" Command="{Binding NewCommand}"
                         Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" />
                 <Button ui:Ui.Icon="&#xE716;" Content="Състави, школи, клубове" Command="{Binding ToggleGroupsCommand}" />
                 <Button ui:Ui.Icon="&#xE9F9;" Content="Excel" Command="{Binding ExportCommand}" ToolTip="Проявите за годината като Excel файл" />
-            </WrapPanel>
-            <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
+            </ui:GapWrapPanel>
+            <ui:GapWrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
                 <ComboBox Width="90" ItemsSource="{Binding YearOptions}" SelectedItem="{Binding Year}" Margin="0,0,10,0" />
                 <TextBox Width="240" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" ui:Ui.Placeholder="Търсене по проява, място, награда…" Margin="0" />
-            </WrapPanel>
+            </ui:GapWrapPanel>
         </Grid>
 
         <!-- Състави, школи, клубове -->

@@ -7,7 +7,8 @@
         Title="CHITALIUM – електронно деловодство" Icon="/Chitalium;component/Assets/chitalium.ico"
         Width="1360" Height="840" MinWidth="1024" MinHeight="640" WindowStartupLocation="CenterScreen"
         Background="{DynamicResource Brush.WindowBg}" FontFamily="{StaticResource Font.Ui}" FontSize="13"
-        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True">
+        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True"
+        Foreground="{DynamicResource Brush.Text}">
     <Grid x:Name="Root">
         <Grid.ColumnDefinitions>
             <ColumnDefinition x:Name="SidebarColumn" Width="272" />

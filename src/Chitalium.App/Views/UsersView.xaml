@@ -101,13 +101,13 @@
                         <RowDefinition />
                     </Grid.RowDefinitions>
                     <Grid Margin="0,0,0,12">
-                        <WrapPanel>
+                        <ui:GapWrapPanel>
                             <TextBox Width="240" Text="{Binding AuditFilter, UpdateSourceTrigger=PropertyChanged, Delay=300}" ui:Ui.Placeholder="Потребител, действие, детайли…" Margin="0,0,12,0" />
                             <TextBlock Text="От" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource Brush.TextSecondary}" />
                             <DatePicker Width="140" SelectedDate="{Binding AuditFrom}" Margin="0,0,12,0" />
                             <TextBlock Text="до" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource Brush.TextSecondary}" />
                             <DatePicker Width="140" SelectedDate="{Binding AuditTo}" />
-                        </WrapPanel>
+                        </ui:GapWrapPanel>
                         <Button HorizontalAlignment="Right" ui:Ui.Icon="&#xE72E;" Content="Проверка за намеса" Command="{Binding VerifyChainCommand}" Margin="0" />
                     </Grid>
                     <Border Grid.Row="1" CornerRadius="10" Padding="14,10" Margin="0,0,0,12" Visibility="{Binding ChainStatus, Converter={StaticResource BoolToVis}}">

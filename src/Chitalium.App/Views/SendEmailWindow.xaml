@@ -4,7 +4,8 @@
         xmlns:ui="clr-namespace:Chitalium.App.Infrastructure"
         xmlns:vm="clr-namespace:Chitalium.App.Views"
         Title="Изпращане по имейл" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
-        SizeToContent="Height" Width="580" WindowStartupLocation="CenterOwner" FontFamily="{StaticResource Font.Ui}" FontSize="13">
+        SizeToContent="Height" Width="580" WindowStartupLocation="CenterOwner" FontFamily="{StaticResource Font.Ui}" FontSize="13"
+        Foreground="{DynamicResource Brush.Text}">
     <Border Style="{StaticResource Card}" Margin="20" Padding="28,24" Effect="{StaticResource Shadow.Popup}">
         <StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">

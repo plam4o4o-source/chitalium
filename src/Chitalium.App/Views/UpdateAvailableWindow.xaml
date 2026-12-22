@@ -4,7 +4,8 @@
         xmlns:ui="clr-namespace:Chitalium.App.Infrastructure"
         Title="Нова версия" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
         SizeToContent="Height" Width="560" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        FontFamily="{StaticResource Font.Ui}" FontSize="13">
+        FontFamily="{StaticResource Font.Ui}" FontSize="13"
+        Foreground="{DynamicResource Brush.Text}">
     <Border CornerRadius="14" Margin="20" Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1"
             Effect="{StaticResource Shadow.Popup}" ClipToBounds="True" Style="{StaticResource FadeIn}">
         <StackPanel>

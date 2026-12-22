@@ -39,7 +39,7 @@
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="Шаблони" Style="{StaticResource H2}" Margin="8,4,0,10" />
                     <StackPanel DockPanel.Dock="Bottom" Margin="4,10,4,2" Visibility="{Binding CanManageTemplates, Converter={StaticResource BoolToVis}}">
-                        <WrapPanel>
+                        <ui:GapWrapPanel>
                             <Button Content="Добави свой шаблон…" Command="{Binding AddTemplateCommand}" Margin="0,0,6,6"
                                     ToolTip="Word файл с полета във фигурни скоби, напр. {ИМЕ_НА_УЧАСТНИКА}" />
                             <Button Content="Редактирай" Command="{Binding EditTemplateCommand}" Margin="0,0,6,6"
@@ -49,7 +49,7 @@
                                     Visibility="{Binding CanRemoveTemplate, Converter={StaticResource BoolToVis}}" />
                             <Button Content="Премахни" Command="{Binding RemoveTemplateCommand}" Margin="0,0,6,6"
                                     Visibility="{Binding CanRemoveTemplate, Converter={StaticResource BoolToVis}}" />
-                        </WrapPanel>
+                        </ui:GapWrapPanel>
                         <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" FontSize="11"
                                    Text="Полетата се пишат във фигурни скоби: {ИМЕ}, {ПОЛУЧАТЕЛ}, {ОТНОСНО}. Попълват се сами: {ЧИТАЛИЩЕ}, {ПРЕДСЕДАТЕЛ}, {ЕИК}, {АДРЕС_ЧИТАЛИЩЕ}, {ДНЕС}, {НОМЕР}, {ДАТА}." />
                     </StackPanel>
@@ -96,7 +96,7 @@
                     </StackPanel>
                     <StackPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
                         <StackPanel>
-                            <CheckBox Style="{StaticResource Toggle}" Content="Регистрирай като изходящ документ (получава ИЗХ номер)" IsChecked="{Binding RegisterAsOutgoing}"
+                            <CheckBox Style="{StaticResource Toggle}" Content="Регистрирай с изходящ номер" ToolTip="Документът се вписва в изходящия регистър и получава ИЗХ номер" IsChecked="{Binding RegisterAsOutgoing}"
                                       IsEnabled="{Binding CanEdit}" />
                             <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0" Visibility="{Binding HasLinkedDocument, Converter={StaticResource BoolToVis}}">
                                 <Run Text="Свързан документ:" /> <Run Text="{Binding LinkedDocument.RegIndex, Mode=OneWay}" FontWeight="SemiBold" />

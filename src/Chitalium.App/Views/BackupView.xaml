@@ -25,12 +25,12 @@
             <TextBlock Style="{StaticResource Spinner}" Margin="16,0,0,0" Foreground="{DynamicResource Brush.Accent}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
         </StackPanel>
 
-        <WrapPanel Grid.Row="1" Margin="0,0,0,12">
+        <ui:GapWrapPanel Grid.Row="1" Margin="0,0,0,12">
             <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE8F7;" Content="Създай резервно копие" Command="{Binding CreateCommand}" />
             <CheckBox Content="с прикачените файлове" IsChecked="{Binding IncludeAttachments}" VerticalAlignment="Center" Margin="0,0,16,0" />
             <Button ui:Ui.Icon="&#xE72E;" Content="Проверка на базата" Command="{Binding CheckIntegrityCommand}" />
             <Button ui:Ui.Icon="&#xE838;" Content="Отвори папката" Command="{Binding OpenFolderCommand}" />
-        </WrapPanel>
+        </ui:GapWrapPanel>
         <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition />
@@ -67,14 +67,14 @@
                         <TextBlock Text="{Binding RestoreTestStatus}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text}" />
                     </DockPanel>
                 </Border>
-                <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                <ui:GapWrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                     <Button ui:Ui.Icon="&#xE9D5;" Content="Пробно възстановяване" Command="{Binding TestRestoreCommand}" IsEnabled="{Binding Selected, Converter={StaticResource HasValue}}"
                             ToolTip="Проверява, че избраното копие се възстановява изцяло – без да променя текущите данни" />
                     <Button ui:Ui.Icon="&#xE777;" Content="Възстанови избраното" Command="{Binding RestoreCommand}" IsEnabled="{Binding Selected, Converter={StaticResource HasValue}}" />
                     <Button ui:Ui.Icon="&#xE8E5;" Content="Възстанови от файл…" Command="{Binding RestoreFromFileCommand}" />
                     <Button ui:Ui.Icon="&#xEDE1;" Content="Експорт (копирай на флашка)" Command="{Binding ExportCommand}" IsEnabled="{Binding Selected, Converter={StaticResource HasValue}}" />
                     <Button Style="{StaticResource Btn.Danger}" ui:Ui.Icon="&#xE74D;" Content="Изтрий" Command="{Binding DeleteCommand}" IsEnabled="{Binding Selected, Converter={StaticResource HasValue}}" />
-                </WrapPanel>
+                </ui:GapWrapPanel>
                 <DataGrid ItemsSource="{Binding Backups}" SelectedItem="{Binding Selected}">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Създадено" Binding="{Binding Manifest.CreatedAt, StringFormat=dd.MM.yyyy HH:mm}" Width="140" ElementStyle="{StaticResource CellBold}" />
@@ -130,11 +130,11 @@
                                        Visibility="{Binding MirrorWarning, Converter={StaticResource BoolToVis}}" />
                             <TextBlock Text="Пазени автоматични копия там" Style="{StaticResource Label}" />
                             <TextBox Text="{Binding MirrorKeep, UpdateSourceTrigger=PropertyChanged}" />
-                            <WrapPanel HorizontalAlignment="Right" Margin="0,12,0,0">
+                            <ui:GapWrapPanel HorizontalAlignment="Right" Margin="0,12,0,0">
                                 <Button ui:Ui.Icon="&#xE838;" Content="Отвори" Command="{Binding OpenMirrorFolderCommand}" Visibility="{Binding MirrorConfigured, Converter={StaticResource BoolToVis}}" />
                                 <Button ui:Ui.Icon="&#xE895;" Content="Синхронизирай" Command="{Binding SyncMirrorCommand}" Visibility="{Binding MirrorConfigured, Converter={StaticResource BoolToVis}}" />
                                 <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE74E;" Content="Запази" Command="{Binding SaveMirrorCommand}" Margin="0" />
-                            </WrapPanel>
+                            </ui:GapWrapPanel>
                         </StackPanel>
                     </StackPanel>
                 </Border>

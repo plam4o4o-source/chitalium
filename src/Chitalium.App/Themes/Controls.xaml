@@ -174,7 +174,7 @@
         <Style.Triggers>
             <!-- Бутон само с икона: екранният четец чете подсказката му. -->
             <Trigger Property="Content" Value="{x:Null}">
-                <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}" />
+                <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}, TargetNullValue='', FallbackValue=''}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -312,6 +312,7 @@
         <Setter Property="SelectionBrush" Value="{DynamicResource Brush.Accent}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="9,6" />
+        <Setter Property="MinHeight" Value="32" />
         <Setter Property="Margin" Value="0,0,0,10" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -328,7 +329,8 @@
                             <TextBlock x:Name="Ph" Text="{TemplateBinding ui:Ui.Placeholder}" Foreground="{DynamicResource Brush.TextMuted}"
                                        Margin="{TemplateBinding Padding}" Padding="2,0,0,0" IsHitTestVisible="False" Visibility="Collapsed"
                                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
-                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" Focusable="False"
+                            <!-- Отстъпът идва от самото поле (TextBoxBase го предава тук); Margin го удвояваше. -->
+                            <ScrollViewer x:Name="PART_ContentHost" Focusable="False"
                                           HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Auto"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
                         </Grid>
@@ -394,6 +396,8 @@
         <Setter Property="CaretBrush" Value="{DynamicResource Brush.Text}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="9,7" />
+        <Setter Property="MinHeight" Value="34" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Margin" Value="0,0,0,10" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -404,7 +408,7 @@
                     <Border x:Name="Ring" Margin="-2" CornerRadius="9" BorderThickness="2" BorderBrush="{DynamicResource Brush.AccentSoft}" Opacity="0" IsHitTestVisible="False" />
                     <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7">
-                        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" Focusable="False" />
+                        <ScrollViewer x:Name="PART_ContentHost" Focusable="False" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
                     </Border>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -477,7 +481,7 @@
                         <ContentPresenter x:Name="ContentSite" IsHitTestVisible="False" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"
                                           Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                                           ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" />
-                        <TextBox x:Name="PART_EditableTextBox" Visibility="Hidden" Margin="2,0,26,0" Padding="7,5" BorderThickness="0" Background="Transparent"
+                        <TextBox x:Name="PART_EditableTextBox" Visibility="Hidden" MinHeight="0" Margin="2,0,26,0" Padding="7,5" BorderThickness="0" Background="Transparent"
                                  IsReadOnly="{TemplateBinding IsReadOnly}" VerticalAlignment="Center" />
                         <Popup x:Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True"
                                Focusable="False" PopupAnimation="Slide">

@@ -25,15 +25,15 @@
                 <ColumnDefinition />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <WrapPanel>
+            <ui:GapWrapPanel>
                 <Button Style="{StaticResource Btn.Success}" ui:Ui.Icon="&#xE710;" Content="Нов проект" Command="{Binding NewCommand}"
                         Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" />
-            </WrapPanel>
-            <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
+            </ui:GapWrapPanel>
+            <ui:GapWrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
                 <CheckBox Content="Само текущите" IsChecked="{Binding OpenOnly}" VerticalAlignment="Center" Margin="0,0,14,0"
                           ToolTip="Без неодобрените и приключените проекти" />
                 <TextBox Width="260" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" ui:Ui.Placeholder="Търсене по име, програма, договор…" Margin="0" />
-            </WrapPanel>
+            </ui:GapWrapPanel>
         </Grid>
         <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>

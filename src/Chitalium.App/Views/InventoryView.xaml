@@ -24,24 +24,24 @@
                 <ColumnDefinition />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <WrapPanel>
+            <ui:GapWrapPanel>
                 <Button Style="{StaticResource Btn.Success}" ui:Ui.Icon="&#xE710;" Content="Нов актив" Command="{Binding NewCommand}"
                         Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" />
                 <Button ui:Ui.Icon="&#xE9F9;" Content="Excel" Command="{Binding ExportCommand}" ToolTip="Инвентарната книга (активите на отчет) като Excel файл" />
                 <Button ui:Ui.Icon="&#xE749;" Content="Печат" Command="{Binding PrintCommand}" ToolTip="Инвентарната книга за печат" />
                 <Button ui:Ui.Icon="&#xE8EC;" Content="Етикети" Command="{Binding ToggleLabelsCommand}" ToolTip="Етикети с инвентарен номер и баркод за самозалепващи листове A4" />
-            </WrapPanel>
-            <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
+            </ui:GapWrapPanel>
+            <ui:GapWrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
                 <ComboBox Width="190" ItemsSource="{Binding CategoryFilterOptions}" SelectedItem="{Binding CategoryFilter}" Margin="0,0,10,0" />
                 <ComboBox Width="160" ItemsSource="{Binding StatusFilterOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding StatusFilter}" Margin="0,0,10,0" />
                 <TextBox Width="260" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" ui:Ui.Placeholder="Търсене по №, име, място, МОЛ…" Margin="0" />
-            </WrapPanel>
+            </ui:GapWrapPanel>
         </Grid>
         <!-- Етикети -->
         <Border Grid.Row="2" Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,12" Visibility="{Binding IsLabelsOpen, Converter={StaticResource BoolToVis}}">
             <StackPanel>
                 <TextBlock Text="Етикети с инвентарни номера" Style="{StaticResource H2}" FontSize="15" />
-                <WrapPanel>
+                <ui:GapWrapPanel>
                     <StackPanel Margin="0,0,16,0">
                         <TextBlock Text="Лист с етикети" Style="{StaticResource Label}" />
                         <ComboBox Width="300" ItemsSource="{Binding LabelLayouts}" SelectedItem="{Binding LabelLayout}" />
@@ -63,7 +63,7 @@
                         <Button ui:Ui.Icon="&#xE711;" Content="Затвори" Command="{Binding ToggleLabelsCommand}" />
                         <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE749;" Content="Отпечатай етикетите" Command="{Binding PrintLabelsCommand}" Margin="0" />
                     </StackPanel>
-                </WrapPanel>
+                </ui:GapWrapPanel>
             </StackPanel>
         </Border>
         <Grid Grid.Row="3">
@@ -109,8 +109,13 @@
                                 </StackPanel>
                             </StackPanel>
                         </Border>
-                        <Grid>
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom"
+                                        Visibility="{Binding EditingIsWrittenOff, Converter={StaticResource InvBoolToVis}}">
+                                <Button ui:Ui.Icon="&#xE711;" Content="Отказ" Command="{Binding CancelCommand}" />
+                                <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE74E;" Content="Запази" Command="{Binding SaveCommand}" Margin="0" />
+                            </StackPanel>
+                            <ui:GapWrapPanel>
                                 <Button Style="{StaticResource Btn.Danger}" ui:Ui.Icon="&#xE74D;" Content="Изтрий" Command="{Binding DeleteCommand}"
                                         ToolTip="Само за грешно въведени записи. Излезлите от употреба активи се бракуват."
                                         Visibility="{Binding CanRemove, Converter={StaticResource BoolToVis}}" />
@@ -118,13 +123,8 @@
                                         Visibility="{Binding CanWriteOff, Converter={StaticResource BoolToVis}}" />
                                 <Button Content="Отмени бракуването" ui:Ui.Icon="&#xE7A7;" Command="{Binding RestoreCommand}"
                                         Visibility="{Binding CanRestore, Converter={StaticResource BoolToVis}}" />
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
-                                        Visibility="{Binding EditingIsWrittenOff, Converter={StaticResource InvBoolToVis}}">
-                                <Button ui:Ui.Icon="&#xE711;" Content="Отказ" Command="{Binding CancelCommand}" />
-                                <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE74E;" Content="Запази" Command="{Binding SaveCommand}" Margin="0" />
-                            </StackPanel>
-                        </Grid>
+                            </ui:GapWrapPanel>
+                        </DockPanel>
                     </StackPanel>
 
                     <ScrollViewer VerticalScrollBarVisibility="Auto">

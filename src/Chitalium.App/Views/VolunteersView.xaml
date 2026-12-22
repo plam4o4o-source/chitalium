@@ -24,17 +24,17 @@
                 <ColumnDefinition />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <WrapPanel>
+            <ui:GapWrapPanel>
                 <Button Style="{StaticResource Btn.Success}" ui:Ui.Icon="&#xE710;" Content="Нов запис" Command="{Binding NewCommand}"
                         Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" />
                 <Button ui:Ui.Icon="&#xE9F9;" Content="Excel" Command="{Binding ExportCommand}" ToolTip="Часове по доброволци и подробен списък за периода" />
                 <TextBlock Text="Период:" VerticalAlignment="Center" Margin="12,0,8,0" />
-                <DatePicker SelectedDate="{Binding From}" Width="130" />
+                <DatePicker SelectedDate="{Binding From}" Width="130" Margin="0" />
                 <TextBlock Text="–" VerticalAlignment="Center" Margin="6,0" />
                 <DatePicker SelectedDate="{Binding To}" Width="130" Margin="0,0,8,0" />
                 <Button Style="{StaticResource Btn.Ghost}" Content="Тази година" Command="{Binding ThisYearCommand}" />
                 <Button Style="{StaticResource Btn.Ghost}" Content="Миналата година" Command="{Binding LastYearCommand}" />
-            </WrapPanel>
+            </ui:GapWrapPanel>
             <TextBox Grid.Column="1" Width="240" VerticalAlignment="Top" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}"
                      ui:Ui.Placeholder="Търсене по име, работа…" Margin="0" />
         </Grid>

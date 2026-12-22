@@ -28,17 +28,17 @@
                 <ColumnDefinition />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <WrapPanel>
+            <ui:GapWrapPanel>
                 <Button Style="{StaticResource Btn.Success}" ui:Ui.Icon="&#xE710;" Content="Ново заседание" Command="{Binding NewCommand}"
                         Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" />
                 <Button ui:Ui.Icon="&#xE716;" Content="Състав на органите" Command="{Binding ToggleCompositionCommand}"
                         ToolTip="Членове на настоятелството и проверителната комисия и срок на мандата" />
-            </WrapPanel>
-            <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
+            </ui:GapWrapPanel>
+            <ui:GapWrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
                 <ComboBox Width="200" ItemsSource="{Binding BodyFilterOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding BodyFilter}" Margin="0,0,10,0" />
                 <ComboBox Width="130" ItemsSource="{Binding YearOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding YearFilter}" Margin="0,0,10,0" />
                 <TextBox Width="220" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" ui:Ui.Placeholder="Търсене в дневен ред и решения…" Margin="0" />
-            </WrapPanel>
+            </ui:GapWrapPanel>
         </Grid>
 
         <!-- Състав на органите -->
@@ -143,11 +143,11 @@
             <Border Grid.Column="2" Style="{StaticResource Card}" Padding="20,16" Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-                        <WrapPanel Margin="0,0,0,8" Visibility="{Binding CanDocuments, Converter={StaticResource BoolToVis}}">
+                        <ui:GapWrapPanel Margin="0,0,0,8" Visibility="{Binding CanDocuments, Converter={StaticResource BoolToVis}}">
                             <Button ui:Ui.Icon="&#xE8A5;" Content="Покана (Word)" Command="{Binding InvitationCommand}" ToolTip="Покана с дневния ред върху бланката на читалището" />
                             <Button ui:Ui.Icon="&#xE8A5;" Content="Протокол (Word)" Command="{Binding ProtocolCommand}" ToolTip="Протокол с решенията – за проведено заседание"
                                     Visibility="{Binding CanProtocol, Converter={StaticResource BoolToVis}}" />
-                        </WrapPanel>
+                        </ui:GapWrapPanel>
                         <Grid Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}">
                             <Button Style="{StaticResource Btn.Danger}" ui:Ui.Icon="&#xE74D;" Content="Изтрий" Command="{Binding DeleteCommand}" HorizontalAlignment="Left"
                                     Visibility="{Binding CanDelete, Converter={StaticResource BoolToVis}}" />
