@@ -144,6 +144,7 @@ public partial class GeneratorViewModel(IShell shell, ILogger<GeneratorViewModel
         {
             await customTemplates.DeleteAsync(t);
             LoadTemplates(DocumentGenerator.Templates[0].Id);
+            foreach (var k in _typed.Keys.Where(k => k.Template == t.Id).ToList()) _typed.Remove(k);
             Shell.Toast("Шаблонът е премахнат.");
         });
     }

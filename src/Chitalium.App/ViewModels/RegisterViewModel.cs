@@ -325,15 +325,15 @@ public partial class RegisterViewModel : ViewModelBase
     {
         Attachments.Clear();
         foreach (var a in doc.Attachments.OrderBy(a => a.AddedAt)) Attachments.Add(a);
-        DocTasks.Clear();
         var tasks = await _tasks.SearchAsync();
         if (_current?.Id != doc.Id) return;
+        DocTasks.Clear();
         foreach (var t in tasks) if (t.DocumentId == doc.Id) DocTasks.Add(t);
         Receipts.Clear();
         foreach (var r in doc.Receipts.OrderByDescending(r => r.SentDate)) Receipts.Add(r);
-        History.Clear();
         var history = await _audit.ForEntityAsync("Document", doc.Id);
         if (_current?.Id != doc.Id) return;
+        History.Clear();
         foreach (var h in history) History.Add(h);
     }
 
@@ -397,8 +397,9 @@ public partial class RegisterViewModel : ViewModelBase
     partial void OnSelectedContactChanged(Contact? value)
     {
         if (_loading || value is null) return;
-        Editor.Correspondent = value.Name;
+        // Първо връзката, после името: проверката при смяна на кореспондента гледа избрания контакт.
         Editor.ContactId = value.Id;
+        Editor.Correspondent = value.Name;
     }
 
     [RelayCommand]
