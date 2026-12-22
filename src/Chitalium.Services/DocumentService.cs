@@ -317,15 +317,16 @@ public class AttachmentService(IDbFactory dbFactory, IAppPaths paths, ICurrentUs
         while (!ct.IsCancellationRequested)
         {
             await using var db = dbFactory.Create();
-            var batch = await db.Attachments.Where(a => a.ContentText == null).OrderBy(a => a.Id).Take(20).ToListAsync(ct);
+            var batch = await db.Attachments.AsNoTracking().Where(a => a.ContentText == null).OrderBy(a => a.Id).Take(20).ToListAsync(ct);
             if (batch.Count == 0) break;
             foreach (var a in batch)
             {
                 var path = GetFullPath(a);
-                a.ContentText = File.Exists(path) ? await Task.Run(() => ContentFor(path), ct) : "";
+                var text = File.Exists(path) ? await Task.Run(() => ContentFor(path), ct) : "";
+                // Файл по файл: ако междувременно някой е премахнат, останалите не губят разпознатия си текст.
+                await db.Attachments.Where(x => x.Id == a.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.ContentText, text), ct);
                 done++;
             }
-            await db.SaveChangesAsync(ct);
         }
         return done;
     }
@@ -384,9 +385,16 @@ public class AttachmentService(IDbFactory dbFactory, IAppPaths paths, ICurrentUs
         if (a.Document is { } owner) DocumentService.EnsureNotArchived(owner);
         db.Attachments.Remove(a);
         await db.SaveChangesAsync();
-        var path = GetFullPath(a);
-        if (File.Exists(path)) File.Delete(path);
         await audit.LogAsync("Премахнат файл", "Document", a.DocumentId, a.FileName);
+        try
+        {
+            File.Delete(GetFullPath(a));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Отворен е в друга програма: записът вече е премахнат, а файлът остава само в папката.
+            System.Diagnostics.Trace.TraceWarning($"Файлът {a.StoredPath} не е изтрит: {ex.Message}");
+        }
     }
 
     /// <summary>Проверява дали файлът съществува и не е променян след прикачването.</summary>

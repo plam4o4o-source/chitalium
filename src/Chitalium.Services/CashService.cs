@@ -424,7 +424,7 @@ public class CashService(IDbFactory dbFactory, ICurrentUser currentUser, AuditSe
             throw new ValidationException("Вътрешните трансфери се въвеждат с бутона „Трансфер каса ↔ банка“.");
     }
 
-    private static string SearchText(CashEntry e) =>
+    internal static string SearchText(CashEntry e) =>
         SearchNormalizer.Normalize(e.DocumentNumber, e.Description, e.Counterparty, e.Category);
 
     private static string Describe(CashEntry e) =>

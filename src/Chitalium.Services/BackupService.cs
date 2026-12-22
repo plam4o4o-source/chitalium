@@ -89,6 +89,7 @@ public class BackupService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser c
     {
         await Gate.WaitAsync();
         var tempDb = Path.Combine(Path.GetTempPath(), $"chitalium-backup-{Guid.NewGuid():N}.db");
+        string? partial = null;
         try
         {
             if (!File.Exists(dbFactory.DatabaseFile)) throw new FileNotFoundException("Базата данни не е намерена.", dbFactory.DatabaseFile);
@@ -121,7 +122,7 @@ public class BackupService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser c
             for (var i = 2; File.Exists(file); i++)
                 file = Path.Combine(dir, $"chitalium-{now:yyyyMMdd-HHmmss}-{reason}-{i}.zip");
 
-            var partial = file + ".partial";
+            partial = file + ".partial";
             await using (var zipStream = File.Create(partial))
             using (var zip = new ZipArchive(zipStream, ZipArchiveMode.Create))
             {
@@ -131,27 +132,78 @@ public class BackupService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser c
                     foreach (var f in Directory.EnumerateFiles(paths.AttachmentsDir, "*", SearchOption.AllDirectories))
                     {
                         var rel = Path.GetRelativePath(paths.AttachmentsDir, f).Replace('\\', '/');
-                        zip.CreateEntryFromFile(f, AttachmentsPrefix + rel, CompressionLevel.Fastest);
+                        await AddFileAsync(zip, f, AttachmentsPrefix + rel);
                         manifest.AttachmentCount++;
                     }
                 }
                 if (Directory.Exists(TemplatesDir))
                 {
-                    foreach (var f in Directory.EnumerateFiles(TemplatesDir, "*.docx", SearchOption.AllDirectories))
-                        zip.CreateEntryFromFile(f, TemplatesPrefix + Path.GetRelativePath(TemplatesDir, f).Replace('\\', '/'), CompressionLevel.Fastest);
+                    // „~$…“ са служебни файлове на Word, докато документът е отворен.
+                    foreach (var f in Directory.EnumerateFiles(TemplatesDir, "*.docx", SearchOption.AllDirectories)
+                                 .Where(f => !Path.GetFileName(f).StartsWith("~$", StringComparison.Ordinal)))
+                    {
+                        try
+                        {
+                            await AddFileAsync(zip, f, TemplatesPrefix + Path.GetRelativePath(TemplatesDir, f).Replace('\\', '/'));
+                        }
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                        {
+                            // Зает шаблон не бива да спира копието на базата.
+                            log.LogWarning(ex, "Шаблонът {File} е зает и не е включен в копието", f);
+                        }
+                    }
                 }
                 var entry = zip.CreateEntry(ManifestEntry);
                 await using var es = entry.Open();
                 await JsonSerializer.SerializeAsync(es, manifest, new JsonSerializerOptions { WriteIndented = true });
             }
             File.Move(partial, file);
+            partial = null;
             log.LogInformation("Създадено резервно копие {File} ({Reason})", file, reason);
             return new BackupInfo(file, manifest, new FileInfo(file).Length);
         }
         finally
         {
             TryDelete(tempDb);
+            if (partial is not null) TryDelete(partial);
             Gate.Release();
+        }
+    }
+
+    /// <summary>Добавя файл в архива, дори когато е отворен в друга програма (Word, преглед на PDF).</summary>
+    private static async Task AddFileAsync(ZipArchive zip, string file, string entryName)
+    {
+        // Файлът се отваря преди създаването на записа: при отказ в архива не остава празен файл.
+        await using var src = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var entry = zip.CreateEntry(entryName, CompressionLevel.Fastest);
+        entry.LastWriteTime = File.GetLastWriteTime(file) is { Year: >= 1980 and < 2108 } t ? t : new DateTime(1980, 1, 1);
+        await using var dst = entry.Open();
+        await src.CopyToAsync(dst);
+    }
+
+    /// <summary>
+    /// Пази текущото състояние преди възстановяване. Повредена база не може да се архивира по обичайния начин –
+    /// тогава файловете ѝ се запазват както са, за да не спре точно възстановяването, което я поправя.
+    /// Връща папката със запазената повредена база или null при обикновено копие.
+    /// </summary>
+    private async Task<string?> KeepCurrentStateAsync()
+    {
+        if (!File.Exists(dbFactory.DatabaseFile)) return null;
+        try
+        {
+            await CreateInternalAsync(BackupReasons.PreRestore, false);
+            return null;
+        }
+        catch (Exception ex) when (ex is SqliteException or InvalidDataException)
+        {
+            log.LogWarning(ex, "Текущата база е повредена – файловете ѝ се запазват без обработка");
+            SqliteConnection.ClearAllPools();
+            var dir = Path.Combine(paths.BackupsDir, $"povredena-baza-{clock.Now:yyyyMMdd-HHmmss}");
+            Directory.CreateDirectory(dir);
+            foreach (var suffix in new[] { "", "-wal", "-shm", "-journal" })
+                if (File.Exists(dbFactory.DatabaseFile + suffix))
+                    File.Copy(dbFactory.DatabaseFile + suffix, Path.Combine(dir, Path.GetFileName(dbFactory.DatabaseFile) + suffix), true);
+            return dir;
         }
     }
 
@@ -246,11 +298,14 @@ public class BackupService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser c
             if (info.ProcessId != Environment.ProcessId && !WaitForExit(info.ProcessId, waitForPrevious ?? TimeSpan.FromSeconds(60)))
                 return new RestoreOutcome(false, "Възстановяването е отложено: предишният прозорец на CHITALIUM още работи. " +
                                                  "Затворете всички прозорци на програмата и я стартирайте отново.", info, Keep: true);
-            if (File.Exists(dbFactory.DatabaseFile)) await CreateInternalAsync(BackupReasons.PreRestore, false);
-            await RestoreInternalAsync(PendingZipPath);
+            var damaged = await KeepCurrentStateAsync();
+            var skipped = await RestoreInternalAsync(PendingZipPath);
             CancelScheduledRestore();
             return new RestoreOutcome(true, $"Данните са възстановени от копието от {info.BackupCreatedAt:dd.MM.yyyy HH:mm}. " +
-                                            "Състоянието отпреди възстановяването е запазено като копие „Преди възстановяване“.", info);
+                                            (damaged is null
+                                                ? "Състоянието отпреди възстановяването е запазено като копие „Преди възстановяване“."
+                                                : $"Предишната база беше повредена – файловете ѝ са запазени в „{damaged}“.") +
+                                            (skipped.Count == 0 ? "" : "\n\nТези шаблони бяха заети и останаха непроменени: " + string.Join(", ", skipped)), info);
         }
         catch (Exception ex)
         {
@@ -282,8 +337,7 @@ public class BackupService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser c
     public async Task RestoreAsync(string zipFile)
     {
         if (!currentUser.IsAdmin) throw new AccessDeniedException("Само администратор може да възстановява от резервно копие.");
-        if (File.Exists(dbFactory.DatabaseFile))
-            await CreateInternalAsync(BackupReasons.PreRestore, false);
+        await KeepCurrentStateAsync();
         await RestoreInternalAsync(zipFile);
         await audit.LogAsync("Възстановяване от резервно копие", "Backup", null, Path.GetFileName(zipFile));
     }
@@ -374,8 +428,86 @@ public class BackupService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser c
         await tx.CommitAsync();
     }
 
-    /// <summary>Проверява копието (контролна сума и цялост) и чак тогава заменя базата данни.</summary>
-    public async Task RestoreInternalAsync(string zipFile)
+    /// <summary>Членовете, които са оттеглили съгласието си за електронна карта след създаването на копието.</summary>
+    private static async Task<List<long>> ReadWithdrawnConsentsAsync(string dbFile, DateTime since)
+    {
+        var list = new List<long>();
+        if (!File.Exists(dbFile)) return list;
+        try
+        {
+            await using var con = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = dbFile, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
+            await con.OpenAsync();
+            await using var cmd = con.CreateCommand();
+            cmd.CommandText = """
+                SELECT DISTINCT EntityId FROM Audit
+                WHERE Action = $a AND EntityId IS NOT NULL AND Timestamp >= $t
+                  AND EntityId NOT IN (SELECT MemberId FROM MemberAccess)
+                """;
+            cmd.Parameters.AddWithValue("$a", MemberCardService.WithdrawnAction);
+            cmd.Parameters.AddWithValue("$t", since);
+            await using var r = await cmd.ExecuteReaderAsync();
+            while (await r.ReadAsync()) list.Add(r.GetInt64(0));
+        }
+        catch (SqliteException)
+        {
+            // по-стара или повредена база – няма откъде да се разбере
+            list.Clear();
+        }
+        return list;
+    }
+
+    private static async Task RemoveConsentsAsync(string dbFile, IReadOnlyList<long> members)
+    {
+        if (members.Count == 0) return;
+        await using var con = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = dbFile, Pooling = false }.ToString());
+        await con.OpenAsync();
+        await using (var check = con.CreateCommand())
+        {
+            check.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'MemberAccess'";
+            if (Convert.ToInt64(await check.ExecuteScalarAsync()) == 0) return;
+        }
+        await using var del = con.CreateCommand();
+        del.CommandText = $"DELETE FROM MemberAccess WHERE MemberId IN ({string.Join(",", members)})";
+        await del.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>Разархивира файл през временен, така че прекъсване да не остави наполовина записан.</summary>
+    private static void ExtractAtomic(ZipArchiveEntry e, string target)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        var temp = target + ".restoring";
+        try
+        {
+            e.ExtractToFile(temp, true);
+            File.Move(temp, target, true);
+        }
+        finally
+        {
+            TryDelete(temp);
+        }
+    }
+
+    private static async Task<bool> SameContentAsync(ZipArchiveEntry e, string file)
+    {
+        var info = new FileInfo(file);
+        if (!info.Exists || info.Length != e.Length) return false;
+        try
+        {
+            await using var a = e.Open();
+            await using var b = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            return await Hashing.Sha256StreamAsync(a) == await Hashing.Sha256StreamAsync(b);
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Проверява копието (контролна сума и цялост) и чак тогава заменя базата данни. Прикачените файлове се
+    /// разархивират преди подмяната: ако някой е зает, базата остава непроменена. Връща шаблоните, които са били заети.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> RestoreInternalAsync(string zipFile)
     {
         await Gate.WaitAsync();
         var tempDb = Path.Combine(Path.GetTempPath(), $"chitalium-restore-{Guid.NewGuid():N}.db");
@@ -385,12 +517,8 @@ public class BackupService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser c
             // Местните настройки на този компютър се пренасят във възстановената база още преди подмяната.
             var local = await ReadLocalSettingsAsync(dbFactory.DatabaseFile);
             await WriteLocalSettingsAsync(tempDb, local);
-
-            SqliteConnection.ClearAllPools();
-            File.Copy(tempDb, dbFactory.DatabaseFile, true);
-            TryDelete(dbFactory.DatabaseFile + "-wal");
-            TryDelete(dbFactory.DatabaseFile + "-shm");
-            TryDelete(dbFactory.DatabaseFile + "-journal");
+            // Съгласие, оттеглено след копието, не се връща – иначе данните на члена пак биха заминали към сайта.
+            await RemoveConsentsAsync(tempDb, await ReadWithdrawnConsentsAsync(dbFactory.DatabaseFile, manifest.CreatedAt));
 
             if (manifest.IncludesAttachments)
             {
@@ -400,10 +528,28 @@ public class BackupService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser c
                 {
                     var target = Path.GetFullPath(Path.Combine(paths.AttachmentsDir, e.FullName[AttachmentsPrefix.Length..]));
                     if (!target.StartsWith(root, StringComparison.Ordinal)) continue; // защита от „zip slip“
-                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                    e.ExtractToFile(target, true);
+                    if (!await SameContentAsync(e, target)) ExtractAtomic(e, target);
                 }
             }
+
+            // Новата база се копира до старата и я заменя с едно преименуване – прекъсване или пълен диск не я повреждат.
+            var next = dbFactory.DatabaseFile + ".new";
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(dbFactory.DatabaseFile)!);
+                File.Copy(tempDb, next, true);
+                SqliteConnection.ClearAllPools();
+                TryDelete(dbFactory.DatabaseFile + "-wal");
+                TryDelete(dbFactory.DatabaseFile + "-shm");
+                TryDelete(dbFactory.DatabaseFile + "-journal");
+                File.Move(next, dbFactory.DatabaseFile, true);
+            }
+            finally
+            {
+                TryDelete(next);
+            }
+
+            var skipped = new List<string>();
             using (var zip = ZipFile.OpenRead(zipFile))
             {
                 var root = Path.GetFullPath(TemplatesDir) + Path.DirectorySeparatorChar;
@@ -411,11 +557,20 @@ public class BackupService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser c
                 {
                     var target = Path.GetFullPath(Path.Combine(TemplatesDir, e.FullName[TemplatesPrefix.Length..]));
                     if (!target.StartsWith(root, StringComparison.Ordinal)) continue; // защита от „zip slip“
-                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                    e.ExtractToFile(target, true);
+                    if (await SameContentAsync(e, target)) continue;
+                    try
+                    {
+                        ExtractAtomic(e, target);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        log.LogWarning(ex, "Шаблонът {File} е зает и не е възстановен", target);
+                        skipped.Add(e.Name);
+                    }
                 }
             }
             log.LogInformation("Базата е възстановена от {File}", zipFile);
+            return skipped;
         }
         finally
         {
@@ -546,7 +701,7 @@ public class BackupService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser c
     public async Task<RestoreTestResult?> RunRestoreTestIfDueAsync(int days = 30)
     {
         var last = await LastRestoreTestAsync();
-        if (last is not null && clock.Now - last.TestedAt < TimeSpan.FromDays(days)) return null;
+        if (last is not null && last.TestedAt <= clock.Now && clock.Now - last.TestedAt < TimeSpan.FromDays(days)) return null;
         var newest = List().FirstOrDefault();
         if (newest is null) return null;
         return await TestRestoreAsync(newest.FilePath);
@@ -589,7 +744,7 @@ public class BackupService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser c
         if (!await settings.GetBoolAsync(SettingKeys.BackupAuto, true)) return null;
         var interval = Math.Max(1, await settings.GetIntAsync(SettingKeys.BackupIntervalDays, 1));
         var last = await settings.GetDateAsync(SettingKeys.BackupLastAuto);
-        if (last is { } l && clock.Now - l < TimeSpan.FromDays(interval)) return null;
+        if (last is { } l && l <= clock.Now && clock.Now - l < TimeSpan.FromDays(interval)) return null;
         var info = await CreateInternalAsync(BackupReasons.Auto, false);
         await settings.SetAsync(SettingKeys.BackupLastAuto, clock.Now);
         Prune(Math.Max(3, await settings.GetIntAsync(SettingKeys.BackupKeep, 30)));

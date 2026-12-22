@@ -120,11 +120,17 @@ public class AuditService(IDbFactory dbFactory, ICurrentUser currentUser, IClock
         var q = db.Audit.AsNoTracking().AsQueryable();
         if (from is { } f) q = q.Where(a => a.Timestamp >= f.Date);
         if (to is { } t) q = q.Where(a => a.Timestamp < t.Date.AddDays(1));
-        var list = await q.OrderByDescending(a => a.Id).Take(take).ToListAsync();
-        if (!string.IsNullOrWhiteSpace(text))
+        q = q.OrderByDescending(a => a.Id);
+        if (string.IsNullOrWhiteSpace(text)) return await q.Take(take).ToListAsync();
+
+        // SQLite не сравнява кирилица без значение на регистъра – филтрира се тук, но в целия журнал, а не само в последните записи.
+        var term = text.Trim();
+        var list = new List<AuditEntry>();
+        await foreach (var a in q.AsAsyncEnumerable())
         {
-            var term = text.Trim();
-            list = list.Where(a => $"{a.UserName} {a.Action} {a.Details}".Contains(term, StringComparison.CurrentCultureIgnoreCase)).ToList();
+            if (!$"{a.UserName} {a.Action} {a.Details}".Contains(term, StringComparison.CurrentCultureIgnoreCase)) continue;
+            list.Add(a);
+            if (list.Count >= take) break;
         }
         return list;
     }

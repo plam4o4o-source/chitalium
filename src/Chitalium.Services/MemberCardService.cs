@@ -240,16 +240,20 @@ public class MemberCardService(IDbFactory dbFactory, ICurrentUser currentUser, A
             $"№ {m.Number} {m.FullName}, {a.ConsentOn:dd.MM.yyyy}" + (a.GuardianName is { } g ? $", от {g}" : ""));
     }
 
+    /// <summary>Записът в журнала за оттеглено съгласие; по него възстановяването от копие не връща съгласието.</summary>
+    internal const string WithdrawnAction = "Оттеглено съгласие за електронна членска карта";
+
     /// <summary>Оттегляне на съгласието: съгласието и ПИН хешът се изтриват; при следващата синхронизация членът изчезва от моста.</summary>
     public async Task WithdrawConsentAsync(int memberId)
     {
-        RequireEdit();
+        // Правото на члена не зависи от лиценза: оттеглянето работи и когато редактирането е спряно.
+        if (CurrentUser.Role < UserRole.Clerk) throw new AccessDeniedException("Нямате права за тази операция.");
         await using var db = DbFactory.Create();
         var a = await db.MemberAccess.Include(x => x.Member).FirstOrDefaultAsync(x => x.MemberId == memberId);
         if (a is null) return;
         db.MemberAccess.Remove(a);
         await db.SaveChangesAsync();
-        await Audit.LogAsync("Оттеглено съгласие за електронна членска карта", "Member", memberId, $"№ {a.Member?.Number} {a.Member?.FullName}");
+        await Audit.LogAsync(WithdrawnAction, "Member", memberId, $"№ {a.Member?.Number} {a.Member?.FullName}");
     }
 
     /// <summary>Издава нов ПИН (6 цифри) и връща него – единственият път, когато ПИН-ът се вижда. Старият спира да важи.</summary>

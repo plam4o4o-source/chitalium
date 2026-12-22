@@ -1,3 +1,4 @@
+using System.Globalization;
 using Chitalium.Core;
 using Chitalium.Data;
 using Microsoft.EntityFrameworkCore;
@@ -190,7 +191,8 @@ public class DonationService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
 
         await using var tx = await db.Database.BeginTransactionAsync();
         if (existing is null)
-            d.Number = (await db.Donations.Where(x => x.Year == d.Year).Select(x => (int?)x.Number).MaxAsync() ?? 0) + 1;
+            d.Number = Math.Max(await db.Donations.Where(x => x.Year == d.Year).Select(x => (int?)x.Number).MaxAsync() ?? 0,
+                await LastDeletedNumberAsync(db, d.Year)) + 1;
 
         d.SearchText = SearchNormalizer.Normalize(d.CertificateNumber, d.DonorName, d.DonorId, d.Items, d.Purpose, d.Notes);
         d.UpdatedAt = clock.Now;
@@ -205,8 +207,19 @@ public class DonationService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
         var description = $"Дарение № {d.CertificateNumber} {d.Purpose}";
         if (moneyChanged)
         {
-            if (oldEntry is not null) db.Cash.Remove(oldEntry);
-            if (d.Kind == DonationKind.Money)
+            if (oldEntry is not null && !hasMoney) db.Cash.Remove(oldEntry);
+            else if (oldEntry is not null)
+            {
+                // Записът се поправя на място: проектът и номерът на касовия ордер, въведени в касовата книга, остават.
+                oldEntry.Account = d.Account;
+                oldEntry.Date = d.Date.Date;
+                oldEntry.Amount = d.Amount;
+                oldEntry.Counterparty = d.DonorName;
+                oldEntry.Description = description;
+                oldEntry.UpdatedAt = clock.Now;
+                oldEntry.SearchText = CashService.SearchText(oldEntry);
+            }
+            else if (hasMoney)
             {
                 var e = cash.Linked(d.Account, d.Date, d.Amount, CashService.DonationCategory, description, d.DonorName, null);
                 e.DonationId = d.Id;
@@ -218,12 +231,22 @@ public class DonationService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
             oldEntry.Counterparty = d.DonorName;
             oldEntry.Description = description;
             oldEntry.UpdatedAt = clock.Now;
+            oldEntry.SearchText = CashService.SearchText(oldEntry);
         }
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         await Audit.LogAsync(existing is null ? "Ново дарение" : "Променено дарение", "Donation", d.Id,
             $"№ {d.CertificateNumber} от {d.DonorName}: {d.Amount:N2} € ({d.Kind.Text().ToLowerInvariant()})");
         return d;
+    }
+
+    private static string LastNumberKey(int year) => $"donations.lastNumber.{year}";
+
+    private static async Task<int> LastDeletedNumberAsync(ChitaliumDbContext db, int year)
+    {
+        var key = LastNumberKey(year);
+        var value = await db.Settings.AsNoTracking().Where(s => s.Key == key).Select(s => s.Value).FirstOrDefaultAsync();
+        return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0;
     }
 
     public async Task DeleteAsync(int id)
@@ -238,6 +261,13 @@ public class DonationService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
             db.Cash.Remove(entry);
         }
         db.Donations.Remove(d);
+        // Удостоверението може вече да е връчено – номерът му не се дава на друг дарител.
+        if (d.Number > await LastDeletedNumberAsync(db, d.Year))
+        {
+            var key = LastNumberKey(d.Year);
+            if (await db.Settings.FirstOrDefaultAsync(s => s.Key == key) is { } saved) saved.Value = d.Number.ToString(CultureInfo.InvariantCulture);
+            else db.Settings.Add(new Setting { Key = key, Value = d.Number.ToString(CultureInfo.InvariantCulture) });
+        }
         await db.SaveChangesAsync();
         await Audit.LogAsync("Изтрито дарение", "Donation", id, $"№ {d.CertificateNumber} от {d.DonorName}: {d.Amount:N2} €");
     }

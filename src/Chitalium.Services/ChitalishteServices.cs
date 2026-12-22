@@ -25,6 +25,7 @@ public class MemberService(IDbFactory dbFactory, ICurrentUser currentUser, Audit
         {
             MemberFilter.Left => q.Where(m => m.LeftOn != null),
             MemberFilter.All => q,
+            MemberFilter.Paid or MemberFilter.Unpaid => MembersIn(q, year),
             _ => q.Where(m => m.LeftOn == null),
         };
         foreach (var term in SearchNormalizer.Terms(text)) q = q.Where(m => m.SearchText.Contains(term));
@@ -37,6 +38,17 @@ public class MemberService(IDbFactory dbFactory, ICurrentUser currentUser, Audit
             MemberFilter.Paid => list.Where(m => m.PaidForYear).ToList(),
             _ => list,
         };
+    }
+
+    /// <summary>
+    /// Които дължат внос за годината. За минала година – членовете през нея (и отписаните след това, но не и приетите по-късно);
+    /// за текущата – само неотписаните.
+    /// </summary>
+    private IQueryable<Member> MembersIn(IQueryable<Member> q, int year)
+    {
+        if (year >= clock.Today.Year) return q.Where(m => m.LeftOn == null);
+        DateTime from = new(year, 1, 1), to = new(year + 1, 1, 1);
+        return q.Where(m => m.JoinedOn < to && (m.LeftOn == null || m.LeftOn >= from));
     }
 
     public async Task<int> NextNumberAsync()
@@ -158,7 +170,7 @@ public class MemberService(IDbFactory dbFactory, ICurrentUser currentUser, Audit
     public async Task<DuesSummary> SummaryAsync(int year)
     {
         await using var db = DbFactory.Create();
-        var activeIds = await db.Members.AsNoTracking().Where(m => m.LeftOn == null).Select(m => m.Id).ToListAsync();
+        var activeIds = await MembersIn(db.Members.AsNoTracking(), year).Select(m => m.Id).ToListAsync();
         var dues = await db.Dues.AsNoTracking().Where(d => d.Year == year).ToListAsync();
         var set = activeIds.ToHashSet();
         return new DuesSummary(year, activeIds.Count, dues.Count(d => set.Contains(d.MemberId)), dues.Sum(d => d.Amount));

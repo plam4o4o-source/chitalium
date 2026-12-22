@@ -181,6 +181,12 @@ public sealed class LicenseService(
         {
             license = Check(keyText, clock.Now);
             var data = store.Load();
+            // Ако часовникът някога е бил погрешно напред, „последното използване“ е в бъдещето и всеки ключ със срок
+            // би изглеждал изтекъл. По-нов от записания ключ изчиства грешката; повторното въвеждане на стария – не
+            // (иначе с връщане на датата би се удължавал срокът му).
+            var previous = LastIssued(data.Key);
+            if (data.LastSeen > clock.Now && DateOnly.FromDateTime(clock.Now) >= license.IssuedOn && (previous is null || license.IssuedOn > previous))
+                data.LastSeen = clock.Now;
             data.Key = Normalize(keyText);
             store.Save(data);
         }
@@ -269,6 +275,19 @@ public sealed class LicenseService(
         {
             var lic = LicenseVerifier.Verify(key, options.PublicKey);
             return _installationId is not null && lic.InstallationId.AsSpan().SequenceEqual(_installationId) && lic.ExpiresOn is not null ? lic : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private DateOnly? LastIssued(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key)) return null;
+        try
+        {
+            return LicenseVerifier.Verify(key, options.PublicKey).IssuedOn;
         }
         catch (Exception)
         {
