@@ -47,6 +47,12 @@ jobs:
           CHITALIUM_SCREENSHOTS: ${{ github.workspace }}/TestResults/screens
         run: dotnet test tests/Chitalium.App.Tests -c Release --no-build --logger "trx;LogFileName=ui.trx" --results-directory TestResults
 
+      - name: Снимки на екраните за сайта (само при ръчно пускане)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          CHITALIUM_SITE_SHOTS: ${{ github.workspace }}/TestResults/site
+        run: dotnet test tests/Chitalium.App.Tests -c Release --no-build --filter "FullyQualifiedName~SiteScreenshots"
+
       # Пазят се при неуспех (за разбиране на грешката) и при ръчно пускане (за преглед на изгледа).
       - name: Резултати от тестовете и снимки на екраните
         if: failure() || github.event_name == 'workflow_dispatch'

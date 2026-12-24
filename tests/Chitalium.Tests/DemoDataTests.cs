@@ -13,7 +13,7 @@ public class DemoDataTests
         using var env = new TestEnvironment();
         env.Clock.Now = new DateTime(2027, 1, day, 9, 0, 0);
         await env.Get<DemoDataService>().SeedAsync();
-        Assert.Equal(10, (await env.Get<DocumentService>().SearchAsync(new DocumentFilter())).Count);
+        Assert.Equal(17, (await env.Get<DocumentService>().SearchAsync(new DocumentFilter())).Count);
         Assert.Equal(12, (await env.Get<MemberService>().SearchAsync(null, MemberFilter.Active, env.Clock.Today.Year)).Count);
         Assert.Equal(3, (await env.Get<InventoryService>().SearchAsync()).Count);
         Assert.NotEmpty(await env.Get<MeetingService>().SearchAsync(null, null, null));

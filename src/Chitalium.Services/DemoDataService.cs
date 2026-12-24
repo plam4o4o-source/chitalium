@@ -43,16 +43,23 @@ public class DemoDataService(SettingsService settings, ContactService contacts, 
         await Doc(DocumentDirection.Incoming, 5, 8, "Указания за отчета за дейността", mk, "Указания", status: DocumentStatus.Completed);
         await Doc(DocumentDirection.Outgoing, 5, 20, "Годишен доклад за дейността", obshtina, "Доклад");
         await Doc(DocumentDirection.Incoming, 4, 3, "Покана за общински празник", obshtina, "Покана", status: DocumentStatus.Completed);
+        await Doc(DocumentDirection.Incoming, 4, 9, "Молба за ползване на салона", school, "Молба", status: DocumentStatus.Completed);
         await Doc(DocumentDirection.Outgoing, 4, 15, "Искане за ползване на училищния салон", school);
         await Doc(DocumentDirection.Incoming, 3, 6, "Предложение за дарение на книги", donor, "Писмо", status: DocumentStatus.Completed);
         await Doc(DocumentDirection.Outgoing, 3, 9, "Благодарствено писмо за дарение", donor);
+        await Doc(DocumentDirection.Incoming, 3, 16, "Покана за обучение на библиотекари", rib, "Покана", status: DocumentStatus.Completed);
+        await Doc(DocumentDirection.Incoming, 3, 23, "Договор за финансиране на проект", mk, "Договор", status: DocumentStatus.Completed);
+        await Doc(DocumentDirection.Outgoing, 3, 25, "Подписан договор за финансиране", mk, "Договор");
         await Doc(DocumentDirection.Incoming, 2, 11, "Методически указания за библиотеките", rib, "Указания");
+        await Doc(DocumentDirection.Outgoing, 2, 17, "Заявка за междубиблиотечно заемане", rib);
         await Doc(DocumentDirection.Outgoing, 1, 4, "Предложение за културния календар", obshtina, "Предложение");
+        await Doc(DocumentDirection.Incoming, 1, 12, "Потвърждение за включване в културния календар", obshtina, status: DocumentStatus.Completed);
+        await Doc(DocumentDirection.Outgoing, 1, 19, "Междинен отчет по проекта", mk, "Отчет");
         var req = await Doc(DocumentDirection.Incoming, 0, Math.Max(1, today.Day - 3), "Искане за информация за броя на членовете", obshtina, "Искане", today.AddDays(5));
         await Doc(DocumentDirection.Incoming, 0, Math.Max(1, today.Day - 1), "Покана за участие във фолклорен фестивал", obshtina, "Покана", today.AddDays(12));
 
         await tasks.SaveAsync(new WorkTask { DocumentId = req.Id, Title = "Справка за членовете за общината", Resolution = "Да се изготви отговор.", DueDate = today.AddDays(4) });
-        await tasks.SaveAsync(new WorkTask { Title = "Подготовка на коледния концерт", DueDate = today.AddDays(10) });
+        await tasks.SaveAsync(new WorkTask { Title = "Подготовка на празничния концерт", DueDate = today.AddDays(10) });
 
         var names = new[] { "Мария Петрова", "Георги Иванов", "Елена Димитрова", "Стоян Николов", "Петя Стоянова", "Николай Ангелов", "Радка Колева",
             "Димитър Христов", "Веселина Тодорова", "Иван Георгиев", "Цветана Маринова", "Христо Василев" };
@@ -77,7 +84,7 @@ public class DemoDataService(SettingsService settings, ContactService contacts, 
             await Entry(CashAccount.Bank, CashDirection.Income, m, 3, 1_850m, "Държавна субсидия", "Субсидия за месеца", $"Извлечение {12 - m}", "Община Примерно");
             await Entry(CashAccount.Bank, CashDirection.Expense, m, 6, 1_420m, "Заплати", "Заплата на библиотекаря и секретаря", $"Платежно {20 - m}");
             await Entry(CashAccount.Bank, CashDirection.Expense, m, 7, 312.40m, "Осигуровки", "Осигурителни вноски", $"Платежно {30 - m}");
-            await Entry(CashAccount.Bank, CashDirection.Expense, m, 18, 96.15m + m * 7, "Електроенергия, вода, отопление", "Ток и вода", $"Ф-{4410 + m}", "ЕВН / ВиК");
+            await Entry(CashAccount.Bank, CashDirection.Expense, m, 18, 96.15m + m * 7, "Електроенергия, вода, отопление", "Ток и вода", $"Ф-{4410 + m}", "Доставчици");
             await Entry(CashAccount.Cash, CashDirection.Income, m, 12, 60m, "Наеми", "Наем на салона за тържество", $"ПКО-{40 - 2 * m:0000}", "Георги Иванов");
             await Entry(CashAccount.Cash, CashDirection.Expense, m, 20, 23.80m, "Материали и консумативи", "Хартия и консумативи", $"РКО-{20 - m:0000}", "Книжарница");
         }
@@ -89,7 +96,7 @@ public class DemoDataService(SettingsService settings, ContactService contacts, 
         await donations.SaveAsync(new Donation { Date = Day(3, 6), DonorName = "Иван Георгиев", Kind = DonationKind.InKind, Items = "42 книги – художествена литература", Amount = 210m, DonorAddress = "с. Примерно" });
         await donations.SaveAsync(new Donation { Date = Day(1, 10), DonorName = "Строител Примерно ООД", DonorType = DonorType.Company, Amount = 500m, Account = CashAccount.Bank,
             Purpose = "за ремонт на покрива на читалището" });
-        await donations.SaveAsync(new Donation { Date = Day(0, 2), DonorName = "Петя Стоянова", Amount = 50m, Purpose = "за коледния концерт" });
+        await donations.SaveAsync(new Donation { Date = Day(0, 2), DonorName = "Петя Стоянова", Amount = 50m, Purpose = "за празничния концерт" });
 
         await members.SetDefaultDuesAsync(10m);
         for (var i = 0; i < names.Length; i++)
@@ -107,7 +114,7 @@ public class DemoDataService(SettingsService settings, ContactService contacts, 
         {
             Body = GoverningBody.Board, Date = Day(2, 14).AddHours(18), Place = "Читалищната сграда", Status = MeetingStatus.Held, Present = 3, Members = 3,
             Agenda = "1. Подготовка на празниците.\n2. Разни.", Chair = "Мария Петрова", Secretary = "Елена Димитрова",
-            Decisions = [new MeetingDecision { Text = "Да се организира коледен концерт.", Vote = "единодушно", Responsible = "Мария Петрова", DueDate = today.AddDays(10) }]
+            Decisions = [new MeetingDecision { Text = "Да се организира празничен концерт.", Vote = "единодушно", Responsible = "Мария Петрова", DueDate = today.AddDays(10) }]
         });
         await meetings.SaveAsync(new Meeting { Body = GoverningBody.GeneralAssembly, Date = today.AddDays(30).Date.AddHours(17), Place = "Читалищната сграда", Status = MeetingStatus.Planned,
             Agenda = "1. Отчет за дейността.\n2. Приемане на плана за следващата година." });
@@ -115,7 +122,7 @@ public class DemoDataService(SettingsService settings, ContactService contacts, 
         var choir = await activities.SaveGroupAsync(new ActivityGroup { Name = "Певческа група „Българка“", Kind = GroupKind.Amateur, Leader = "Радка Колева", Participants = 14, AgeGroup = "възрастни", Schedule = "вторник и четвъртък, 18:00" });
         var dance = await activities.SaveGroupAsync(new ActivityGroup { Name = "Детски танцов състав", Kind = GroupKind.Amateur, Leader = "Николай Ангелов", Participants = 22, AgeGroup = "деца", Schedule = "събота, 10:00" });
         await activities.SaveGroupAsync(new ActivityGroup { Name = "Клуб по народни танци", Kind = GroupKind.Club, Leader = "Николай Ангелов", Participants = 18 });
-        var concert = await activities.SaveEventAsync(new CulturalEvent { Date = Day(4, 24), Title = "Концерт за 24 май", Kind = EventKind.Concert, Place = "Салонът на читалището", GroupId = choir.Id, Participants = 30, Audience = 120 });
+        var concert = await activities.SaveEventAsync(new CulturalEvent { Date = Day(4, 24), Title = "Концерт на открито", Kind = EventKind.Concert, Place = "Салонът на читалището", GroupId = choir.Id, Participants = 30, Audience = 120 });
         await activities.SaveEventAsync(new CulturalEvent { Date = Day(3, 1), Title = "Фолклорен фестивал", Kind = EventKind.Festival, Place = "гр. Примерно", GroupId = dance.Id, Participants = 22, Audience = 400, Awards = "Втора награда" });
         await activities.SaveEventAsync(new CulturalEvent { Date = Day(1, 15), Title = "Среща с местен автор", Kind = EventKind.Library, Place = "Библиотеката", Audience = 35 });
 
@@ -136,7 +143,7 @@ public class DemoDataService(SettingsService settings, ContactService contacts, 
         var training = Day(0, 1);
         await halls.SaveBookingAsync(new HallBooking { HallId = library.Id, Start = training.AddHours(9), End = training.AddHours(10), Kind = BookingKind.Rental, Title = "Фирмено обучение", Organizer = "Агро Примерно ЕООД", Price = 10m });
         var ball = today.AddDays(10);
-        await halls.SaveBookingAsync(new HallBooking { HallId = salon.Id, Start = ball.AddHours(19), End = ball.AddHours(23), Kind = BookingKind.Rental, Title = "Абитуриентски бал", Organizer = "ОУ „Васил Левски“", Price = 100m });
+        await halls.SaveBookingAsync(new HallBooking { HallId = salon.Id, Start = ball.AddHours(19), End = ball.AddHours(23), Kind = BookingKind.Rental, Title = "Семейно тържество", Organizer = "Стоян Николов", Price = 100m });
 
         // Доброволен труд
         await volunteers.SaveAsync(new VolunteerWork { Date = Day(4, 24), VolunteerName = "Петя Стоянова", Hours = 4, Activity = "Подготовка и подреждане на салона за концерта", EventId = concert.Id });

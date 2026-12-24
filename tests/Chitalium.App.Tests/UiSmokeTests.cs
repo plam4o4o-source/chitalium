@@ -20,7 +20,7 @@ namespace Chitalium.App.Tests;
 /// грешки в XAML, липсващи ресурси или неработещи привързвания (bindings). WPF позволява само един
 /// обект Application на процес, затова всичко е в един тест.
 /// </summary>
-public class UiSmokeTests
+public partial class UiSmokeTests
 {
     private static volatile string _step = "начало";
     private static long _stepTicks = DateTime.UtcNow.Ticks;
