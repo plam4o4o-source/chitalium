@@ -116,7 +116,7 @@ public partial class UiSmokeTests
                         if (select && vm.GetType().GetProperty("Items")?.GetValue(vm) is System.Collections.IList { Count: > 0 } items
                             && vm.GetType().GetProperty("Selected") is { CanWrite: true } selected)
                         {
-                            selected.SetValue(vm, items[0]);
+                            selected.SetValue(vm, vm is ProjectsViewModel ? items[items.Count - 1] : items[0]); // при проектите – този с финансиране и разходи
                             await Pump();
                         }
                         if (vm is RegisterViewModel { Documents.Count: > 0 } register) register.SelectedDocument = register.Documents[0];

@@ -93,15 +93,15 @@ public class DemoDataService(SettingsService settings, ContactService contacts, 
         await Entry(CashAccount.Bank, CashDirection.Expense, 2, 9, 690m, "Външни услуги", "Детски летни четения – водещ", "Ф-0000077", null, project.Id);
         await cash.TransferAsync(CashAccount.Cash, Day(1, 25), 150m, "Вносна бележка", null);
 
+        await donations.SaveAsync(new Donation { Date = Day(5, 19), DonorName = "Цветана Маринова", Kind = DonationKind.InKind, Items = "3 възрожденски престилки", Amount = 150m, DonorAddress = "с. Примерно" });
+        await donations.SaveAsync(new Donation { Date = Day(4, 11), DonorName = "Георги Иванов", Amount = 100m, Purpose = "за нови книги" });
         await donations.SaveAsync(new Donation { Date = Day(3, 6), DonorName = "Иван Георгиев", Kind = DonationKind.InKind, Items = "42 книги – художествена литература", Amount = 210m, DonorAddress = "с. Примерно" });
+        await donations.SaveAsync(new Donation { Date = Day(2, 21), DonorName = "Агро Примерно ЕООД", DonorType = DonorType.Company, Amount = 300m, Account = CashAccount.Bank,
+            Purpose = "за костюми на танцовия състав" });
         await donations.SaveAsync(new Donation { Date = Day(1, 10), DonorName = "Строител Примерно ООД", DonorType = DonorType.Company, Amount = 500m, Account = CashAccount.Bank,
             Purpose = "за ремонт на покрива на читалището" });
         await donations.SaveAsync(new Donation { Date = Day(0, 2), DonorName = "Петя Стоянова", Amount = 50m, Purpose = "за празничния концерт" });
 
-        await donations.SaveAsync(new Donation { Date = Day(5, 19), DonorName = "Цветана Маринова", Kind = DonationKind.InKind, Items = "3 възрожденски престилки", Amount = 150m, DonorAddress = "с. Примерно" });
-        await donations.SaveAsync(new Donation { Date = Day(4, 11), DonorName = "Георги Иванов", Amount = 100m, Purpose = "за нови книги" });
-        await donations.SaveAsync(new Donation { Date = Day(2, 21), DonorName = "Агро Примерно ЕООД", DonorType = DonorType.Company, Amount = 300m, Account = CashAccount.Bank,
-            Purpose = "за костюми на танцовия състав" });
 
         await projects.SaveAsync(new Project
         {
@@ -125,12 +125,6 @@ public class DemoDataService(SettingsService settings, ContactService contacts, 
         foreach (var name in new[] { "Стоян Николов", "Петя Стоянова", "Радка Колева" })
             await meetings.SaveMemberAsync(new BodyMember { Body = GoverningBody.AuditCommittee, Name = name, MandateFrom = new DateTime(year - 2, 3, 15), MandateTo = new DateTime(year + 1, 3, 15) });
 
-        await meetings.SaveAsync(new Meeting
-        {
-            Body = GoverningBody.Board, Date = Day(2, 14).AddHours(18), Place = "Читалищната сграда", Status = MeetingStatus.Held, Present = 3, Members = 3,
-            Agenda = "1. Подготовка на празниците.\n2. Разни.", Chair = "Мария Петрова", Secretary = "Елена Димитрова",
-            Decisions = [new MeetingDecision { Text = "Да се организира празничен концерт.", Vote = "единодушно", Responsible = "Мария Петрова", DueDate = today.AddDays(10) }]
-        });
         await meetings.SaveAsync(new Meeting { Body = GoverningBody.GeneralAssembly, Date = today.AddDays(30).Date.AddHours(17), Place = "Читалищната сграда", Status = MeetingStatus.Planned,
             Agenda = "1. Отчет за дейността.\n2. Приемане на плана за следващата година." });
 
@@ -138,13 +132,17 @@ public class DemoDataService(SettingsService settings, ContactService contacts, 
                  {
                      (5, 9, GoverningBody.Board, "1. Кандидатстване по проекти.\n2. Лятна програма.", "Да се кандидатства с проект за нови книги.", 3),
                      (3, 22, GoverningBody.AuditCommittee, "1. Проверка на касата за полугодието.", "Приема констативния протокол от проверката.", 3),
+                     (2, 14, GoverningBody.Board, "1. Подготовка на празниците.\n2. Разни.", "Да се организира празничен концерт.", 3),
                      (1, 18, GoverningBody.Board, "1. План за дейността.\n2. Ремонт на покрива.", "Приема плана за дейността за следващата година.", 3)
                  })
             await meetings.SaveAsync(new Meeting
             {
                 Body = body, Date = Day(months, day).AddHours(17), Place = "Читалищната сграда", Status = MeetingStatus.Held, Present = present, Members = 3, Agenda = agenda,
                 Chair = body == GoverningBody.Board ? "Мария Петрова" : "Стоян Николов", Secretary = body == GoverningBody.Board ? "Елена Димитрова" : "Радка Колева",
-                Decisions = [new MeetingDecision { Text = decision, Vote = "единодушно", IsDone = true }]
+                Decisions = [new MeetingDecision
+                {
+                    Text = decision, Vote = "единодушно", IsDone = months != 2, Responsible = "Мария Петрова", DueDate = months == 2 ? today.AddDays(10) : null
+                }]
             });
 
         var choir = await activities.SaveGroupAsync(new ActivityGroup { Name = "Певческа група „Българка“", Kind = GroupKind.Amateur, Leader = "Радка Колева", Participants = 14, AgeGroup = "възрастни", Schedule = "вторник и четвъртък, 18:00" });
