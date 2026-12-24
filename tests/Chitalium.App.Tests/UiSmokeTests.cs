@@ -119,6 +119,10 @@ public partial class UiSmokeTests
                     await Pump();
                     if (!main.NavItems.Any(n => n.ViewModel == typeof(UsersViewModel)))
                         lock (errors) errors.Add($"[{theme}] „Потребители и права“ липсва в менюто на администратора");
+                    // Броячът показва и нулата.
+                    var zero = new TextBlock();
+                    Ui.SetCountUp(zero, 0);
+                    if (zero.Text != "0") lock (errors) errors.Add($"[{theme}] броячът не показва 0");
                     foreach (var nav in main.NavItems.ToList())
                     {
                         Step($"{theme}/{nav.Title}");

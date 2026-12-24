@@ -21,7 +21,7 @@ namespace Chitalium.App.Tests;
 /// </summary>
 public partial class UiSmokeTests
 {
-    private const double SiteWidth = 1440, SiteHeight = 783; // съотношението на галерията в сайта (1600×870)
+    private const double SiteWidth = 1440 + 16, SiteHeight = 783 + 39; // с рамката на прозореца; съотношението на галерията в сайта (1600×870)
 
     [Fact]
     public void SiteScreenshots()
@@ -81,7 +81,7 @@ public partial class UiSmokeTests
                 await sp.GetRequiredService<DemoDataService>().SeedAsync();
                 // Примерното читалище е изпълнило задълженията си за годината.
                 foreach (var d in StatutoryDeadlines.All)
-                    await sp.GetRequiredService<SettingsService>().SetAsync(StatutoryDeadlines.SettingKey(d.Code, DateTime.Today.Year), "1");
+                    await sp.GetRequiredService<SettingsService>().SetAsync(StatutoryDeadlines.SettingKey(d.Code, DateTime.Today.Year), true);
 
                 (string Name, Type Page, object? Arg, bool Select)[] shots =
                 [
@@ -119,6 +119,7 @@ public partial class UiSmokeTests
                             selected.SetValue(vm, items[0]);
                             await Pump();
                         }
+                        if (vm is RegisterViewModel { Documents.Count: > 0 } register) register.SelectedDocument = register.Documents[0];
                         await Task.Delay(900); // анимациите свършват
                         SaveSite(window, Path.Combine(dir, name + (theme == ThemeManager.Dark ? "-dark" : "") + ".png"));
                         if (vm.GetType().GetProperty("CancelCommand")?.GetValue(vm) is System.Windows.Input.ICommand cancel && cancel.CanExecute(null)) cancel.Execute(null);

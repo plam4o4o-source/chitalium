@@ -100,13 +100,14 @@
             <Border x:Name="Bg" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                     BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" />
             <Border x:Name="Overlay" Background="{TemplateBinding Foreground}" CornerRadius="8" Opacity="0" />
-            <StackPanel Orientation="Horizontal" Margin="{TemplateBinding Padding}"
-                        HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
-                <TextBlock x:Name="Glyph" Text="{TemplateBinding ui:Ui.Icon}" Style="{StaticResource Icon}" FontSize="14"
+            <!-- DockPanel, а не StackPanel: съдържанието получава истинската ширина и дългият текст се съкращава. -->
+            <DockPanel Margin="{TemplateBinding Padding}"
+                       HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+                <TextBlock x:Name="Glyph" DockPanel.Dock="Left" Text="{TemplateBinding ui:Ui.Icon}" Style="{StaticResource Icon}" FontSize="14"
                            Foreground="{TemplateBinding Foreground}" Margin="0,0,8,0" />
                 <ContentPresenter x:Name="Content" VerticalAlignment="Center" RecognizesAccessKey="True" />
-            </StackPanel>
+            </DockPanel>
         </Grid>
         <ControlTemplate.Triggers>
             <Trigger Property="ui:Ui.Icon" Value="{x:Null}">

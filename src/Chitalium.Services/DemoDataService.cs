@@ -98,6 +98,21 @@ public class DemoDataService(SettingsService settings, ContactService contacts, 
             Purpose = "за ремонт на покрива на читалището" });
         await donations.SaveAsync(new Donation { Date = Day(0, 2), DonorName = "Петя Стоянова", Amount = 50m, Purpose = "за празничния концерт" });
 
+        await donations.SaveAsync(new Donation { Date = Day(5, 19), DonorName = "Цветана Маринова", Kind = DonationKind.InKind, Items = "3 възрожденски престилки", Amount = 150m, DonorAddress = "с. Примерно" });
+        await donations.SaveAsync(new Donation { Date = Day(4, 11), DonorName = "Георги Иванов", Amount = 100m, Purpose = "за нови книги" });
+        await donations.SaveAsync(new Donation { Date = Day(2, 21), DonorName = "Агро Примерно ЕООД", DonorType = DonorType.Company, Amount = 300m, Account = CashAccount.Bank,
+            Purpose = "за костюми на танцовия състав" });
+
+        await projects.SaveAsync(new Project
+        {
+            Name = "Детски летни четения", Funder = "Община Примерно", ContractNumber = $"КК-{year}-08", Status = ProjectStatus.InProgress, Budget = 1_200m, Grant = 1_000m,
+            StartDate = Day(2, 1), EndDate = today.AddDays(120), ReportDeadline = today.AddDays(150), Responsible = "Елена Димитрова"
+        });
+        await projects.SaveAsync(new Project
+        {
+            Name = "Жива традиция – фолклор за деца", Funder = "Национален фонд „Култура“", Status = ProjectStatus.Submitted, Budget = 5_000m, SubmittedOn = Day(1, 14), Responsible = "Николай Ангелов"
+        });
+
         await members.SetDefaultDuesAsync(10m);
         for (var i = 0; i < names.Length; i++)
         {
@@ -119,6 +134,19 @@ public class DemoDataService(SettingsService settings, ContactService contacts, 
         await meetings.SaveAsync(new Meeting { Body = GoverningBody.GeneralAssembly, Date = today.AddDays(30).Date.AddHours(17), Place = "Читалищната сграда", Status = MeetingStatus.Planned,
             Agenda = "1. Отчет за дейността.\n2. Приемане на плана за следващата година." });
 
+        foreach (var (months, day, body, agenda, decision, present) in new[]
+                 {
+                     (5, 9, GoverningBody.Board, "1. Кандидатстване по проекти.\n2. Лятна програма.", "Да се кандидатства с проект за нови книги.", 3),
+                     (3, 22, GoverningBody.AuditCommittee, "1. Проверка на касата за полугодието.", "Приема констативния протокол от проверката.", 3),
+                     (1, 18, GoverningBody.Board, "1. План за дейността.\n2. Ремонт на покрива.", "Приема плана за дейността за следващата година.", 3)
+                 })
+            await meetings.SaveAsync(new Meeting
+            {
+                Body = body, Date = Day(months, day).AddHours(17), Place = "Читалищната сграда", Status = MeetingStatus.Held, Present = present, Members = 3, Agenda = agenda,
+                Chair = body == GoverningBody.Board ? "Мария Петрова" : "Стоян Николов", Secretary = body == GoverningBody.Board ? "Елена Димитрова" : "Радка Колева",
+                Decisions = [new MeetingDecision { Text = decision, Vote = "единодушно", IsDone = true }]
+            });
+
         var choir = await activities.SaveGroupAsync(new ActivityGroup { Name = "Певческа група „Българка“", Kind = GroupKind.Amateur, Leader = "Радка Колева", Participants = 14, AgeGroup = "възрастни", Schedule = "вторник и четвъртък, 18:00" });
         var dance = await activities.SaveGroupAsync(new ActivityGroup { Name = "Детски танцов състав", Kind = GroupKind.Amateur, Leader = "Николай Ангелов", Participants = 22, AgeGroup = "деца", Schedule = "събота, 10:00" });
         await activities.SaveGroupAsync(new ActivityGroup { Name = "Клуб по народни танци", Kind = GroupKind.Club, Leader = "Николай Ангелов", Participants = 18 });
@@ -126,9 +154,26 @@ public class DemoDataService(SettingsService settings, ContactService contacts, 
         await activities.SaveEventAsync(new CulturalEvent { Date = Day(3, 1), Title = "Фолклорен фестивал", Kind = EventKind.Festival, Place = "гр. Примерно", GroupId = dance.Id, Participants = 22, Audience = 400, Awards = "Втора награда" });
         await activities.SaveEventAsync(new CulturalEvent { Date = Day(1, 15), Title = "Среща с местен автор", Kind = EventKind.Library, Place = "Библиотеката", Audience = 35 });
 
+        await activities.SaveEventAsync(new CulturalEvent { Date = Day(5, 12), Title = "Изложба „Стари занаяти“", Kind = EventKind.Exhibition, Place = "Фоайето на читалището", Participants = 9, Audience = 85 });
+        await activities.SaveEventAsync(new CulturalEvent { Date = Day(3, 18), Title = "Работилница за шевици", Kind = EventKind.Educational, Place = "Библиотеката", Participants = 16, Audience = 20 });
+        await activities.SaveEventAsync(new CulturalEvent { Date = Day(2, 5), Title = "Празник на селото", Kind = EventKind.Holiday, Place = "Площадът", GroupId = dance.Id, Participants = 40, Audience = 350 });
+        await activities.SaveEventAsync(new CulturalEvent { Date = Day(1, 27), Title = "Вечер на народната песен", Kind = EventKind.Concert, Place = "Салонът на читалището", GroupId = choir.Id, Participants = 14, Audience = 110 });
+
         await inventory.SaveAsync(new InventoryItem { Name = "Лаптоп", Category = "Техника", UnitPrice = 650m, AcquiredOn = new DateTime(year - 1, 9, 1), Source = InventorySource.Purchase, Location = "Канцелария", ResponsiblePerson = "Мария Петрова" });
         await inventory.SaveAsync(new InventoryItem { Name = "Народна носия (женска)", Category = "Носии", Quantity = 12, UnitPrice = 180m, AcquiredOn = new DateTime(year - 2, 4, 1), Source = InventorySource.Project, Location = "Гардероб" });
         await inventory.SaveAsync(new InventoryItem { Name = "Стол", Category = "Обзавеждане", Quantity = 80, UnitPrice = 25m, AcquiredOn = new DateTime(year - 5, 1, 15), Source = InventorySource.Donation, Location = "Салон" });
+
+        foreach (var (name, category, qty, price, place, source) in new[]
+                 {
+                     ("Озвучителна система", "Техника", 1, 1_240m, "Салон", InventorySource.Project),
+                     ("Безжичен микрофон", "Техника", 4, 95m, "Салон", InventorySource.Purchase),
+                     ("Мултимедиен проектор", "Техника", 1, 580m, "Салон", InventorySource.Project),
+                     ("Народна носия (детска)", "Носии", 22, 110m, "Гардероб", InventorySource.Donation),
+                     ("Библиотечен стелаж", "Обзавеждане", 14, 135m, "Библиотека", InventorySource.Purchase),
+                     ("Маса за четене", "Обзавеждане", 6, 90m, "Библиотека", InventorySource.Purchase),
+                     ("Пиано", "Музикални инструменти", 1, 1_800m, "Репетиционна", InventorySource.Donation)
+                 })
+            await inventory.SaveAsync(new InventoryItem { Name = name, Category = category, Quantity = qty, UnitPrice = price, AcquiredOn = new DateTime(year - 1, 10, 5), Source = source, Location = place, ResponsiblePerson = "Мария Петрова" });
 
         // Зали, график и наеми
         var salon = await halls.SaveHallAsync(new Hall { Name = "Голям салон", Capacity = 180, HourlyRate = 25m });
@@ -144,6 +189,14 @@ public class DemoDataService(SettingsService settings, ContactService contacts, 
         await halls.SaveBookingAsync(new HallBooking { HallId = library.Id, Start = training.AddHours(9), End = training.AddHours(10), Kind = BookingKind.Rental, Title = "Фирмено обучение", Organizer = "Агро Примерно ЕООД", Price = 10m });
         var ball = today.AddDays(10);
         await halls.SaveBookingAsync(new HallBooking { HallId = salon.Id, Start = ball.AddHours(19), End = ball.AddHours(23), Kind = BookingKind.Rental, Title = "Семейно тържество", Organizer = "Стоян Николов", Price = 100m });
+
+        for (var w = 0; w < 2; w++)
+        {
+            var saturday = today.AddDays(((int)DayOfWeek.Saturday - (int)today.DayOfWeek + 6) % 7 + 1 + w * 7);
+            await halls.SaveBookingAsync(new HallBooking { HallId = salon.Id, Start = saturday.AddHours(10), End = saturday.AddHours(12), Kind = BookingKind.Internal, Title = "Репетиция на детския танцов състав", Organizer = "Николай Ангелов" });
+        }
+        var reading = today.AddDays(6);
+        await halls.SaveBookingAsync(new HallBooking { HallId = library.Id, Start = reading.AddHours(16), End = reading.AddHours(17), Kind = BookingKind.Internal, Title = "Час на детската книга", Organizer = "Елена Димитрова" });
 
         // Доброволен труд
         await volunteers.SaveAsync(new VolunteerWork { Date = Day(4, 24), VolunteerName = "Петя Стоянова", Hours = 4, Activity = "Подготовка и подреждане на салона за концерта", EventId = concert.Id });

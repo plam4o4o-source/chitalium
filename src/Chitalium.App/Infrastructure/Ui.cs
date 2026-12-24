@@ -73,7 +73,7 @@ public static class Ui
 
     /// <summary>Число, което при показване „отброява“ от 0 до стойността си.</summary>
     public static readonly DependencyProperty CountUpProperty =
-        DependencyProperty.RegisterAttached("CountUp", typeof(int), typeof(Ui), new PropertyMetadata(0, OnCountUpChanged));
+        DependencyProperty.RegisterAttached("CountUp", typeof(int), typeof(Ui), new PropertyMetadata(-1, OnCountUpChanged)); // -1: и нулата се показва
 
     public static int GetCountUp(DependencyObject o) => (int)o.GetValue(CountUpProperty);
     public static void SetCountUp(DependencyObject o, int v) => o.SetValue(CountUpProperty, v);
