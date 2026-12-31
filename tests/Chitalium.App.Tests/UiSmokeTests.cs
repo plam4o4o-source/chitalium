@@ -134,6 +134,7 @@ public partial class UiSmokeTests
                         Screenshot(window, $"{theme}-{main.NavItems.IndexOf(nav):00}");
                         Check(errors, bindingErrors, dialogs, $"{theme}/{nav.Title}");
                         if (theme == ThemeManager.Light) CheckNames(window, nav.Title, errors);
+                        CheckColumns(window.PageHost, $"{theme}/{nav.Title}", fits: true, errors);
                         if (theme == ThemeManager.Dark)
                             foreach (var text in BlackTexts(window).Take(5))
                                 lock (errors) errors.Add($"[{theme}/{nav.Title}] черен текст на тъмен фон: „{text}“");
@@ -570,9 +571,7 @@ public partial class UiSmokeTests
                     Step($"{name}: {nav.Title}");
                     await sp.GetRequiredService<MainViewModel>().NavigateAsync(nav.ViewModel, nav.Parameter);
                     await Pump();
-                    foreach (var grid in Visuals(main.PageHost).OfType<DataGrid>().Where(g => g.IsVisible))
-                        foreach (var c in grid.Columns.Where(c => c.Visibility == Visibility.Visible && c.Width.IsStar && c.ActualWidth < Ui.ColumnMinWidth - 1))
-                            lock (errors) errors.Add($"[{name}] „{nav.Title}“: колоната „{c.Header}“ е само {c.ActualWidth:F0} точки и не се чете");
+                    CheckColumns(main.PageHost, $"{name}/{nav.Title}", fits: false, errors);
                     if (Visuals(main.PageHost).OfType<UserControl>().First().Content is not Grid { RowDefinitions.Count: > 0 } page) continue;
                     // Нищо от страницата не е отрязано: цялата е в превъртаната област и списъкът има място за няколко реда.
                     var bottom = page.TranslatePoint(new Point(0, page.RowDefinitions.Sum(r => r.ActualHeight)), main.PageHost).Y;
@@ -594,6 +593,23 @@ public partial class UiSmokeTests
             {
                 ThemeManager.WorkAreaOverride = null;
             }
+        }
+    }
+
+    /// <summary>Колоните се четат: имената не се свиват, датите и сумите не се режат, а на обикновен прозорец няма превъртане настрани.</summary>
+    private static void CheckColumns(DependencyObject root, string where, bool fits, List<string> errors)
+    {
+        foreach (var grid in Visuals(root).OfType<DataGrid>().Where(g => g.IsVisible && g.ActualWidth > 0))
+        {
+            foreach (var c in grid.Columns.Where(c => c.Visibility == Visibility.Visible))
+            {
+                var least = c.Width.IsStar ? Ui.ColumnMinWidth : c.Width.IsAbsolute ? c.Width.Value : 0;
+                if (c.ActualWidth < least - 1)
+                    lock (errors) errors.Add($"[{where}] колоната „{c.Header}“ е {c.ActualWidth:F0} точки вместо поне {least:F0} и текстът се реже");
+            }
+            var scroll = Visuals(grid).OfType<ScrollViewer>().FirstOrDefault();
+            if (fits && scroll?.ScrollableWidth > 1)
+                lock (errors) errors.Add($"[{where}] таблицата не се побира: излиза с {scroll.ScrollableWidth:F0} точки");
         }
     }
 

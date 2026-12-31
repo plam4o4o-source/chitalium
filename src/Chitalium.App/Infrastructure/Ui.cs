@@ -44,11 +44,13 @@ public static class Ui
     public static bool GetIsLoading(DependencyObject o) => (bool)o.GetValue(IsLoadingProperty);
     public static void SetIsLoading(DependencyObject o, bool v) => o.SetValue(IsLoadingProperty, v);
 
-    public const double MainColumnMinWidth = 130;
-    public const double ColumnMinWidth = 70;
+    // Избрани така, че всички таблици да се побират без превъртане при прозорец 1366×768 (списъкът е около 600 точки).
+    public const double MainColumnMinWidth = 100;
+    public const double ColumnMinWidth = 60;
 
     /// <summary>
     /// Гъвкавите колони (*) не се свиват под четима ширина: на тесен екран името оставаше „М…“. При недостиг таблицата се превърта настрани.
+    /// Постоянните колони (дата, сума) също се пазят – иначе WPF отнема липсващото място от тях и датата се чете „02.12.20…“.
     /// </summary>
     public static readonly DependencyProperty ReadableColumnsProperty =
         DependencyProperty.RegisterAttached("ReadableColumns", typeof(bool), typeof(Ui), new PropertyMetadata(false, (d, e) =>
@@ -57,8 +59,11 @@ public static class Ui
             grid.Loaded += (_, _) =>
             {
                 foreach (var c in grid.Columns)
-                    if (c.Width.IsStar && c.ReadLocalValue(System.Windows.Controls.DataGridColumn.MinWidthProperty) == DependencyProperty.UnsetValue)
-                        c.MinWidth = c.Width.Value >= 2 ? MainColumnMinWidth : ColumnMinWidth;
+                {
+                    if (c.ReadLocalValue(System.Windows.Controls.DataGridColumn.MinWidthProperty) != DependencyProperty.UnsetValue) continue;
+                    if (c.Width.IsStar) c.MinWidth = c.Width.Value >= 2 ? MainColumnMinWidth : ColumnMinWidth;
+                    else if (c.Width.IsAbsolute) c.MinWidth = c.Width.Value;
+                }
             };
         }));
 
