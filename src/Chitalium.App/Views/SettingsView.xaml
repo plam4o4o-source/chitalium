@@ -158,7 +158,7 @@
                             <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE74E;" Content="Запази" Command="{Binding SaveCardCommand}" />
                             <Button ui:Ui.Icon="&#xE895;" Content="Изпрати сега" Command="{Binding SyncCardNowCommand}" />
                             <Button Style="{StaticResource Btn.Danger}" ui:Ui.Icon="&#xE74D;" Content="Изключи и изтрий от сървъра" Command="{Binding DisableCardCommand}"
-                                    Visibility="{Binding CardEnabled, Converter={StaticResource BoolToVis}}" />
+                                    Visibility="{Binding CardOnServer, Converter={StaticResource BoolToVis}}" />
                         </ui:GapWrapPanel>
                         <StackPanel Margin="0,16,0,0" Visibility="{Binding CardActivated, Converter={StaticResource BoolToVis}}">
                             <TextBlock Text="Проверяващи" Style="{StaticResource Label}" FontWeight="SemiBold" />

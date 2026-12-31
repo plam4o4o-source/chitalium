@@ -22,6 +22,8 @@ public static class MemberCardKeys
     public const string LastCount = "memberscard.lastCount";
     public const string LastError = "memberscard.lastError";
     public const string LastAttempt = "memberscard.lastAttempt";
+    /// <summary>Кои членове (Id) и проверяващи са на сървъра след последното изпращане – JSON списък, напр. ["12","v3f…"].</summary>
+    public const string Sent = "memberscard.sent";
 
     // Данни на читалището (пренасят се с копието).
     public const string Activation = "members.card.activation";
@@ -37,7 +39,9 @@ public static class MemberCardKeys
 
 public sealed record MemberCardSettings(bool Enabled, string Url, string UploadKey, string Activation, string Iban, string Holder, string Bank, string Reason);
 
-public sealed record MemberCardStatus(MemberCardActivation Activation, bool Enabled, bool Configured, DateTime? LastSync, int? LastCount, string? LastError);
+/// <param name="PendingRemovals">Колко отписани, оттеглили съгласие членове и премахнати проверяващи още са на сървъра.</param>
+public sealed record MemberCardStatus(MemberCardActivation Activation, bool Enabled, bool Configured, DateTime? LastSync, int? LastCount, string? LastError,
+    bool HasServerData, int PendingRemovals);
 
 public sealed record MemberAccessInfo(bool HasConsent, DateTime? ConsentOn, string? RecordedBy, string? Guardian, bool HasPin, DateTime? PinIssuedOn);
 
@@ -52,7 +56,8 @@ public sealed record MemberCardSyncResult(MemberCardSyncOutcome Outcome, int Mem
 /// Електронна членска карта: съгласие и ПИН на членовете и изпращане на снимка на регистъра към моста
 /// (chyavorec.org/api/members). Изпращат се само членовете със записано съгласие и издаден ПИН, които не са
 /// отписани – номер, име, вид, дата на приемане, хеш на ПИН и платени години. Адрес, телефон, имейл и бележки – никога.
-/// Отписан член или оттеглено съгласие = членът липсва в следващата снимка и достъпът му спира.
+/// Отписан член или оттеглено съгласие = членът липсва в следващата снимка и достъпът му спира. Това изтриване стига до
+/// сървъра и когато автоматичното изпращане е изключено (виж <see cref="SyncAsync"/>).
 /// </summary>
 public class MemberCardService(IDbFactory dbFactory, ICurrentUser currentUser, AuditService audit, IClock clock, SettingsService settings,
     ISecretProtector protector, LicenseOptions license, HttpClient http)
@@ -60,6 +65,8 @@ public class MemberCardService(IDbFactory dbFactory, ICurrentUser currentUser, A
 {
     /// <summary>Неизменена снимка се изпраща пак след толкова време (мостът вижда, че програмата работи).</summary>
     public static readonly TimeSpan ResendAfter = TimeSpan.FromHours(12);
+    /// <summary>Колко години назад се изпращат плащанията: картата показва текущата и четири предишни години.</summary>
+    public const int PaidYears = 5;
     private readonly SemaphoreSlim _sync = new(1, 1);
 
     // ------------------------------------------------------------------ активация и настройки
@@ -130,11 +137,48 @@ public class MemberCardService(IDbFactory dbFactory, ICurrentUser currentUser, A
     {
         var s = await LoadSettingsAsync();
         var last = await settings.GetAsync(MemberCardKeys.LastSync);
-        var count = await settings.GetAsync(MemberCardKeys.LastCount);
+        int? count = int.TryParse(await settings.GetAsync(MemberCardKeys.LastCount), out var c) ? c : null;
+        await using var db = DbFactory.Create();
         return new MemberCardStatus(await ActivationAsync(), s.Enabled, s.UploadKey.Length > 0 && s.Activation.Length > 0,
             DateTime.TryParse(last, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var d) ? d : null,
-            int.TryParse(count, out var c) ? c : null,
-            await settings.GetAsync(MemberCardKeys.LastError) is { Length: > 0 } e ? e : null);
+            count,
+            await settings.GetAsync(MemberCardKeys.LastError) is { Length: > 0 } e ? e : null,
+            count > 0 || await ReadSentAsync(settings) is { Count: > 0 },
+            await PendingRemovalsAsync(db, settings));
+    }
+
+    /// <summary>Какво е на сървъра; null – изпращано е от версия преди 2.6.0, която не го записва.</summary>
+    private static async Task<HashSet<string>?> ReadSentAsync(SettingsService settings)
+    {
+        var json = await settings.GetAsync(MemberCardKeys.Sent);
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try
+        {
+            return JsonSerializer.Deserialize<HashSet<string>>(json);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Колко отписани или оттеглили съгласие членове и премахнати проверяващи още са на сървъра (няма връзка, изтекъл код
+    /// за активация, изключено изпращане).
+    /// </summary>
+    internal static async Task<int> PendingRemovalsAsync(ChitaliumDbContext db, SettingsService settings)
+    {
+        if (await ReadSentAsync(settings) is not { Count: > 0 } sent) return 0;
+        var current = (await db.MemberAccess.AsNoTracking().Where(a => a.PinHash != null && a.PinHash != "" && a.Member!.LeftOn == null)
+            .Select(a => a.MemberId).ToListAsync()).Select(id => id.ToString(CultureInfo.InvariantCulture)).ToHashSet();
+        current.UnionWith(ParseVerifiers(await settings.GetAsync(MemberCardKeys.Verifiers)).Select(v => v.Id));
+        return sent.Count(id => !current.Contains(id));
+    }
+
+    public async Task<int> PendingRemovalsAsync()
+    {
+        await using var db = DbFactory.Create();
+        return await PendingRemovalsAsync(db, settings);
     }
 
     public static string NormalizeIban(string? iban) => new string((iban ?? "").Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
@@ -159,9 +203,10 @@ public class MemberCardService(IDbFactory dbFactory, ICurrentUser currentUser, A
 
     public const int MaxVerifiers = 50;
 
-    public async Task<IReadOnlyList<MemberCardVerifier>> ListVerifiersAsync()
+    public async Task<IReadOnlyList<MemberCardVerifier>> ListVerifiersAsync() => ParseVerifiers(await settings.GetAsync(MemberCardKeys.Verifiers));
+
+    private static IReadOnlyList<MemberCardVerifier> ParseVerifiers(string? json)
     {
-        var json = await settings.GetAsync(MemberCardKeys.Verifiers);
         if (string.IsNullOrWhiteSpace(json)) return [];
         try
         {
@@ -292,6 +337,16 @@ public class MemberCardService(IDbFactory dbFactory, ICurrentUser currentUser, A
     /// <summary>Тялото за моста (JSON) и броят на членовете в него. <paramref name="empty"/> – без членове (изтриване от сървъра).</summary>
     public async Task<(string Json, string Hash, int Count)> BuildSnapshotAsync(bool empty = false)
     {
+        var s = await BuildAsync(empty, _ => true);
+        return (s.Json, s.Hash, s.Count);
+    }
+
+    private sealed record Snapshot(string Json, string Hash, int Count, IReadOnlyList<string> Ids);
+
+    /// <param name="include">Кои от членовете и проверяващите да влязат (по Id) – за изпращане само на изтриванията.</param>
+    private async Task<Snapshot> BuildAsync(bool empty, Func<string, bool> include)
+    {
+        static string Key(int memberId) => memberId.ToString(CultureInfo.InvariantCulture);
         await using var db = DbFactory.Create();
         var members = empty
             ? []
@@ -300,8 +355,11 @@ public class MemberCardService(IDbFactory dbFactory, ICurrentUser currentUser, A
                 .Select(a => new { a.Member!.Id, a.Member.Number, a.Member.FullName, a.Member.JoinedOn, a.Member.Kind, a.PinHash })
                 .OrderBy(x => x.Number)
                 .ToListAsync();
+        members = members.Where(m => include(Key(m.Id))).ToList();
+        var verifiers = (empty ? [] : await ListVerifiersAsync()).Where(v => include(v.Id)).Take(MaxVerifiers).ToList();
         var ids = members.Select(m => m.Id).ToList();
-        var payments = (await db.Dues.AsNoTracking().Where(d => ids.Contains(d.MemberId)).ToListAsync())
+        var fromYear = clock.Today.Year - PaidYears;
+        var payments = (await db.Dues.AsNoTracking().Where(d => ids.Contains(d.MemberId) && d.Year >= fromYear).ToListAsync())
             .GroupBy(d => d.MemberId).ToDictionary(g => g.Key, g => g.OrderBy(d => d.Year).ToList());
 
         decimal.TryParse(await settings.GetAsync(SettingKeys.DuesAmount), NumberStyles.Number, CultureInfo.InvariantCulture, out var amount);
@@ -318,8 +376,7 @@ public class MemberCardService(IDbFactory dbFactory, ICurrentUser currentUser, A
                 bank = await settings.GetAsync(MemberCardKeys.Bank, ""),
                 reason = await settings.GetAsync(MemberCardKeys.Reason, ""),
             },
-            verifiers = (empty ? [] : await ListVerifiersAsync()).Take(MaxVerifiers)
-                .Select(v => new { id = v.Id, name = v.Name, code = v.CodeHash }).ToList(),
+            verifiers = verifiers.Select(v => new { id = v.Id, name = v.Name, code = v.CodeHash }).ToList(),
             members = members.Select(m => new
             {
                 no = m.Number,
@@ -338,18 +395,45 @@ public class MemberCardService(IDbFactory dbFactory, ICurrentUser currentUser, A
         // Отпечатъкът е без „generated“ – неизменен регистър не се изпраща наново на всеки 15 минути.
         var hash = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(body)));
         var json = JsonSerializer.Serialize(body with { generated = clock.Now.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture) });
-        return (json, hash, members.Count);
+        return new Snapshot(json, hash, members.Count, [.. members.Select(m => Key(m.Id)), .. verifiers.Select(v => v.Id)]);
     }
 
     /// <summary>
     /// Изпраща снимката към моста, ако синхронизацията е включена и нещо е променено (или е минало <see cref="ResendAfter"/>).
     /// Не хвърля при мрежова грешка – резултатът и последната грешка се пазят за „Настройки“.
+    /// При изключено изпращане на сървъра стигат само изтриванията: оттегленото съгласие не бива да зависи от тази отметка.
     /// </summary>
     public async Task<MemberCardSyncResult> SyncAsync(bool force = false, CancellationToken ct = default)
     {
         var s = await LoadSettingsAsync();
-        if (!s.Enabled || s.UploadKey.Length == 0 || s.Activation.Length == 0) return new(MemberCardSyncOutcome.NotConfigured, 0, null);
-        return await SendAsync(s, empty: false, force, ct);
+        var removalsOnly = !s.Enabled;
+        if (removalsOnly && !await NeedsRemovalAsync()) return new(MemberCardSyncOutcome.NotConfigured, 0, null);
+        if (s.UploadKey.Length == 0 || s.Activation.Length == 0)
+            return await PendingRemovalsAsync() > 0
+                ? await FailAsync("Липсва ключът за качване или кодът за активация.")
+                : new(MemberCardSyncOutcome.NotConfigured, 0, null);
+        return await SendAsync(s, empty: false, force, ct, removalsOnly);
+    }
+
+    /// <summary>
+    /// Има ли на сървъра нещо за изтриване. Когато изпращането е изключено още от версия преди 2.6.0, не е записано кой е
+    /// изпратен – тогава сървърът се изчиства веднъж до членовете, които и сега имат съгласие.
+    /// </summary>
+    private async Task<bool> NeedsRemovalAsync() =>
+        await PendingRemovalsAsync() > 0
+        || await ReadSentAsync(settings) is null && int.TryParse(await settings.GetAsync(MemberCardKeys.LastCount), out var n) && n > 0;
+
+    /// <summary>Членовете и проверяващите, които вече са на сървъра – само те остават там при изключено изпращане.</summary>
+    private async Task<Func<string, bool>> AlreadySentAsync()
+    {
+        if (await ReadSentAsync(settings) is { } sent) return sent.Contains;
+        // Преди 2.6.0: на сървъра са тези, чийто ПИН и код са издадени преди последното изпращане.
+        var last = DateTime.TryParse(await settings.GetAsync(MemberCardKeys.LastSync), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var d) ? d : DateTime.MinValue;
+        await using var db = DbFactory.Create();
+        var known = (await db.MemberAccess.AsNoTracking().Where(a => a.PinIssuedOn != null && a.PinIssuedOn <= last).Select(a => a.MemberId).ToListAsync())
+            .Select(id => id.ToString(CultureInfo.InvariantCulture)).ToHashSet();
+        known.UnionWith((await ListVerifiersAsync()).Where(v => v.CreatedOn <= last).Select(v => v.Id));
+        return known.Contains;
     }
 
     /// <summary>Изтрива членовете от моста (изпраща празна снимка) и изключва синхронизацията.</summary>
@@ -363,6 +447,10 @@ public class MemberCardService(IDbFactory dbFactory, ICurrentUser currentUser, A
             result = await SendAsync(s, empty: true, force: true, ct);
             if (result.Outcome == MemberCardSyncOutcome.Failed) return result;
         }
+        else if ((await StatusAsync()).HasServerData)
+        {
+            return await FailAsync("Липсва ключът за качване или кодът за активация – без тях данните на сървъра не могат да бъдат изтрити.");
+        }
         await settings.SetAsync(MemberCardKeys.Enabled, false);
         await settings.SetAsync(MemberCardKeys.LastHash, "");
         await Audit.LogAsync("Изключена електронна членска карта", "Settings", null,
@@ -370,14 +458,14 @@ public class MemberCardService(IDbFactory dbFactory, ICurrentUser currentUser, A
         return result;
     }
 
-    private async Task<MemberCardSyncResult> SendAsync(MemberCardSettings s, bool empty, bool force, CancellationToken ct)
+    private async Task<MemberCardSyncResult> SendAsync(MemberCardSettings s, bool empty, bool force, CancellationToken ct, bool removalsOnly = false)
     {
         await _sync.WaitAsync(ct);
         try
         {
             var act = MemberCardCrypto.VerifyActivation(s.Activation, license.PublicKey, DateOnly.FromDateTime(clock.Today));
             if (act.Org is null) return await FailAsync(act.Problem ?? "Невалиден код за активация.");
-            var (json, hash, count) = await BuildSnapshotAsync(empty);
+            var (json, hash, count, ids) = await BuildAsync(empty, removalsOnly ? await AlreadySentAsync() : _ => true);
             var lastHash = await settings.GetAsync(MemberCardKeys.LastHash);
             var lastSync = await settings.GetAsync(MemberCardKeys.LastSync);
             var recent = DateTime.TryParse(lastSync, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var last) && clock.Now - last < ResendAfter;
@@ -404,6 +492,9 @@ public class MemberCardService(IDbFactory dbFactory, ICurrentUser currentUser, A
                 if (!resp.IsSuccessStatusCode)
                 {
                     var msg = ServerMessage(text) ?? resp.ReasonPhrase ?? "";
+                    // При изтекъл код за активация сървърът отказва новите данни, но изтрива оттеглените и го потвърждава (по-стар сървър – не).
+                    if (RemovalsApplied(text) && await ReadSentAsync(settings) is { } before)
+                        await settings.SetAsync(MemberCardKeys.Sent, JsonSerializer.Serialize(before.Intersect(ids)));
                     return await FailAsync((int)resp.StatusCode switch
                     {
                         401 => "Сървърът не приема ключа за качване. Проверете го в „Настройки“.",
@@ -417,6 +508,7 @@ public class MemberCardService(IDbFactory dbFactory, ICurrentUser currentUser, A
             await settings.SetAsync(MemberCardKeys.LastHash, empty ? "" : hash);
             await settings.SetAsync(MemberCardKeys.LastSync, clock.Now);
             await settings.SetAsync(MemberCardKeys.LastCount, count);
+            await settings.SetAsync(MemberCardKeys.Sent, JsonSerializer.Serialize(ids));
             await settings.SetAsync(MemberCardKeys.LastError, "");
             return new(MemberCardSyncOutcome.Sent, count, null);
         }
@@ -434,6 +526,19 @@ public class MemberCardService(IDbFactory dbFactory, ICurrentUser currentUser, A
     {
         await settings.SetAsync(MemberCardKeys.LastError, message);
         return new(MemberCardSyncOutcome.Failed, 0, message);
+    }
+
+    private static bool RemovalsApplied(string text)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(text);
+            return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("removalsApplied", out var r) && r.ValueKind == JsonValueKind.True;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private static string? ServerMessage(string text)

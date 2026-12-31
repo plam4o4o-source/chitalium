@@ -30,6 +30,8 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
     [ObservableProperty] private string _cardReason = "";
     [ObservableProperty] private string _cardStatus = "";
     [ObservableProperty] private bool _cardActivated;
+    /// <summary>На сървъра има данни на членове – бутонът за изтриването им се вижда и при изключено изпращане.</summary>
+    [ObservableProperty] private bool _cardOnServer;
     /// <summary>Ключът за качване от полето (празно – остава запазеният).</summary>
     public string CardKey { get; set; } = "";
     private string _storedCardKey = "";
@@ -60,10 +62,16 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
         if (st.Activation is { IsValid: true, Expires: { } exp } && exp.DayNumber - DateOnly.FromDateTime(clock.Today).DayNumber is var left
             && left <= ReminderService.MemberCardRenewDays)
             parts.Add($"Внимание: кодът изтича след {left} дни – направете нов с KeyGen (т. 7) и го въведете тук.");
-        if (!st.Enabled) parts.Add("Синхронизацията е изключена.");
+        CardOnServer = st.HasServerData;
+        if (!st.Enabled && st.HasServerData)
+            parts.Add($"Автоматичното изпращане е изключено, но на сървъра има данни на {st.LastCount} членове" +
+                      (st.LastSync is { } sent ? $" от {sent:dd.MM.yyyy HH:mm}" : "") + ". Премахват се с „Изключи и изтрий от сървъра“.");
+        else if (!st.Enabled) parts.Add("Синхронизацията е изключена.");
         else if (st.LastError is { } err) parts.Add("Последен опит: " + err);
         else if (st.LastSync is { } last) parts.Add($"Последно изпращане: {last.ToLocalTime():dd.MM.yyyy HH:mm} ({st.LastCount} членове).");
         else parts.Add("Още не е изпращано.");
+        if (st.PendingRemovals > 0)
+            parts.Add($"Чакат изтриване от сървъра: {st.PendingRemovals}." + (st is { Enabled: false, LastError: { } why } ? " Последен опит: " + why : ""));
         if (_storedCardKey.Length > 0)
         {
             // Първите знаци от SHA-256 на ключа – за сравнение с „keySha256“ на сървъра, без да се показва ключът.
@@ -124,7 +132,7 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
         if (!await RunAsync(async () => r = await cards.DisableAndClearAsync())) return;
         await LoadCardAsync();
         if (r?.Outcome == MemberCardSyncOutcome.Failed)
-            Dialogs.Error((r.Message ?? "") + "\n\nСинхронизацията остава включена – опитайте отново, когато има връзка.");
+            Dialogs.Error((r.Message ?? "") + "\n\nДанните още са на сървъра – опитайте отново, когато има връзка.");
         else Shell.Toast("Електронната членска карта е изключена.");
     }
 

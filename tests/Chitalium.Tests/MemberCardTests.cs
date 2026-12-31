@@ -298,6 +298,150 @@ public class MemberCardTests
         Assert.Equal(MemberCardSyncOutcome.NotConfigured, (await cards.SyncAsync()).Outcome);
     }
 
+    /// <summary>Два члена със съгласие и ПИН, изпратени на сървъра.</summary>
+    private static async Task<(TestEnvironment Env, MemberCardService Cards, Member A, Member B)> SentTwoAsync()
+    {
+        var (env, cards, a, b) = await SetupAsync();
+        foreach (var m in new[] { a, b })
+        {
+            await cards.RecordConsentAsync(m.Id, env.Clock.Today, null);
+            await cards.IssuePinAsync(m.Id);
+        }
+        env.Clock.Now = env.Clock.Now.AddMinutes(1);
+        Assert.Equal(2, (await cards.SyncAsync()).Members);
+        return (env, cards, a, b);
+    }
+
+    private static List<int> Numbers(string body)
+    {
+        using var doc = JsonDocument.Parse(body);
+        return doc.RootElement.GetProperty("members").EnumerateArray().Select(m => m.GetProperty("no").GetInt32()).ToList();
+    }
+
+    [Fact]
+    public async Task WithdrawnConsent_ReachesTheServer_EvenWhenAutomaticSendingIsOff()
+    {
+        var (env, cards, a, b) = await SentTwoAsync();
+        using var disposeEnv = env;
+        await cards.SaveSettingsAsync(await cards.LoadSettingsAsync() with { Enabled = false });
+        Assert.Equal(MemberCardSyncOutcome.NotConfigured, (await cards.SyncAsync()).Outcome); // няма какво да се изтрива
+        Assert.True((await cards.StatusAsync()).HasServerData);
+
+        // Нов член със съгласие не се изпраща при изключено изпращане – само изтриванията стигат до сървъра.
+        var c = await env.Get<MemberService>().SaveAsync(new Member { FullName = "Нов Синтетичен Член", JoinedOn = env.Clock.Today });
+        await cards.RecordConsentAsync(c.Id, env.Clock.Today, null);
+        await cards.IssuePinAsync(c.Id);
+        await cards.WithdrawConsentAsync(a.Id);
+        Assert.Equal(1, (await cards.StatusAsync()).PendingRemovals);
+
+        Assert.Equal(MemberCardSyncOutcome.Sent, (await cards.SyncAsync()).Outcome);
+        Assert.Equal([b.Number], Numbers(env.Http.Requests[^1].Body));
+        Assert.Equal(0, (await cards.StatusAsync()).PendingRemovals);
+        var sent = env.Http.Requests.Count;
+        Assert.Equal(MemberCardSyncOutcome.NotConfigured, (await cards.SyncAsync()).Outcome);
+        Assert.Equal(sent, env.Http.Requests.Count);
+
+        // Отново включено – изпраща се и новият.
+        await cards.SaveSettingsAsync(await cards.LoadSettingsAsync() with { Enabled = true });
+        Assert.Equal(MemberCardSyncOutcome.Sent, (await cards.SyncAsync()).Outcome);
+        Assert.Equal(new[] { b.Number, c.Number }.Order(), Numbers(env.Http.Requests[^1].Body).Order());
+    }
+
+    [Fact]
+    public async Task WithdrawnConsent_WithoutConnection_StaysVisible_UntilDeletedFromTheServer()
+    {
+        var (env, cards, a, b) = await SentTwoAsync();
+        using var disposeEnv = env;
+        env.Http.Respond = _ => throw new HttpRequestException("няма мрежа");
+        await cards.WithdrawConsentAsync(a.Id);
+        var left = (await env.Get<MemberService>().SearchAsync(null, MemberFilter.All, 2026)).Single(m => m.Id == b.Id);
+        left.LeftOn = env.Clock.Today;
+        await env.Get<MemberService>().SaveAsync(left);
+        Assert.Equal(MemberCardSyncOutcome.Failed, (await cards.SyncAsync()).Outcome);
+
+        Assert.Equal(2, (await cards.StatusAsync()).PendingRemovals);
+        var item = Assert.Single(await env.Get<ReminderService>().GetDeadlinesAsync(14), d => d.Kind == DeadlineKind.MemberCard);
+        Assert.Contains("чака изтриване от сървъра (2)", item.Title);
+        Assert.Contains("Няма връзка", item.Details);
+
+        env.Http.Respond = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}") };
+        Assert.Equal(MemberCardSyncOutcome.Sent, (await cards.SyncAsync()).Outcome);
+        Assert.Empty(Numbers(env.Http.Requests[^1].Body));
+        Assert.DoesNotContain(await env.Get<ReminderService>().GetDeadlinesAsync(14), d => d.Kind == DeadlineKind.MemberCard);
+    }
+
+    [Fact]
+    public async Task RemovedVerifier_IsRemovedFromTheServer_WhenSendingIsOff()
+    {
+        var (env, cards, a, b) = await SentTwoAsync();
+        using var disposeEnv = env;
+        var (v, _) = await cards.AddVerifierAsync("Синтетичен Служител");
+        await cards.SyncAsync();
+        await cards.SaveSettingsAsync(await cards.LoadSettingsAsync() with { Enabled = false });
+        await cards.RemoveVerifierAsync(v.Id);
+        Assert.Equal(MemberCardSyncOutcome.Sent, (await cards.SyncAsync()).Outcome);
+        using var doc = JsonDocument.Parse(env.Http.Requests[^1].Body);
+        Assert.Equal(0, doc.RootElement.GetProperty("verifiers").GetArrayLength());
+        Assert.Equal(new[] { a.Number, b.Number }.Order(), Numbers(env.Http.Requests[^1].Body).Order());
+    }
+
+    /// <summary>Инсталация, на която изпращането е изключено още от 2.5.1: не е записано кой е на сървъра.</summary>
+    [Fact]
+    public async Task UpgradeWithSendingAlreadyOff_CleansTheServerOnce()
+    {
+        var (env, cards, a, b) = await SentTwoAsync();
+        using var disposeEnv = env;
+        var settings = env.Get<SettingsService>();
+        await cards.SaveSettingsAsync(await cards.LoadSettingsAsync() with { Enabled = false });
+        await cards.WithdrawConsentAsync(a.Id);
+        await settings.SetAsync(MemberCardKeys.Sent, (string?)null);   // както го оставя 2.5.1
+
+        Assert.True((await cards.StatusAsync()).HasServerData);
+        Assert.Equal(MemberCardSyncOutcome.Sent, (await cards.SyncAsync()).Outcome);
+        Assert.Equal([b.Number], Numbers(env.Http.Requests[^1].Body));
+        Assert.Equal(MemberCardSyncOutcome.NotConfigured, (await cards.SyncAsync()).Outcome); // само веднъж
+    }
+
+    /// <summary>Изтекъл код: старият сървър отказва всичко (чака изтриване), новият потвърждава изтриването с „removalsApplied“.</summary>
+    [Theory]
+    [InlineData("{\"error\":\"activation\",\"message\":\"изтекъл\"}", 1)]
+    [InlineData("{\"error\":\"activation\",\"message\":\"изтекъл\",\"removalsApplied\":true}", 0)]
+    public async Task ExpiredActivation_RemovalIsPending_UnlessTheServerConfirmsIt(string answer, int pending)
+    {
+        var (env, cards, a, _) = await SentTwoAsync();
+        using var disposeEnv = env;
+        env.Http.Respond = _ => new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new StringContent(answer) };
+        await cards.WithdrawConsentAsync(a.Id);
+        Assert.Equal(MemberCardSyncOutcome.Failed, (await cards.SyncAsync()).Outcome);
+        var status = await cards.StatusAsync();
+        Assert.Equal(pending, status.PendingRemovals);
+        Assert.Contains("изтекъл", status.LastError);
+    }
+
+    [Fact]
+    public async Task ClearingTheServer_WithoutKey_IsNotReportedAsDone()
+    {
+        var (env, cards, _, _) = await SentTwoAsync();
+        using var disposeEnv = env;
+        await env.Get<SettingsService>().SetAsync(MemberCardKeys.UploadKey, "");
+        var r = await cards.DisableAndClearAsync();
+        Assert.Equal(MemberCardSyncOutcome.Failed, r.Outcome);
+        Assert.True((await cards.StatusAsync()).HasServerData);
+    }
+
+    [Fact]
+    public async Task Snapshot_HasOnlyTheYearsTheCardShows()
+    {
+        var (env, cards, a, _) = await SentTwoAsync();
+        using var disposeEnv = env;
+        var members = env.Get<MemberService>();
+        foreach (var year in Enumerable.Range(2019, 6)) await members.PayAsync(a.Id, year, 10m, env.Clock.Today, null);
+        using var doc = JsonDocument.Parse((await cards.BuildSnapshotAsync()).Json);
+        var years = doc.RootElement.GetProperty("members").EnumerateArray().Single(m => m.GetProperty("no").GetInt32() == a.Number)
+            .GetProperty("paid").EnumerateArray().Select(p => p.GetProperty("year").GetInt32()).ToList();
+        Assert.Equal([2021, 2022, 2023, 2024, 2025], years); // 2026 – 5 … миналата година; за текущата още не е платено
+    }
+
     [Fact]
     public void BridgeSettings_StayOnThisComputer_OnRestore()
     {

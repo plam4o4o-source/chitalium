@@ -1,0 +1,80 @@
+diff --git a/api/_lib/members/service.js b/api/_lib/members/service.js
+index 1021750..eaff3b0 100644
+--- a/api/_lib/members/service.js
++++ b/api/_lib/members/service.js
+@@ -296,6 +296,19 @@ function parseJson(raw) {
+ 
+ /* ---------- маршрути ---------- */
+ 
++/* Маха от записаната снимка членовете и проверяващите, които липсват в подадената. Нищо не добавя и не променя. */
++async function applyRemovals(ctx, org, body) {
++  const snap = await readSnapshot(ctx, org.code, true);
++  if (!snap) return true;
++  const nos = new Set(body.members.map((m) => m.no)), ids = new Set((body.verifiers || []).map((v) => v.id));
++  const next = { ...snap, members: snap.members.filter((m) => nos.has(m.no)), verifiers: (snap.verifiers || []).filter((v) => ids.has(v.id)) };
++  if (next.members.length !== snap.members.length || next.verifiers.length !== (snap.verifiers || []).length) {
++    await ctx.store.write(snapPath(org.code), next);
++    cacheFor(ctx.store).snap.set(org.code, { value: next, at: ctx.now });
++  }
++  return true;
++}
++
+ async function sync(ctx, org, req) {
+   const key = bearer(req.authHeader);
+   if (!key || !org.keySha256.some((h) => timingEqual(sha256hex(key), h))) return err(401, 'unauthorized', 'Невалиден ключ за качване.');
+@@ -303,7 +316,13 @@ async function sync(ctx, org, req) {
+   const body = parseJson(req.rawBody);
+   if (body === undefined) return err(422, 'invalid', 'Невалиден JSON.');
+   const act = verifyActivation(body.activation, ctx.env.MEMBERS_ACTIVATION_PUBLIC_KEY, org.code, sofiaToday(ctx.now));
+-  if (!act.ok) return err(403, 'activation', `Кодът за активация не е валиден (${act.error}).`);
++  if (!act.ok) {
++    const out = err(403, 'activation', `Кодът за активация не е валиден (${act.error}).`);
++    /* Подписан, но изтекъл код: нови данни не се приемат, но изтриванията — да.
++       Оттегленото съгласие (ОРЗД, чл. 7, ал. 3) не може да зависи от подновяването. */
++    if (act.error === 'expired' && !validateSnapshot(body)) out.body.removalsApplied = await applyRemovals(ctx, org, body);
++    return out;
++  }
+   const problem = validateSnapshot(body);
+   if (problem) return err(422, 'invalid', problem);
+   const snap = cleanSnapshot(body);
+diff --git a/scripts/members-bridge.test.js b/scripts/members-bridge.test.js
+index 53bf8df..dbf8283 100644
+--- a/scripts/members-bridge.test.js
++++ b/scripts/members-bridge.test.js
+@@ -168,6 +168,36 @@ test('отписан или без съгласие (липсва в новат
+   assert.equal((await call(c, 'POST', 'v1/auth/refresh', { body: { refreshToken: r.body.refreshToken } })).status, 401);
+ });
+ 
++test('изтекъл код за активация: нови данни не се приемат, но оттегленото съгласие се изтрива', async () => {
++  const c = ctx();
++  const v = { id: 'v1', name: 'Служител', code: C.sha256hex('7K3MQ9TX2RWDHB4P') };
++  await sync(c, snapshot({ verifiers: [v] }));
++  const t = (await login(c, '7', '123456')).body.accessToken;
++  const old = activation('yavorec', '2000-01-01');
++  const s = snapshot({ activation: old, verifiers: [] });
++  s.members = [{ ...s.members[1], name: 'Подменено Име' }, { ...s.members[1], no: 99 }];
++  const r = await sync(c, s);
++  assert.equal(r.status, 403);
++  assert.equal(r.body.error, 'activation');              // старите версии на CHITALIUM виждат същия отговор
++  assert.equal(r.body.removalsApplied, true);
++  const stored = await c.store.read('yavorec/snapshot');
++  assert.deepEqual(stored.members.map((m) => [m.no, m.name]), [[12, 'Георги Колев']]);   // № 7 е изтрит, № 99 не е добавен, името не е сменено
++  assert.deepEqual(stored.verifiers, []);
++  assert.equal((await call(c, 'GET', 'v1/me/card', { auth: 'Bearer ' + t })).status, 401);
++
++  /* Чужд подпис, грешен ключ или невалидна снимка не изтриват нищо. */
++  const foreign = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey;
++  for (const [body, key] of [
++    [snapshot({ activation: activation('yavorec', '2000-01-01', 'members', foreign), members: [] })],
++    [snapshot({ activation: old, members: [] }), 'wrong'],
++    [snapshot({ activation: old, members: 'x' })]
++  ]) {
++    const x = await sync(c, body, key);
++    assert.ok([401, 403].includes(x.status) && !x.body.removalsApplied);
++  }
++  assert.equal((await c.store.read('yavorec/snapshot')).members.length, 1);
++});
++
+ test('нов ПИН обезсилва старите сесии', async () => {
+   const c = ctx(); await sync(c);
+   const r = await login(c, '7', '123456');

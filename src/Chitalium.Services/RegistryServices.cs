@@ -294,6 +294,11 @@ public class ReminderService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
                     "Нов код: Chitalium.KeyGen → 7; въвежда се в „Настройки“ → „Електронна членска карта“.", due, Days(due)));
         }
 
+        // Оттеглено съгласие, което още не е изтрито от сървъра (няма връзка или кодът е изтекъл) – не бива да остане незабелязано.
+        if (await MemberCardService.PendingRemovalsAsync(db, settings) is > 0 and var pending)
+            items.Add(new DeadlineItem(DeadlineKind.MemberCard, 0, $"Оттеглен достъп до членската карта чака изтриване от сървъра ({pending})",
+                await settings.GetAsync(MemberCardKeys.LastError) is { Length: > 0 } reason ? reason : "Изтрива се при следващата връзка със сървъра.", today, 0));
+
         return items.OrderBy(i => i.DueDate).ToList();
 
         int Days(DateTime due) => (int)(due.Date - today).TotalDays;

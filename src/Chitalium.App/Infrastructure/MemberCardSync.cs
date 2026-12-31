@@ -8,12 +8,13 @@ namespace Chitalium.App.Infrastructure;
 /// (съгласие, ПИН, плащане, отписване). Неизменен регистър не се изпраща наново (виж <see cref="MemberCardService.SyncAsync"/>).
 /// Едновременно работи само една синхронизация; ако междувременно има промяна, тя се повтаря.
 /// </summary>
-public sealed class MemberCardSync(MemberCardService cards, ILogger<MemberCardSync> log)
+public sealed class MemberCardSync(MemberCardService cards, ToastHost toasts, ILogger<MemberCardSync> log)
 {
     public static readonly TimeSpan Interval = TimeSpan.FromMinutes(15);
     private readonly SemaphoreSlim _gate = new(1, 1);
     private volatile bool _again;
     private PeriodicTimer? _timer;
+    private bool _warned;
 
     /// <summary>Резултатът от последната синхронизация (за „Настройки“).</summary>
     public event Action<MemberCardSyncResult>? Completed;
@@ -47,6 +48,13 @@ public sealed class MemberCardSync(MemberCardService cards, ILogger<MemberCardSy
                 var r = await Task.Run(() => cards.SyncAsync());
                 if (r.Outcome == MemberCardSyncOutcome.Sent) log.LogInformation("Електронна членска карта: изпратени {Count} членове", r.Members);
                 else if (r.Outcome == MemberCardSyncOutcome.Failed) log.LogWarning("Електронна членска карта: {Message}", r.Message);
+                if (r.Outcome == MemberCardSyncOutcome.Sent) _warned = false;
+                else if (r.Outcome == MemberCardSyncOutcome.Failed && !_warned && await cards.PendingRemovalsAsync() > 0)
+                {
+                    // Служителят е отнел достъпа, но той още действа – казва се веднъж; после остава в „Срокове“.
+                    _warned = true;
+                    toasts.Show($"Оттегленият достъп до членската карта още не е изтрит от сървъра. {r.Message} Опитът се повтаря на 15 минути.", ToastKind.Warning);
+                }
                 if (r.Outcome is MemberCardSyncOutcome.Sent or MemberCardSyncOutcome.Failed) Completed?.Invoke(r);
             } while (_again);
         }
@@ -58,5 +66,7 @@ public sealed class MemberCardSync(MemberCardService cards, ILogger<MemberCardSy
         {
             _gate.Release();
         }
+        // Промяна, дошла точно между последната проверка и освобождаването, иначе чака до 15 минути.
+        if (_again) Kick();
     }
 }
