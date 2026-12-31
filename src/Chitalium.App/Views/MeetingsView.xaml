@@ -60,7 +60,7 @@
                     </Grid>
                     <DataGrid ItemsSource="{Binding Composition}" SelectedItem="{Binding SelectedMember}" ui:Ui.EmptyText="Добавете членовете на настоятелството и проверителната комисия">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Орган" Binding="{Binding Body, Converter={StaticResource EnumText}}" Width="150" ElementStyle="{StaticResource CellText}" />
+                            <DataGridTextColumn Header="Орган" Binding="{Binding Body, Converter={StaticResource EnumText}}" Width="160" ElementStyle="{StaticResource CellText}" />
                             <DataGridTextColumn Header="Име" Binding="{Binding Name}" Width="2*" ElementStyle="{StaticResource CellBold}" />
                             <DataGridTextColumn Header="Длъжност" Binding="{Binding Position}" Width="*" ElementStyle="{StaticResource CellText}" />
                             <DataGridTextColumn Header="Мандат от" Binding="{Binding MandateFrom, StringFormat=dd.MM.yyyy}" Width="90" ElementStyle="{StaticResource CellText}" />

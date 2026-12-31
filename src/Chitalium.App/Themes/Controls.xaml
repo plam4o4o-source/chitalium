@@ -903,7 +903,8 @@
         </Style.Triggers>
     </Style>
     <Style TargetType="DataGridCell">
-        <Setter Property="Padding" Value="10,0" />
+        <!-- Текстът е отляво, затова разстоянието между колоните идва от лявото поле; дясното само отнема място от номера и сумите. -->
+        <Setter Property="Padding" Value="10,0,4,0" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
             <Setter.Value>

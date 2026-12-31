@@ -44,7 +44,7 @@
                     <DataGridTextColumn Header="№" Binding="{Binding CertificateNumber}" Width="70" ElementStyle="{StaticResource CellBold}" />
                     <DataGridTextColumn Header="Дата" Binding="{Binding Date, StringFormat=dd.MM.yyyy}" Width="85" ElementStyle="{StaticResource CellText}" />
                     <DataGridTextColumn Header="Дарител" Binding="{Binding DonorName}" Width="2*" ElementStyle="{StaticResource CellText}" />
-                    <DataGridTextColumn Header="Вид" Binding="{Binding Kind, Converter={StaticResource EnumText}}" Width="110" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="Вид" Binding="{Binding Kind, Converter={StaticResource EnumText}}" Width="114" ElementStyle="{StaticResource CellText}" />
                     <DataGridTextColumn Header="Сума €" Binding="{Binding Amount, StringFormat=N2}" Width="90" ElementStyle="{StaticResource CellText}" />
                     <DataGridTextColumn Header="Предназначение" Binding="{Binding Purpose}" Width="2*" ElementStyle="{StaticResource CellText}" />
                 </DataGrid.Columns>

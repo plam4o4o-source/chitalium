@@ -88,7 +88,7 @@
                     <DataGridTextColumn Header="Зала" Binding="{Binding HallName, Mode=OneWay}" Width="*" ElementStyle="{StaticResource CellText}" />
                     <DataGridTextColumn Header="Повод" Binding="{Binding Title}" Width="2*" ElementStyle="{StaticResource CellText}" />
                     <DataGridTextColumn Header="Наемател / отговорник" Binding="{Binding Organizer}" Width="1.5*" ElementStyle="{StaticResource CellText}" />
-                    <DataGridTextColumn Header="Наем €" Binding="{Binding Price, StringFormat='#,##0.00;-#,##0.00;#'}" Width="75" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="Наем €" Binding="{Binding Price, StringFormat='#,##0.00;-#,##0.00;#'}" Width="80" ElementStyle="{StaticResource CellText}" />
                     <DataGridTextColumn Header="Платено" Binding="{Binding PaidOn, StringFormat=dd.MM.yyyy}" Width="85" ElementStyle="{StaticResource CellText}" />
                 </DataGrid.Columns>
             </DataGrid>

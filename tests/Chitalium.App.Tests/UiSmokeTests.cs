@@ -609,20 +609,40 @@ public partial class UiSmokeTests
                     lock (errors) errors.Add($"[{where}] колоната „{c.Header}“ е {c.ActualWidth:F0} точки вместо поне {least:F0} и текстът се реже");
             }
             // Номер, дата и сума в колона с постоянна ширина се виждат целите: „31.12.20…“ не е дата.
-            foreach (var cell in Visuals(grid).OfType<DataGridCell>().Where(c => c.Column is DataGridTextColumn { Width.IsAbsolute: true }))
-                foreach (var text in Visuals(cell).OfType<TextBlock>().Where(t => t.Text.Length > 0 && t.TextWrapping == TextWrapping.NoWrap))
+            foreach (var cells in Visuals(grid).OfType<DataGridCell>().Where(c => c.Column is DataGridTextColumn { Width.IsAbsolute: true }).GroupBy(c => (DataGridTextColumn)c.Column))
+            {
+                var blocks = cells.Select(c => Visuals(c).OfType<TextBlock>().FirstOrDefault()).OfType<TextBlock>().Where(t => t.TextWrapping == TextWrapping.NoWrap).ToList();
+                if (blocks.Count == 0) continue;
+                var (look, place) = (blocks[0], cells.First().ActualWidth - cells.First().Padding.Left - cells.First().Padding.Right);
+                foreach (var text in blocks.Select(t => t.Text).Concat(PossibleTexts(cells.Key, cells.First().DataContext)).Where(t => t.Length > 0).Distinct())
                 {
-                    var probe = new TextBlock { Text = text.Text, FontFamily = text.FontFamily, FontSize = text.FontSize, FontWeight = text.FontWeight, FontStyle = text.FontStyle };
+                    var probe = new TextBlock { Text = text, FontFamily = look.FontFamily, FontSize = look.FontSize, FontWeight = look.FontWeight, FontStyle = look.FontStyle };
                     probe.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-                    if (probe.DesiredSize.Width > text.ActualWidth + 1)
-                        lock (errors) errors.Add($"[{where}] „{text.Text}“ в колоната „{cell.Column.Header}“ се реже: {probe.DesiredSize.Width:F0} точки в {text.ActualWidth:F0}");
+                    if (probe.DesiredSize.Width > place + 1)
+                        lock (errors) errors.Add($"[{where}] „{text}“ в колоната „{cells.Key.Header}“ се реже: {probe.DesiredSize.Width:F0} точки в {place:F0}");
                 }
+            }
             // Прегледът на справка е с толкова колони, колкото има самата справка – той се превърта по замисъл.
             if (grid.AutoGenerateColumns) continue;
             var scroll = Visuals(grid).OfType<ScrollViewer>().FirstOrDefault();
             if (fits && scroll?.ScrollableWidth > 1)
                 lock (errors) errors.Add($"[{where}] таблицата не се побира: излиза с {scroll.ScrollableWidth:F0} точки");
         }
+    }
+
+    /// <summary>Какво може да се появи в колоната освен примерните данни: всички видове и състояния и сума от 100 000.</summary>
+    private static IEnumerable<string> PossibleTexts(DataGridTextColumn column, object? item)
+    {
+        if (column.Binding is not System.Windows.Data.Binding { Path.Path: { Length: > 0 } path } binding || item is null) return [];
+        if (path == nameof(Document.DocumentType)) return EnumText.DocumentTypes;
+        if (binding.StringFormat is { } format && (format == "N2" || format.Contains("0.00"))) return [100_000m.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("bg-BG"))];
+        var type = item.GetType();
+        foreach (var part in path.Split('.'))
+            if ((type = type?.GetProperty(part)?.PropertyType) is null) return [];
+        type = Nullable.GetUnderlyingType(type!) ?? type!;
+        return type.IsEnum && binding.Converter is { } converter
+            ? Enum.GetValues(type).Cast<object>().Select(v => converter.Convert(v, typeof(string), null, System.Globalization.CultureInfo.CurrentUICulture)?.ToString() ?? "")
+            : [];
     }
 
     private static string Describe(Window w) =>

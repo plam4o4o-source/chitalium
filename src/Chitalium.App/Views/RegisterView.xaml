@@ -108,7 +108,7 @@
                 <DataGridTextColumn Header="Рег. №" Binding="{Binding RegIndex}" Width="165" ElementStyle="{StaticResource CellBold}" />
                 <DataGridTextColumn Header="{Binding Data.CorrespondentLabel, Source={StaticResource Proxy}}" Binding="{Binding Correspondent}" Width="1.1*" ElementStyle="{StaticResource CellText}" />
                 <DataGridTextColumn Header="Относно" Binding="{Binding Subject}" Width="2*" ElementStyle="{StaticResource CellText}" />
-                <DataGridTextColumn Header="Вид" Binding="{Binding DocumentType}" Width="100" ElementStyle="{StaticResource CellText}" />
+                <DataGridTextColumn Header="Вид" Binding="{Binding DocumentType}" Width="136" ElementStyle="{StaticResource CellText}" />
                 <DataGridTextColumn Header="Дело" Binding="{Binding CaseFile.Index}" Width="70" ElementStyle="{StaticResource CellText}" />
                 <DataGridTemplateColumn Header="Срок" Width="95" SortMemberPath="DueDate">
                     <DataGridTemplateColumn.CellTemplate>

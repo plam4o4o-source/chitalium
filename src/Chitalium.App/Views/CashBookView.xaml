@@ -119,14 +119,14 @@
                         <DataGrid ItemsSource="{Binding YearRows}" MaxHeight="260">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Месец" Binding="{Binding Month}" Width="90" ElementStyle="{StaticResource CellBold}" />
-                                <DataGridTextColumn Header="Каса: начало" Binding="{Binding CashOpening, StringFormat=N2}" Width="*" ElementStyle="{StaticResource CellText}" />
-                                <DataGridTextColumn Header="приходи" Binding="{Binding CashIncome, StringFormat=N2}" Width="*" ElementStyle="{StaticResource CellText}" />
-                                <DataGridTextColumn Header="разходи" Binding="{Binding CashExpense, StringFormat=N2}" Width="*" ElementStyle="{StaticResource CellText}" />
-                                <DataGridTextColumn Header="край" Binding="{Binding CashClosing, StringFormat=N2}" Width="*" ElementStyle="{StaticResource CellBold}" />
-                                <DataGridTextColumn Header="Банка: начало" Binding="{Binding BankOpening, StringFormat=N2}" Width="*" ElementStyle="{StaticResource CellText}" />
-                                <DataGridTextColumn Header="приходи" Binding="{Binding BankIncome, StringFormat=N2}" Width="*" ElementStyle="{StaticResource CellText}" />
-                                <DataGridTextColumn Header="разходи" Binding="{Binding BankExpense, StringFormat=N2}" Width="*" ElementStyle="{StaticResource CellText}" />
-                                <DataGridTextColumn Header="край" Binding="{Binding BankClosing, StringFormat=N2}" Width="*" ElementStyle="{StaticResource CellBold}" />
+                                <DataGridTextColumn Header="Каса: начало" Binding="{Binding CashOpening, StringFormat=N2}" Width="*" MinWidth="78" ElementStyle="{StaticResource CellText}" />
+                                <DataGridTextColumn Header="приходи" Binding="{Binding CashIncome, StringFormat=N2}" Width="*" MinWidth="78" ElementStyle="{StaticResource CellText}" />
+                                <DataGridTextColumn Header="разходи" Binding="{Binding CashExpense, StringFormat=N2}" Width="*" MinWidth="78" ElementStyle="{StaticResource CellText}" />
+                                <DataGridTextColumn Header="край" Binding="{Binding CashClosing, StringFormat=N2}" Width="*" MinWidth="78" ElementStyle="{StaticResource CellBold}" />
+                                <DataGridTextColumn Header="Банка: начало" Binding="{Binding BankOpening, StringFormat=N2}" Width="*" MinWidth="78" ElementStyle="{StaticResource CellText}" />
+                                <DataGridTextColumn Header="приходи" Binding="{Binding BankIncome, StringFormat=N2}" Width="*" MinWidth="78" ElementStyle="{StaticResource CellText}" />
+                                <DataGridTextColumn Header="разходи" Binding="{Binding BankExpense, StringFormat=N2}" Width="*" MinWidth="78" ElementStyle="{StaticResource CellText}" />
+                                <DataGridTextColumn Header="край" Binding="{Binding BankClosing, StringFormat=N2}" Width="*" MinWidth="78" ElementStyle="{StaticResource CellBold}" />
                             </DataGrid.Columns>
                         </DataGrid>
                         <DataGrid Grid.Column="2" ItemsSource="{Binding YearCategories}" MaxHeight="260">
@@ -183,9 +183,9 @@
 
         <Grid Grid.Row="4">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="3*" />
+                <ColumnDefinition Width="5*" />
                 <ColumnDefinition Width="16" />
-                <ColumnDefinition Width="2*" MinWidth="360" />
+                <ColumnDefinition Width="3*" MinWidth="360" />
             </Grid.ColumnDefinitions>
             <DockPanel>
                 <TextBox DockPanel.Dock="Top" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" ui:Ui.Placeholder="Търсене в месеца по основание, документ, вид…"
@@ -197,8 +197,8 @@
                         <DataGridTextColumn Header="Документ" Binding="{Binding DocumentNumber}" Width="86" ElementStyle="{StaticResource CellText}" />
                         <DataGridTextColumn Header="Основание" Binding="{Binding Description}" Width="2*" ElementStyle="{StaticResource CellText}" />
                         <DataGridTextColumn Header="Вид" Binding="{Binding Category}" Width="*" ElementStyle="{StaticResource CellText}" />
-                        <DataGridTextColumn Header="Приход" Binding="{Binding Income, StringFormat='#,##0.00;-#,##0.00;#'}" Width="70" ElementStyle="{StaticResource CellText}" />
-                        <DataGridTextColumn Header="Разход" Binding="{Binding Expense, StringFormat='#,##0.00;-#,##0.00;#'}" Width="70" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Приход" Binding="{Binding Income, StringFormat='#,##0.00;-#,##0.00;#'}" Width="80" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Разход" Binding="{Binding Expense, StringFormat='#,##0.00;-#,##0.00;#'}" Width="80" ElementStyle="{StaticResource CellText}" />
                         <DataGridTextColumn Header="Наличност" Binding="{Binding Balance, StringFormat=N2}" Width="84" ElementStyle="{StaticResource CellBold}" />
                     </DataGrid.Columns>
                 </DataGrid>
