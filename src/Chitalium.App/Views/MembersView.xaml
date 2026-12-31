@@ -229,7 +229,7 @@
                                 </Border>
                                 <TextBlock Text="Няма отбелязан платен членски внос." Style="{StaticResource Muted}"
                                            Visibility="{Binding Payments.Count, Converter={StaticResource InvBoolToVis}}" />
-                                <ItemsControl ItemsSource="{Binding Payments}">
+                                <ItemsControl ItemsSource="{Binding Payments}" AutomationProperties.Name="Платен членски внос">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate DataType="{x:Type core:DuesPayment}">
                                             <Grid Margin="0,3">

@@ -468,7 +468,8 @@ public partial class UiSmokeTests
         var seen = new HashSet<string>();
         void Walk(AutomationPeer peer, string parent, int depth)
         {
-            if (depth > 40 || seen.Count > 25) return;
+            if (depth > 40 || seen.Count > 60 || peer is UIElementAutomationPeer { Owner: { IsVisible: false } }) return;
+            peer.ResetChildrenCache(); // без това децата са от предишния екран
             var type = peer.GetAutomationControlType();
             var name = peer.GetName() ?? "";
             if (type is AutomationControlType.Edit or AutomationControlType.ComboBox or AutomationControlType.Button or AutomationControlType.CheckBox
@@ -485,7 +486,8 @@ public partial class UiSmokeTests
             }
             foreach (var child in peer.GetChildren() ?? []) Walk(child, string.IsNullOrWhiteSpace(name) ? type == AutomationControlType.ScrollBar ? "ScrollBar" : parent : name, depth + 1);
         }
-        Walk(UIElementAutomationPeer.CreatePeerForElement(window), "", 0);
+        try { Walk(UIElementAutomationPeer.CreatePeerForElement(window), "", 0); }
+        catch (Exception ex) { seen.Add($"[{where}] екранен четец: {ex.GetType().Name} {ex.StackTrace?.Split('\n')[0].Trim()}"); } // останалите екрани също се проверяват
         lock (errors) errors.AddRange(seen);
     }
 

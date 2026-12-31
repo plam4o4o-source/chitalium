@@ -104,7 +104,7 @@
                                 <Button ui:Ui.Icon="&#xE7A7;" Content="Върни от архива" Command="{Binding RestoreCommand}"
                                         Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" />
                             </ui:GapWrapPanel>
-                            <ItemsControl ItemsSource="{Binding Attachments}">
+                            <ItemsControl ItemsSource="{Binding Attachments}" AutomationProperties.Name="Файлове">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type core:Attachment}">
                                         <Button Style="{StaticResource Btn.Link}" ui:Ui.Icon="&#xE8A5;" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"

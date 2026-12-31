@@ -53,7 +53,7 @@
                 <Expander.Header>
                     <TextBlock Text="{Binding UnpaidText}" Foreground="{DynamicResource Brush.DangerText}" FontWeight="SemiBold" />
                 </Expander.Header>
-                <ItemsControl ItemsSource="{Binding Unpaid}" Margin="24,6,0,0">
+                <ItemsControl ItemsSource="{Binding Unpaid}" AutomationProperties.Name="Неплатени наеми" Margin="24,6,0,0">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Button Style="{StaticResource Btn.Link}" HorizontalAlignment="Left"

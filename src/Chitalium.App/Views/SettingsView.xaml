@@ -164,7 +164,7 @@
                             <TextBlock Text="Проверяващи" Style="{StaticResource Label}" FontWeight="SemiBold" />
                             <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
                                        Text="Служители, които проверяват QR кода на членската карта с приложението – и без интернет. Виждат име, членски №, статус и платения внос. Всеки получава собствен код; при напускане го премахнете." />
-                            <ItemsControl ItemsSource="{Binding Verifiers}" Margin="0,0,0,8">
+                            <ItemsControl ItemsSource="{Binding Verifiers}" AutomationProperties.Name="Проверяващи служители" Margin="0,0,0,8">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Grid Margin="0,2">

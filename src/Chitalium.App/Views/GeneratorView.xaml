@@ -111,7 +111,7 @@
                                 <TextBlock Text="Получател от контактния регистър (по избор)" Style="{StaticResource Label}" />
                                 <ComboBox ItemsSource="{Binding ContactOptions}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedContact}" IsEditable="False" />
                             </StackPanel>
-                            <ItemsControl ItemsSource="{Binding Fields}">
+                            <ItemsControl ItemsSource="{Binding Fields}" AutomationProperties.Name="Полета на шаблона">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type vm:TemplateFieldValue}">
                                         <StackPanel>
@@ -165,7 +165,7 @@
                     </Grid>
                     <TextBlock DockPanel.Dock="Top" Text="Все още няма генерирани документи." Style="{StaticResource Muted}" Margin="4,0"
                                Visibility="{Binding RecentFiles.Count, Converter={StaticResource InvBoolToVis}}" />
-                    <ItemsControl ItemsSource="{Binding RecentFiles}">
+                    <ItemsControl ItemsSource="{Binding RecentFiles}" AutomationProperties.Name="Последно създадени файлове">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Button Style="{StaticResource Btn.Link}" ui:Ui.Icon="&#xE8A5;" Command="{Binding Data.OpenRecentCommand, Source={StaticResource Proxy}}" CommandParameter="{Binding}"

@@ -162,7 +162,7 @@
                             <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,6"
                                        Visibility="{Binding IsNew, Converter={StaticResource InvBoolToVis}}"
                                        Text="При въвеждане на приход или разход в касовата книга изберете проекта – тук се събират за отчета." />
-                            <ItemsControl ItemsSource="{Binding ProjectEntries}">
+                            <ItemsControl ItemsSource="{Binding ProjectEntries}" AutomationProperties.Name="Касови записи по проекта">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type core:CashEntry}">
                                         <Button Style="{StaticResource Btn.Link}" Command="{Binding DataContext.OpenEntryCommand, ElementName=Root}" CommandParameter="{Binding}"

@@ -47,7 +47,7 @@
             </Border>
 
             <!-- Статистически карти -->
-            <ItemsControl ItemsSource="{Binding Cards}" Margin="-8,0,-8,10" Visibility="{Binding ShowStats, Converter={StaticResource BoolToVis}}">
+            <ItemsControl ItemsSource="{Binding Cards}" AutomationProperties.Name="Показатели" Margin="-8,0,-8,10" Visibility="{Binding ShowStats, Converter={StaticResource BoolToVis}}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <UniformGrid Rows="1" />
@@ -129,7 +129,7 @@
                                     <TextBlock Text="Изходящи" Style="{StaticResource Muted}" Margin="6,0,0,0" />
                                 </StackPanel>
                             </Grid>
-                            <ItemsControl ItemsSource="{Binding Chart}" Height="200" Margin="0,8,0,0">
+                            <ItemsControl ItemsSource="{Binding Chart}" AutomationProperties.Name="Документи по месеци" Height="200" Margin="0,8,0,0">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <UniformGrid Rows="1" />
@@ -191,7 +191,7 @@
                             <TextBlock Text="Последно регистрирани документи" Style="{StaticResource H2}" />
                             <TextBlock Text="Все още няма регистрирани документи." Style="{StaticResource Muted}"
                                        Visibility="{Binding Recent.Count, Converter={StaticResource InvBoolToVis}}" />
-                            <ItemsControl ItemsSource="{Binding Recent}">
+                            <ItemsControl ItemsSource="{Binding Recent}" AutomationProperties.Name="Последни документи">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type core:Document}">
                                         <Button Style="{StaticResource Btn.Ghost}" Margin="0,1" Padding="8,7" HorizontalContentAlignment="Stretch" HorizontalAlignment="Stretch"
@@ -226,7 +226,7 @@
                             <TextBlock Text="Предстоящи срокове" Style="{StaticResource H2}" />
                             <TextBlock Text="Няма срокове през следващите 14 дни." Style="{StaticResource Muted}"
                                        Visibility="{Binding Deadlines.Count, Converter={StaticResource InvBoolToVis}}" />
-                            <ItemsControl ItemsSource="{Binding Deadlines}">
+                            <ItemsControl ItemsSource="{Binding Deadlines}" AutomationProperties.Name="Срокове">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type svc:DeadlineItem}">
                                         <Button Style="{StaticResource Btn.Ghost}" Margin="0,1" Padding="6" HorizontalContentAlignment="Stretch" HorizontalAlignment="Stretch"

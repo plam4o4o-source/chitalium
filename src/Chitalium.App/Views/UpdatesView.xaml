@@ -101,7 +101,7 @@
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Top" Text="История на обновяванията" Style="{StaticResource H2}" Margin="0,0,0,10" />
                         <TextBlock DockPanel.Dock="Top" Text="Все още няма записи." Style="{StaticResource Muted}" Visibility="{Binding History.Count, Converter={StaticResource InvBoolToVis}}" />
-                        <ItemsControl ItemsSource="{Binding History}">
+                        <ItemsControl ItemsSource="{Binding History}" AutomationProperties.Name="История на обновяванията">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Grid Margin="0,0,0,12">

@@ -245,7 +245,7 @@
                                             Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" />
                                 </Grid>
                                 <TextBlock Text="Няма въведени решения." Style="{StaticResource Muted}" Visibility="{Binding Decisions.Count, Converter={StaticResource InvBoolToVis}}" />
-                                <ItemsControl ItemsSource="{Binding Decisions}">
+                                <ItemsControl ItemsSource="{Binding Decisions}" AutomationProperties.Name="Решения">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate DataType="{x:Type core:MeetingDecision}">
                                             <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,4">

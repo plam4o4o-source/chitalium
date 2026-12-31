@@ -64,10 +64,10 @@
                 <TextBlock Text="Бланка на документите" Style="{StaticResource H2}" FontSize="18" Margin="0,8,0,4" />
                 <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12"
                            Text="Писмата, поканите и протоколите се създават върху бланката – с наименованието, адреса и номера на документа." />
-                <RadioButton IsChecked="{Binding LetterheadFromOrg}" Margin="0,0,0,8">
+                <RadioButton AutomationProperties.Name="Създай бланка от данните на читалището" IsChecked="{Binding LetterheadFromOrg}" Margin="0,0,0,8">
                     <TextBlock TextWrapping="Wrap"><Run Text="Създай бланка от данните на читалището" FontWeight="SemiBold" /><LineBreak /><Run Text="Препоръчително. По-късно може да добавите лого в Word." Foreground="{DynamicResource Brush.TextSecondary}" /></TextBlock>
                 </RadioButton>
-                <RadioButton IsChecked="{Binding LetterheadFromFile}" Margin="0,0,0,8">
+                <RadioButton AutomationProperties.Name="Имам бланка в Word" IsChecked="{Binding LetterheadFromFile}" Margin="0,0,0,8">
                     <StackPanel>
                         <TextBlock Text="Имам бланка в Word (.docx)" FontWeight="SemiBold" />
                         <StackPanel Orientation="Horizontal" Margin="0,4,0,0">

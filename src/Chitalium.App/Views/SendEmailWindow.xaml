@@ -22,7 +22,7 @@
             <TextBlock Text="Текст на писмото" Style="{StaticResource Label}" />
             <TextBox x:Name="BodyBox" AcceptsReturn="True" TextWrapping="Wrap" Height="130" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" />
             <TextBlock Text="Прикачени файлове" Style="{StaticResource Label}" />
-            <ItemsControl x:Name="FilesList" Margin="0,0,0,10">
+            <ItemsControl x:Name="FilesList" AutomationProperties.Name="Прикачени файлове" Margin="0,0,0,10">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:MailFileChoice}">
                         <CheckBox IsChecked="{Binding Selected}" Content="{Binding Name}" Margin="0,2" />

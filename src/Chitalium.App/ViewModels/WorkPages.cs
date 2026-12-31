@@ -13,8 +13,9 @@ namespace Chitalium.App.ViewModels;
 
 // ---------------------------------------------------------------- Генериране на документи
 
-public partial class TemplateFieldValue(TemplateField field) : ObservableObject
+public partial class TemplateFieldValue(TemplateField field) : ObservableObject, IReadAloud
 {
+    public string ReadAs => Field.Label;
     public TemplateField Field { get; } = field;
     [ObservableProperty] private string _value = field.Default;
 }
@@ -456,8 +457,10 @@ public partial class ArchiveViewModel(IShell shell, ILogger<ArchiveViewModel> lo
 
 // ---------------------------------------------------------------- Срокове и напомняния
 
-public partial class CalendarDay(DateTime date, bool inMonth, bool isToday, int count, bool hasOverdue) : ObservableObject
+public partial class CalendarDay(DateTime date, bool inMonth, bool isToday, int count, bool hasOverdue) : ObservableObject, IReadAloud
 {
+    public string ReadAs => Date.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("bg-BG")) + (IsToday ? ", днес" : "")
+        + (Count == 0 ? "" : Count == 1 ? ", 1 срок" : $", {Count} срока") + (HasOverdue ? ", има просрочени" : "");
     public DateTime Date { get; } = date;
     public int Day => Date.Day;
     public bool InMonth { get; } = inMonth;

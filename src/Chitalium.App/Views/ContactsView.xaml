@@ -130,7 +130,7 @@
                             <Button Style="{StaticResource Btn.Link}" ui:Ui.Icon="&#xE715;" Content="Изпрати имейл" Command="{Binding SendEmailCommand}" HorizontalAlignment="Left"
                                     Visibility="{Binding Editing.Email, Converter={StaticResource BoolToVis}}" />
                             <TextBlock Text="Кореспонденция с контакта" Style="{StaticResource H2}" Margin="0,14,0,8" Visibility="{Binding ContactDocuments.Count, Converter={StaticResource BoolToVis}}" />
-                            <ItemsControl ItemsSource="{Binding ContactDocuments}">
+                            <ItemsControl ItemsSource="{Binding ContactDocuments}" AutomationProperties.Name="Документи на контакта">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type core:Document}">
                                         <Button Style="{StaticResource Btn.Link}" Command="{Binding Data.OpenDocumentCommand, Source={StaticResource Proxy}}" CommandParameter="{Binding}">

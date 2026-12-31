@@ -75,7 +75,7 @@
                 </StackPanel>
 
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <ItemsControl ItemsSource="{Binding NavItems}">
+                    <ItemsControl ItemsSource="{Binding NavItems}" AutomationProperties.Name="Раздели">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:NavItem}">
                                 <StackPanel>
@@ -158,7 +158,7 @@
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Style="{StaticResource Btn.Icon}" Command="{Binding ToggleThemeCommand}" ToolTip="Светла / тъмна тема" Margin="0,0,6,0"
                                 ui:Ui.Icon="{Binding ThemeIcon}" />
-                        <ToggleButton x:Name="UserButton" IsChecked="{Binding IsUserMenuOpen}" Cursor="Hand" FocusVisualStyle="{x:Null}">
+                        <ToggleButton x:Name="UserButton" AutomationProperties.Name="{Binding UserName, StringFormat='Потребител {0}'}" IsChecked="{Binding IsUserMenuOpen}" Cursor="Hand" FocusVisualStyle="{x:Null}">
                             <ToggleButton.Template>
                                 <ControlTemplate TargetType="ToggleButton">
                                     <Border x:Name="Bd" CornerRadius="10" Padding="6,4,10,4" Background="Transparent">
@@ -176,6 +176,9 @@
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
                                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.Hover}" />
+                                        </Trigger>
+                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -226,7 +229,7 @@
             </Border>
 
             <!-- Известия -->
-            <ItemsControl Grid.Row="1" ItemsSource="{Binding Toasts.Items}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,20" Width="360">
+            <ItemsControl Grid.Row="1" ItemsSource="{Binding Toasts.Items}" AutomationProperties.Name="Известия" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,20" Width="360">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type ui:Toast}">
                         <Border Margin="0,8,0,0" RenderTransformOrigin="0.5,1" MouseEnter="OnToastEnter" MouseLeave="OnToastLeave">

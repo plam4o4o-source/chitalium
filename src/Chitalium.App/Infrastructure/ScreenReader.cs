@@ -34,7 +34,10 @@ public static class ScreenReader
         if (el is ButtonBase { Content: string { Length: > 0 } }) return; // надписът вече е името
         if (string.IsNullOrWhiteSpace(AutomationProperties.GetName(el)) && AutomationProperties.GetLabeledBy(el) is null)
         {
-            if (el is not ButtonBase && FindLabel(el) is { } label) AutomationProperties.SetLabeledBy(el, label);
+            if (el is ButtonBase { Content: TextBlock caption }) AutomationProperties.SetLabeledBy(el, caption); // следи и променящ се надпис
+            else if (el is ButtonBase { ToolTip: null, CommandParameter: { } item } && ReferenceEquals(item, el.DataContext))
+                BindingOperations.SetBinding(el, AutomationProperties.NameProperty, new Binding { Converter = new RowNameConverter() }); // бутонът е целият ред
+            else if (el is not ButtonBase && FindLabel(el) is { } label) AutomationProperties.SetLabeledBy(el, label);
             else if (Fallback(el) is { Length: > 0 } text) AutomationProperties.SetName(el, text);
         }
         // При дата и списък с писане фокусът е във вътрешното поле – и то трябва да се чете със същото име.
@@ -109,13 +112,19 @@ public static class ScreenReader
             AutomationNotificationKind.Other, AutomationNotificationProcessing.ImportantAll, text, "chitalium");
 }
 
+/// <summary>Елемент, чието съдържание не личи от едно поле (карта с число, стълб от графика, ден от календара).</summary>
+public interface IReadAloud
+{
+    string ReadAs { get; }
+}
+
 /// <summary>Името на ред от таблица или списък: без него четецът казва името на класа („Chitalium.Core.Document“).</summary>
 public sealed class RowNameConverter : IValueConverter
 {
     private static readonly string[] Names =
     [
-        "RegIndex", "ProtocolNumber", "InventoryNumber", "DocumentNumber", "Number", "Title", "Subject", "Name", "FullName", "FileName", "Text", "Description",
-        "Action", "Correspondent", "Recipient", "Donor", "Date", "DueDate", "Timestamp", "CreatedAt", "Amount", "Version", "UserName"
+        "RegIndex", "ProtocolNumber", "InventoryNumber", "DocumentNumber", "Number", "Title", "Subject", "Name", "FullName", "FileName", "Text", "Label", "Description",
+        "HallName", "TimeText", "Organizer", "FromVersion", "ToVersion", "Action", "Correspondent", "Recipient", "Donor", "Date", "DueDate", "Timestamp", "CreatedAt", "Year", "PaidOn", "Amount", "Version", "UserName"
     ];
 
     private static readonly ConcurrentDictionary<Type, PropertyInfo[]> Properties = new();
@@ -125,6 +134,7 @@ public sealed class RowNameConverter : IValueConverter
         if (item is null or DependencyObject) return "";
         if (item is string s) return s;
         if (item is Enum) return (string)new EnumTextConverter().Convert(item, typeof(string), null, CultureInfo.CurrentCulture);
+        if (item is IReadAloud r) return r.ReadAs;
         var bg = CultureInfo.GetCultureInfo("bg-BG");
         var parts = Properties.GetOrAdd(item.GetType(), t => Names.Select(n => t.GetProperty(n)).OfType<PropertyInfo>().ToArray())
             .Select(p => p.GetValue(item) switch

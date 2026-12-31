@@ -39,13 +39,13 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <ItemsControl ItemsSource="{Binding Sections}">
+                <ItemsControl ItemsSource="{Binding Sections}" AutomationProperties.Name="Раздели на отчета">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Border Style="{StaticResource Card}" Padding="18,12" Margin="0,0,8,12">
                                 <StackPanel>
                                     <TextBlock Text="{Binding Title}" Style="{StaticResource H2}" FontSize="15" Margin="0,0,0,6" />
-                                    <ItemsControl ItemsSource="{Binding Rows}">
+                                    <ItemsControl ItemsSource="{Binding Rows}" AutomationProperties.Name="Показатели">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <Grid Margin="0,3">
@@ -79,7 +79,7 @@
                         <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Text="Цели числа. Оставете празно, ако не знаете стойността." Margin="0,0,0,6" />
                     </StackPanel>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <ItemsControl ItemsSource="{Binding ManualValues}">
+                        <ItemsControl ItemsSource="{Binding ManualValues}" AutomationProperties.Name="Данни за попълване">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <StackPanel>

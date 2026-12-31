@@ -9,10 +9,14 @@ using Microsoft.Extensions.Logging;
 
 namespace Chitalium.App.ViewModels;
 
-public record StatCard(string Title, int Value, string Icon, string Tone, string? Hint, Func<Task> Open);
-
-public record ChartBar(string Label, int Incoming, int Outgoing, int Max)
+public record StatCard(string Title, int Value, string Icon, string Tone, string? Hint, Func<Task> Open) : IReadAloud
 {
+    public string ReadAs => $"{Title}: {Value}" + (string.IsNullOrEmpty(Hint) ? "" : $", {Hint}");
+}
+
+public record ChartBar(string Label, int Incoming, int Outgoing, int Max) : IReadAloud
+{
+    public string ReadAs => $"{Label}: {Incoming} входящи, {Outgoing} изходящи";
     public string IncomingTip => $"{Label}: {Incoming} входящи";
     public string OutgoingTip => $"{Label}: {Outgoing} изходящи";
 }

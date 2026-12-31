@@ -167,6 +167,17 @@
         </ControlTemplate.Triggers>
     </ControlTemplate>
 
+    <!-- Редовете в обикновените списъци също имат име за екранния четец. -->
+    <Style TargetType="ItemsControl">
+        <Setter Property="ItemContainerStyle">
+            <Setter.Value>
+                <Style TargetType="ContentPresenter">
+                    <Setter Property="AutomationProperties.Name" Value="{Binding Converter={StaticResource RowName}}" />
+                </Style>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style TargetType="Button">
         <Setter Property="ui:ScreenReader.AutoName" Value="True" />
         <Setter Property="Template" Value="{StaticResource ButtonTemplate}" />
@@ -221,6 +232,7 @@
 
     <!-- Бутоните за филтриране (чипове) -->
     <Style x:Key="Chip" TargetType="RadioButton">
+        <Setter Property="ui:ScreenReader.AutoName" Value="True" />
         <Setter Property="Template" Value="{StaticResource ButtonTemplate}" />
         <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Brush.InputBorder}" />
