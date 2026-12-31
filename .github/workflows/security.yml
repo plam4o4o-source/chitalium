@@ -51,5 +51,14 @@ jobs:
           languages: ${{ matrix.language }}
           build-mode: none
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        id: analyze
         with:
           category: /language:${{ matrix.language }}
+      # „Успешно“ значи само, че анализът е минал. Броят се вижда тук, а подробностите – само в Security → Code scanning.
+      - name: Брой находки
+        env:
+          SARIF: ${{ steps.analyze.outputs.sarif-output }}
+        run: |
+          count=$(jq -s '[.[].runs[].results[]] | length' "$SARIF"/*.sarif)
+          echo "Находки: $count" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$count" -gt 0 ]; then echo "::warning::CodeQL има $count находки – вижте Security → Code scanning."; fi

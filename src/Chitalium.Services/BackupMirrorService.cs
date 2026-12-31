@@ -177,7 +177,7 @@ public class BackupMirrorService(BackupService backups, SettingsService settings
         Directory.CreateDirectory(targetBackups);
         Directory.CreateDirectory(targetFiles);
         var suffix = crypto is null ? "" : EncryptedArchive.Extension;
-        var oldPassword = 0;
+        var staleFiles = 0;
 
         var local = backups.List(); // най-новите първи
         var wanted = local.Where(b => b.Manifest.Reason == BackupReasons.Manual).Concat(local.Where(b => b.Manifest.Reason != BackupReasons.Manual).Take(keep)).ToList();
@@ -226,7 +226,7 @@ public class BackupMirrorService(BackupService backups, SettingsService settings
                 if (rekeyHashes is null || EncryptedArchive.UsesKey(dest, crypto!.Value.Key)) continue;
                 if (!rekeyHashes.TryGetValue(relative.Replace('\\', '/'), out var sha) || !string.Equals(await Hashing.Sha256FileAsync(f, ct), sha, StringComparison.OrdinalIgnoreCase))
                 {
-                    oldPassword++; // местният файл не е надежден – копието със старата парола остава
+                    staleFiles++; // местният файл не е надежден – копието със старата парола остава
                     continue;
                 }
             }
@@ -240,8 +240,8 @@ public class BackupMirrorService(BackupService backups, SettingsService settings
             "Backups – резервни копия на базата данни. Attachments – сканираните и прикачените файлове.\r\n\r\n" +
             "Възстановяване (и на нов компютър): CHITALIUM → Резервни копия → „Възстанови от копие извън компютъра…“ и изберете тази папка.\r\n" +
             (crypto is null ? "" : "\r\nФайловете са криптирани. За възстановяване е нужна паролата, зададена в „Резервни копия“. Без нея данните не могат да бъдат прочетени от никого.\r\n"), ct);
-        if (oldPassword > 0) log.LogWarning("{Count} файла на носителя остават с предишната парола", oldPassword);
-        return new MirrorResult(copied, files, removed, target, oldPassword);
+        if (staleFiles > 0) log.LogWarning("{Count} файла на носителя остават с предишната парола", staleFiles);
+        return new MirrorResult(copied, files, removed, target, staleFiles);
     }
 
     private static bool IsComplete(string dest, long plainSize, bool encrypted) =>
