@@ -8,6 +8,8 @@
     <ApplicationIcon>Assets\chitalium.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <!-- Предварително компилиране при publish: по-бързо първо отваряне срещу около 15 MB по-голям инсталатор. -->
+    <PublishReadyToRun>true</PublishReadyToRun>
   </PropertyGroup>
   <ItemGroup>
     <!-- Main е в Program.cs, за да може Velopack да обработи командите си преди стартиране на WPF. -->
