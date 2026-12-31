@@ -211,7 +211,7 @@ public abstract partial class ViewModelBase(IShell shell, ILogger logger) : Obse
         catch (Exception ex)
         {
             Log.LogError(ex, "Грешка в {View}", GetType().Name);
-            Dialogs.Error(ErrorText.Describe(ex));
+            Dialogs.Error(ErrorMessage.Describe(ex));
         }
         finally
         {
@@ -246,19 +246,6 @@ public abstract partial class ViewModelBase(IShell shell, ILogger logger) : Obse
         if (cancelled) Shell.Toast("Действието е прекъснато.", ToastKind.Info);
         return ok;
     }
-}
-
-public static class ErrorText
-{
-    public static string Describe(Exception ex) => ex switch
-    {
-        FileNotFoundException f => "Файлът не е намерен: " + (f.FileName ?? f.Message),
-        ArchiveDecryptionException or DiskSpaceException or MirrorUnavailableException => ex.Message,
-        UnauthorizedAccessException => "Няма достъп до файла или папката. Проверете дали файлът не е отворен в друга програма.",
-        IOException io => "Грешка при работа с файл: " + io.Message,
-        Microsoft.EntityFrameworkCore.DbUpdateException db => "Грешка при запис в базата данни: " + (db.InnerException?.Message ?? db.Message),
-        _ => ex.Message
-    };
 }
 
 /// <summary>Шифроване на чувствителни настройки с Windows DPAPI (обвързано с потребителския профил).</summary>

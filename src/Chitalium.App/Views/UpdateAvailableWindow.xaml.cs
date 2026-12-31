@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Input;
+using Chitalium.Services;
 using Chitalium.App.Infrastructure;
 using Chitalium.App.ViewModels;
 using Chitalium.Updater;
@@ -122,7 +123,7 @@ public partial class UpdateAvailableWindow : Window
         }
         catch (Exception ex)
         {
-            ShowStatus(ex.Message, true);
+            ShowStatus(ErrorMessage.Describe(ex), true);
         }
     }
 

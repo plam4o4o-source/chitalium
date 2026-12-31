@@ -267,7 +267,7 @@ public partial class GeneratorViewModel(IShell shell, ILogger<GeneratorViewModel
             catch (Exception ex) when (registered is not null)
             {
                 LoadRecent();
-                throw new ValidationException($"Документът е регистриран с № {registered.RegIndex}, но файлът не беше създаден: {ErrorText.Describe(ex)}\n\n" +
+                throw new ValidationException($"Документът е регистриран с № {registered.RegIndex}, но файлът не беше създаден: {ErrorMessage.Describe(ex)}\n\n" +
                                               "Не генерирайте отново (ще се вземе нов номер) – поправете причината и прикачете файла към № " +
                                               $"{registered.RegIndex} от регистъра.");
             }
@@ -282,7 +282,7 @@ public partial class GeneratorViewModel(IShell shell, ILogger<GeneratorViewModel
             catch (Exception ex)
             {
                 throw new ValidationException((registered is null ? "Документът е създаден" : $"Документът е създаден и регистриран с № {registered.RegIndex}") +
-                                              $", но файлът не беше прикачен: {ErrorText.Describe(ex)}\n\nНе генерирайте отново – прикачете файла от папка „Generated“ към № {target!.RegIndex}:\n{file}");
+                                              $", но файлът не беше прикачен: {ErrorMessage.Describe(ex)}\n\nНе генерирайте отново – прикачете файла от папка „Generated“ към № {target!.RegIndex}:\n{file}");
             }
             Shell.Toast(registered is not null
                 ? $"Документът е създаден и регистриран с № {registered.RegIndex}."

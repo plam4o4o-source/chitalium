@@ -114,7 +114,7 @@ public abstract partial class ListEditorViewModel<T>(IShell shell, ILogger logge
         catch (Exception ex)
         {
             Log.LogError(ex, "Грешка при зареждане");
-            Dialogs.Error(ErrorText.Describe(ex));
+            Dialogs.Error(ErrorMessage.Describe(ex));
         }
         finally
         {

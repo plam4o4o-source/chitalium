@@ -632,7 +632,7 @@ public partial class NsiReportViewModel(IShell shell, ILogger<NsiReportViewModel
         catch (Exception ex)
         {
             Log.LogError(ex, "Грешка при изготвяне на отчета към НСИ");
-            Dialogs.Error(ErrorText.Describe(ex));
+            Dialogs.Error(ErrorMessage.Describe(ex));
         }
         finally
         {

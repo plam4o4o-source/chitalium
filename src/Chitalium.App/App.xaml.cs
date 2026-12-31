@@ -143,7 +143,7 @@ public partial class App : Application
             }
             catch (Exception ex)
             {
-                new DialogService().Error(ex.Message, "Преместване на данните");
+                new DialogService().Error(ErrorMessage.Describe(ex), "Преместване на данните");
                 Shutdown(1);
                 return;
             }
@@ -177,7 +177,7 @@ public partial class App : Application
         catch (Exception ex)
         {
             _log.LogCritical(ex, "Програмата не може да стартира");
-            new DialogService().Error("Програмата не може да стартира:\n\n" + ex.Message + "\n\nПодробности има в дневника: " + paths.LogsDir);
+            new DialogService().Error("Програмата не може да стартира:\n\n" + ErrorMessage.Describe(ex) + "\n\nПодробности има в дневника: " + paths.LogsDir);
             Shutdown(1);
         }
     }
@@ -278,7 +278,7 @@ public partial class App : Application
             catch (Exception ex)
             {
                 _log!.LogError(ex, "Автоматичното резервно копие е неуспешно");
-                sp.GetRequiredService<ToastHost>().Show("Автоматичното резервно копие е неуспешно: " + ex.Message, ToastKind.Warning);
+                sp.GetRequiredService<ToastHost>().Show("Автоматичното резервно копие е неуспешно: " + ErrorMessage.Describe(ex), ToastKind.Warning);
             }
 
             // Веднъж месечно: пробно възстановяване на най-новото копие (без да се променят текущите данни).
@@ -290,7 +290,7 @@ public partial class App : Application
             catch (Exception ex)
             {
                 _log!.LogError(ex, "Пробното възстановяване е неуспешно");
-                sp.GetRequiredService<ToastHost>().Show("Пробното възстановяване на резервното копие е неуспешно: " + ex.Message, ToastKind.Warning);
+                sp.GetRequiredService<ToastHost>().Show("Пробното възстановяване на резервното копие е неуспешно: " + ErrorMessage.Describe(ex), ToastKind.Warning);
             }
 
             // Копие извън компютъра: синхронизира се при всяко стартиране (ако носителят е включен).
@@ -577,7 +577,7 @@ public partial class App : Application
     {
         _log?.LogError(e.Exception, "Грешка в интерфейса");
         e.Handled = true;
-        new DialogService().Error("Възникна неочаквана грешка. Работата ви е запазена до последното записване.\n\n" + ErrorText.Describe(e.Exception));
+        new DialogService().Error("Възникна неочаквана грешка. Работата ви е запазена до последното записване.\n\n" + ErrorMessage.Describe(e.Exception));
     }
 
     protected override void OnExit(ExitEventArgs e)

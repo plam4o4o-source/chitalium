@@ -134,7 +134,7 @@ public partial class AccessSetupWindow : Window
         }
         catch (Exception ex)
         {
-            ShowError("Грешка: " + Infrastructure.ErrorText.Describe(ex));
+            ShowError("Грешка: " + ErrorMessage.Describe(ex));
         }
         finally
         {

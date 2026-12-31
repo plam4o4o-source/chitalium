@@ -169,7 +169,7 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
             }
             catch (Exception ex)
             {
-                Dialogs.Error("Копирането е неуспешно: " + ex.Message);
+                Dialogs.Error("Копирането е неуспешно: " + ErrorMessage.Describe(ex));
             }
         }
     }
@@ -840,7 +840,7 @@ public partial class BackupViewModel(IShell shell, ILogger<BackupViewModel> log,
         }
         catch (Exception ex)
         {
-            Dialogs.Error("Файлът не е валидно резервно копие: " + ex.Message);
+            Dialogs.Error("Файлът не е валидно резервно копие: " + ErrorMessage.Describe(ex));
             return;
         }
         finally

@@ -145,7 +145,7 @@ public class BackupMirrorService(BackupService backups, SettingsService settings
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or MirrorUnavailableException)
         {
-            var message = ex is MirrorUnavailableException ? ex.Message : $"Неуспешно копиране в {folder}: {ex.Message}";
+            var message = ex is MirrorUnavailableException ? ex.Message : $"Неуспешно копиране в {folder}: {ErrorMessage.Describe(ex)}";
             await settings.SetAsync(SettingKeys.BackupMirrorError, message);
             log.LogWarning(ex, "Копието извън компютъра не е обновено");
             throw new MirrorUnavailableException(message);

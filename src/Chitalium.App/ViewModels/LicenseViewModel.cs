@@ -96,7 +96,7 @@ public partial class LicenseViewModel(IShell shell, ILogger<LicenseViewModel> lo
         }
         catch (IOException ex)
         {
-            Dialogs.Error("Файлът не може да бъде прочетен: " + ex.Message);
+            Dialogs.Error("Файлът не може да бъде прочетен: " + ErrorMessage.Describe(ex));
             return;
         }
         _ = ActivateAsync();

@@ -53,7 +53,7 @@ public partial class LoginWindow : Window
         }
         catch (Exception ex)
         {
-            ShowError("Грешка при вход: " + ex.Message);
+            ShowError("Грешка при вход: " + ErrorMessage.Describe(ex));
         }
         finally
         {

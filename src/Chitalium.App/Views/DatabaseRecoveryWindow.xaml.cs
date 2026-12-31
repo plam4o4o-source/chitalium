@@ -65,7 +65,7 @@ public partial class DatabaseRecoveryWindow : Window
         }
         catch (Exception ex)
         {
-            BackupText.Text = "Резервните копия не могат да бъдат проверени: " + Infrastructure.ErrorText.Describe(ex);
+            BackupText.Text = "Резервните копия не могат да бъдат проверени: " + ErrorMessage.Describe(ex);
         }
         finally
         {
@@ -102,7 +102,7 @@ public partial class DatabaseRecoveryWindow : Window
         }
         catch (Exception ex)
         {
-            ErrorText.Text = "Възстановяването не успя: " + Infrastructure.ErrorText.Describe(ex);
+            ErrorText.Text = "Възстановяването не успя: " + ErrorMessage.Describe(ex);
             ErrorText.Visibility = Visibility.Visible;
         }
         finally

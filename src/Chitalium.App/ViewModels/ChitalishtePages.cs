@@ -174,7 +174,7 @@ public partial class MembersViewModel(IShell shell, ILogger<MembersViewModel> lo
         }
         catch (Exception ex)
         {
-            Dialogs.Error("Печатът е неуспешен: " + ex.Message);
+            Dialogs.Error("Печатът е неуспешен: " + ErrorMessage.Describe(ex));
         }
     }
 
@@ -212,7 +212,7 @@ public partial class MembersViewModel(IShell shell, ILogger<MembersViewModel> lo
             }
             catch (Exception ex)
             {
-                Dialogs.Error("Печатът е неуспешен: " + ex.Message);
+                Dialogs.Error("Печатът е неуспешен: " + ErrorMessage.Describe(ex));
             }
         }
     }

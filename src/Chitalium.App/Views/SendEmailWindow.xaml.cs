@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Input;
+using Chitalium.Services;
 using Chitalium.Core;
 using Chitalium.Reports;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -65,7 +66,7 @@ public partial class SendEmailWindow : Window
         }
         catch (Exception ex)
         {
-            ErrorText.Text = "Писмото не е изпратено: " + ex.Message;
+            ErrorText.Text = "Писмото не е изпратено: " + ErrorMessage.Describe(ex);
             ErrorText.Visibility = Visibility.Visible;
         }
         finally

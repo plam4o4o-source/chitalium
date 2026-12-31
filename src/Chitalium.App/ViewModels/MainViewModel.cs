@@ -203,7 +203,7 @@ public partial class MainViewModel : ObservableObject, IShell
         catch (Exception ex)
         {
             _log.LogError(ex, "Грешка при отваряне на {View}", viewModel.Name);
-            Dialogs.Error(ErrorText.Describe(ex));
+            Dialogs.Error(ErrorMessage.Describe(ex));
         }
     }
 

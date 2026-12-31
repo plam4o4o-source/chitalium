@@ -45,7 +45,7 @@ public partial class ChangePasswordWindow : Window
         }
         catch (Exception ex)
         {
-            ShowError("Грешка: " + ex.Message);
+            ShowError("Грешка: " + ErrorMessage.Describe(ex));
         }
     }
 

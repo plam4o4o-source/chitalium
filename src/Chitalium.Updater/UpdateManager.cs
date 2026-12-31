@@ -349,6 +349,7 @@ public class UpdateManager(IUpdateBackend backend, SettingsService settings, ISe
     public static bool IsTransient(Exception ex) => ex switch
     {
         UpdateIntegrityException => false,
+        _ when IsDiskFull(ex) => false,
         HttpRequestException h => h.StatusCode is null || (int)h.StatusCode >= 500 || (int)h.StatusCode is 408 or 429,
         SocketException or IOException or TimeoutException => true,
         TaskCanceledException => true, // изтекло време за HTTP заявка
@@ -356,15 +357,18 @@ public class UpdateManager(IUpdateBackend backend, SettingsService settings, ISe
         _ => ex.InnerException is { } inner && IsTransient(inner)
     };
 
+    private static bool IsDiskFull(Exception? ex) => ex is not null && (ErrorMessage.IsDiskFull(ex) || IsDiskFull(ex.InnerException));
+
     private static string Describe(Exception ex) => ex switch
     {
         UpdateIntegrityException => ex.Message,
+        _ when IsDiskFull(ex) => "Няма достатъчно свободно място за новата версия. Освободете място на диска и опитайте отново.",
         HttpRequestException { StatusCode: System.Net.HttpStatusCode.NotFound } =>
             "Не са намерени публикувани версии. Проверете собственика и името на хранилището. Ако хранилището е частно, е нужен токен за достъп.",
         HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden } =>
             "Достъпът до GitHub е отказан. Проверете токена за достъп или опитайте по-късно.",
         _ when IsTransient(ex) => "Няма връзка със сървъра за обновяване. Проверете интернет връзката – програмата ще опита отново по-късно.",
-        _ => ex.Message
+        _ => ErrorMessage.Describe(ex)
     };
 
     private void SetState(UpdateState state)

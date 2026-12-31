@@ -147,7 +147,7 @@ public partial class SetupWizardViewModel(SettingsService settings, LetterheadSe
                 }
                 catch (Exception ex)
                 {
-                    notes.Add($"Папката за копия е запазена, но първото копиране не успя: {ex.Message} Програмата ще опита отново при следващото стартиране.");
+                    notes.Add($"Папката за копия е запазена, но първото копиране не успя: {ErrorMessage.Describe(ex)} Програмата ще опита отново при следващото стартиране.");
                 }
             }
             else notes.Add("Копие извън компютъра не е настроено – препоръчваме да го включите от „Резервни копия“.");
@@ -158,7 +158,7 @@ public partial class SetupWizardViewModel(SettingsService settings, LetterheadSe
         }
         catch (Exception ex) when (ex is ValidationException or AccessDeniedException or IOException or InvalidOperationException)
         {
-            Error = ex.Message;
+            Error = ErrorMessage.Describe(ex);
             return false;
         }
         finally
