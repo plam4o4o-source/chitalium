@@ -40,11 +40,11 @@
       },
       "Serilog.Sinks.File": {
         "type": "Direct",
-        "requested": "[7.0.0, )",
-        "resolved": "7.0.0",
-        "contentHash": "fKL7mXv7qaiNBUC71ssvn/dU0k9t0o45+qm2XgKAlSt19xF+ijjxyA3R6HmCgfKEKwfcfkwWjayuQtRueZFkYw==",
+        "requested": "[8.0.0, )",
+        "resolved": "8.0.0",
+        "contentHash": "qqLAP6BHLoOLsrwC/zsAFu/D60EyCUNyeYKtXkfF1nP6wVcJIlWRrE8hSZhpjeRrHgpL53lB+BSd1iKgITJ6AA==",
         "dependencies": {
-          "Serilog": "4.2.0"
+          "Serilog": "4.4.2"
         }
       },
       "System.Security.Cryptography.ProtectedData": {
@@ -192,8 +192,8 @@
       },
       "Serilog": {
         "type": "Transitive",
-        "resolved": "4.2.0",
-        "contentHash": "gmoWVOvKgbME8TYR+gwMf7osROiWAURterc6Rt2dQyX7wtjZYpqFiA/pY6ztjGQKKV62GGCyOcmtP1UKMHgSmA=="
+        "resolved": "4.4.2",
+        "contentHash": "EHiwlKBDv4JwehMjA9PAFyWVLAuWaxQIwj22mDsBuNC4CQlSWNld7G4b/zI945Im/sgcW+IcBzljCGg8D9kkng=="
       },
       "SixLabors.Fonts": {
         "type": "Transitive",
@@ -233,38 +233,37 @@
       "chitalium.data": {
         "type": "Project",
         "dependencies": {
-          "Chitalium.Core": "[2.5.1, )",
+          "Chitalium.Core": "[2.6.0, )",
           "Microsoft.EntityFrameworkCore.Sqlite": "[10.0.16, )"
         }
       },
       "chitalium.reports": {
         "type": "Project",
         "dependencies": {
-          "Chitalium.Core": "[2.5.1, )",
-          "Chitalium.Data": "[2.5.1, )",
-          "Chitalium.Services": "[2.5.1, )",
+          "Chitalium.Core": "[2.6.0, )",
+          "Chitalium.Data": "[2.6.0, )",
+          "Chitalium.Services": "[2.6.0, )",
           "ClosedXML": "[0.105.0, )",
           "DocumentFormat.OpenXml": "[3.3.0, )",
           "MailKit": "[5.0.0, )",
           "PDFsharp": "[6.2.4, )",
           "PdfPig": "[0.1.16, )",
-          "System.Security.Cryptography.Pkcs": "[10.0.16, )",
           "Tesseract": "[5.2.0, )"
         }
       },
       "chitalium.services": {
         "type": "Project",
         "dependencies": {
-          "Chitalium.Core": "[2.5.1, )",
-          "Chitalium.Data": "[2.5.1, )",
+          "Chitalium.Core": "[2.6.0, )",
+          "Chitalium.Data": "[2.6.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.16, )"
         }
       },
       "chitalium.updater": {
         "type": "Project",
         "dependencies": {
-          "Chitalium.Core": "[2.5.1, )",
-          "Chitalium.Services": "[2.5.1, )",
+          "Chitalium.Core": "[2.6.0, )",
+          "Chitalium.Services": "[2.6.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.16, )",
           "Velopack": "[1.2.161, )"
         }
@@ -339,12 +338,6 @@
           "Microsoft.Extensions.Logging.Abstractions": "8.0.3"
         }
       },
-      "System.Security.Cryptography.Pkcs": {
-        "type": "CentralTransitive",
-        "requested": "[10.0.16, )",
-        "resolved": "10.0.16",
-        "contentHash": "gRnExUQuTqqhqKjmluyrH+oALicoAA+2wXWgT4zEIwOdLkNdcZwnUh4nEjyNh1HjhFEQLDwA2fCibQaNbMPKag=="
-      },
       "Tesseract": {
         "type": "CentralTransitive",
         "requested": "[5.2.0, )",
@@ -357,12 +350,6 @@
         "type": "Transitive",
         "resolved": "2.1.14",
         "contentHash": "h32f78UhMGzr3l2kO8t1+qp7ItqfbmyAFTLjBHqL13/kNeKOR6K6FhOQe/gOzlHnUSFAYNUt3JoVPAEjFRIB9g=="
-      },
-      "System.Security.Cryptography.Pkcs": {
-        "type": "CentralTransitive",
-        "requested": "[10.0.16, )",
-        "resolved": "10.0.16",
-        "contentHash": "gRnExUQuTqqhqKjmluyrH+oALicoAA+2wXWgT4zEIwOdLkNdcZwnUh4nEjyNh1HjhFEQLDwA2fCibQaNbMPKag=="
       }
     }
   }
