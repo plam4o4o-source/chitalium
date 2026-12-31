@@ -25,8 +25,14 @@ public static class SettingKeys
     public const string TextScale = "ui.textScale";
     public const string ReducedMotion = "ui.reducedMotion";
     public const string DuesAmount = "members.duesAmount";
-    /// <summary>"true" – вход с потребител и парола при стартиране; иначе програмата стартира директно като администратор.</summary>
+    /// <summary>"True" – вход с потребител и парола; "False" – изрично избран еднопотребителски режим. Липсва само преди първата подготовка.</summary>
     public const string RequireLogin = "security.requireLogin";
+    /// <summary>Програмата е работила без парола от преди 2.6.0 и администраторът още не е потвърдил това.</summary>
+    public const string LoginChoicePending = "security.loginChoicePending";
+    /// <summary>Минути без работа, след които програмата се заключва (0 = изключено).</summary>
+    public const string AutoLockMinutes = "security.autoLockMinutes";
+    /// <summary>PBKDF2 хеш на кода за възстановяване на достъпа (самият код се показва само веднъж).</summary>
+    public const string RecoveryCode = "security.recoveryCode";
     public const string DashboardWidgets = "ui.dashboard.widgets";
     public const string BackupAuto = "backup.auto";
     public const string BackupIntervalDays = "backup.intervalDays";
@@ -54,9 +60,31 @@ public static class SettingKeys
     public const string UpdatePendingBackup = "update.pendingBackup";
 }
 
-/// <summary>Настройките се пазят в базата данни и се запазват при обновяване на програмата.</summary>
-public class SettingsService(IDbFactory dbFactory)
+/// <summary>
+/// Настройките се пазят в базата данни и се запазват при обновяване на програмата.
+/// <para>
+/// Правата се проверяват тук, а не само в интерфейса: настройките, от които зависят сигурността, данните на
+/// читалището, архивите, пощата и източникът на обновявания, се променят само от администратор. Когато няма вписан
+/// потребител, пише самата програма (подготовка при стартиране, първо стартиране, код за възстановяване).
+/// </para>
+/// </summary>
+public class SettingsService(IDbFactory dbFactory, ICurrentUser currentUser)
 {
+    private static readonly string[] AdminPrefixes = ["security.", "org.", "mail."];
+
+    private static readonly HashSet<string> AdminKeys =
+    [
+        SettingKeys.BackupAuto, SettingKeys.BackupIntervalDays, SettingKeys.BackupKeep, SettingKeys.BackupMirrorDir, SettingKeys.BackupMirrorKeep,
+        SettingKeys.UpdateOwner, SettingKeys.UpdateRepo, SettingKeys.UpdateChannel, SettingKeys.UpdateAutoCheck, SettingKeys.UpdateIntervalHours,
+        SettingKeys.UpdateAutoDownload, SettingKeys.UpdateAutoInstall, SettingKeys.UpdateToken,
+        MemberCardKeys.Enabled, MemberCardKeys.Url, MemberCardKeys.UploadKey, MemberCardKeys.Activation, MemberCardKeys.Iban,
+        MemberCardKeys.Holder, MemberCardKeys.Bank, MemberCardKeys.Reason, MemberCardKeys.Verifiers
+    ];
+
+    /// <summary>Настройка, която само администратор може да променя.</summary>
+    public static bool RequiresAdmin(string key) =>
+        AdminKeys.Contains(key) || AdminPrefixes.Any(p => key.StartsWith(p, StringComparison.Ordinal));
+
     public async Task<string?> GetAsync(string key)
     {
         await using var db = dbFactory.Create();
@@ -76,6 +104,8 @@ public class SettingsService(IDbFactory dbFactory)
 
     public async Task SetAsync(string key, string? value)
     {
+        if (currentUser is { User: not null, IsAdmin: false } && RequiresAdmin(key))
+            throw new AccessDeniedException("Само администратор може да променя тази настройка.");
         await using var db = dbFactory.Create();
         var s = await db.Settings.FirstOrDefaultAsync(x => x.Key == key);
         if (s is null) db.Settings.Add(new Setting { Key = key, Value = value });

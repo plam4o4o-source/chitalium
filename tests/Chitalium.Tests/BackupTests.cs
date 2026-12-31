@@ -121,8 +121,8 @@ public class BackupTests
 
 public class DatabaseUpgradeTests
 {
-    private sealed class FailingInitializer(IDbFactory f, BackupService b, UserService u, CaseFileService c)
-        : DatabaseInitializer(f, b, u, c, NullLogger<DatabaseInitializer>.Instance)
+    private sealed class FailingInitializer(IDbFactory f, BackupService b, UserService u, AccessControlService a, CaseFileService c)
+        : DatabaseInitializer(f, b, u, a, c, NullLogger<DatabaseInitializer>.Instance)
     {
         protected override async Task ApplyMigrationsAsync(ChitaliumDbContext db)
         {
@@ -165,7 +165,7 @@ public class DatabaseUpgradeTests
         await docs.RegisterAsync(env.NewDoc(DocumentDirection.Incoming, "Трябва да оцелее"));
         await MarkMigrationPendingAsync(env);
 
-        var failing = new FailingInitializer(env.Get<IDbFactory>(), env.Get<BackupService>(), env.Get<UserService>(), env.Get<CaseFileService>());
+        var failing = new FailingInitializer(env.Get<IDbFactory>(), env.Get<BackupService>(), env.Get<UserService>(), env.Get<AccessControlService>(), env.Get<CaseFileService>());
         var ex = await Assert.ThrowsAsync<DatabaseUpgradeException>(() => failing.InitializeAsync());
 
         Assert.True(ex.Restored);

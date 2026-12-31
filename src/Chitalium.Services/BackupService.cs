@@ -471,6 +471,36 @@ public class BackupService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser c
         await del.ExecuteNonQueryAsync();
     }
 
+    private static async Task AskAgainIfLoginWasRequiredAsync(string restoredDb, string currentDb)
+    {
+        if (await ReadSettingAsync(currentDb, SettingKeys.RequireLogin) is not { } now || !bool.TryParse(now, out var required) || !required) return;
+        if (await ReadSettingAsync(restoredDb, SettingKeys.RequireLogin) is not { } then || !bool.TryParse(then, out var wasRequired) || wasRequired) return;
+        await using var con = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = restoredDb, Pooling = false }.ToString());
+        await con.OpenAsync();
+        await using var cmd = con.CreateCommand();
+        cmd.CommandText = "INSERT INTO Settings (Key, Value) VALUES ($k, 'True') ON CONFLICT (Key) DO UPDATE SET Value = 'True'";
+        cmd.Parameters.AddWithValue("$k", SettingKeys.LoginChoicePending);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    private static async Task<string?> ReadSettingAsync(string dbFile, string key)
+    {
+        if (!File.Exists(dbFile)) return null;
+        try
+        {
+            await using var con = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = dbFile, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
+            await con.OpenAsync();
+            await using var cmd = con.CreateCommand();
+            cmd.CommandText = "SELECT Value FROM Settings WHERE Key = $k";
+            cmd.Parameters.AddWithValue("$k", key);
+            return await cmd.ExecuteScalarAsync() as string;
+        }
+        catch (SqliteException)
+        {
+            return null; // нова, празна или повредена база
+        }
+    }
+
     /// <summary>Разархивира файл през временен, така че прекъсване да не остави наполовина записан.</summary>
     private static void ExtractAtomic(ZipArchiveEntry e, string target)
     {
@@ -519,6 +549,8 @@ public class BackupService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser c
             await WriteLocalSettingsAsync(tempDb, local);
             // Съгласие, оттеглено след копието, не се връща – иначе данните на члена пак биха заминали към сайта.
             await RemoveConsentsAsync(tempDb, await ReadWithdrawnConsentsAsync(dbFactory.DatabaseFile, manifest.CreatedAt));
+            // Ако тук входът е с парола, а в копието – без, администраторът се пита отново: защитата не отпада незабелязано.
+            await AskAgainIfLoginWasRequiredAsync(tempDb, dbFactory.DatabaseFile);
 
             if (manifest.IncludesAttachments)
             {
@@ -794,8 +826,8 @@ public class DatabaseUpgradeException(string message, bool restored, Exception i
 /// Подготвя базата при стартиране: при чакащи миграции (след обновяване на програмата) първо прави
 /// резервно копие, изпълнява миграциите, проверява целостта и при проблем възстановява от копието.
 /// </summary>
-public class DatabaseInitializer(IDbFactory dbFactory, BackupService backups, UserService users, CaseFileService caseFiles,
-    ILogger<DatabaseInitializer> log)
+public class DatabaseInitializer(IDbFactory dbFactory, BackupService backups, UserService users, AccessControlService access,
+    CaseFileService caseFiles, ILogger<DatabaseInitializer> log)
 {
     public async Task<DatabaseInitResult> InitializeAsync()
     {
@@ -844,6 +876,7 @@ public class DatabaseInitializer(IDbFactory dbFactory, BackupService backups, Us
         }
 
         await users.EnsureDefaultAdminAsync();
+        await access.EnsureInitializedAsync();
         await caseFiles.SeedDefaultsAsync();
         return new DatabaseInitResult(!exists, migrated, backup?.FilePath);
     }

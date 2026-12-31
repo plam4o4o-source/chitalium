@@ -40,21 +40,21 @@ public class UserAndSecurityTests
     {
         using var env = new TestEnvironment();
         var users = env.Get<UserService>();
-        var clerk = await users.SaveAsync(new User { UserName = "Maria", FullName = "Мария", Role = UserRole.Clerk }, "Parola123");
+        var clerk = await users.SaveAsync(new User { UserName = "Maria", FullName = "Мария", Role = UserRole.Clerk }, "Planina-77");
         Assert.Equal("maria", clerk.UserName);
         Assert.True(clerk.MustChangePassword);
-        await Assert.ThrowsAsync<ValidationException>(() => users.SaveAsync(new User { UserName = "maria", FullName = "Друга" }, "Parola123"));
+        await Assert.ThrowsAsync<ValidationException>(() => users.SaveAsync(new User { UserName = "maria", FullName = "Друга" }, "Planina-77"));
         await Assert.ThrowsAsync<ValidationException>(() => users.SaveAsync(new User { UserName = "ivan", FullName = "Иван" }, "short"));
 
         var admin = (await users.GetAllAsync()).First(u => u.UserName == "admin");
         admin.Role = UserRole.Clerk;
         await Assert.ThrowsAsync<ValidationException>(() => users.SaveAsync(admin, null));
 
-        await users.ChangePasswordAsync(clerk.Id, "Parola123", "NovaParola456");
+        await users.ChangePasswordAsync(clerk.Id, "Planina-77", "NovaParola456");
         Assert.NotNull((await users.LoginAsync("maria", "NovaParola456")).User);
 
         env.LoginAs(UserRole.Clerk);
-        await Assert.ThrowsAsync<AccessDeniedException>(() => users.SaveAsync(new User { UserName = "x12", FullName = "X" }, "Parola123"));
+        await Assert.ThrowsAsync<AccessDeniedException>(() => users.SaveAsync(new User { UserName = "x12", FullName = "X" }, "Planina-77"));
     }
 
     [Fact]
@@ -84,7 +84,8 @@ public class AutoLoginTests
     {
         using var env = new TestEnvironment();
         var users = env.Get<UserService>();
-        await users.SaveAsync(new User { UserName = "maria", FullName = "Мария", Role = UserRole.Clerk }, "Parola123");
+        await users.SaveAsync(new User { UserName = "maria", FullName = "Мария", Role = UserRole.Clerk }, "Planina-77");
+        await env.Get<AccessControlService>().EnableSingleUserAsync();
 
         var user = await users.AutoLoginAsync();
         Assert.NotNull(user);
@@ -94,13 +95,11 @@ public class AutoLoginTests
     }
 
     [Fact]
-    public async Task RequireLogin_IsOffByDefault_AndCanBeEnabled()
+    public async Task RequireLogin_IsOnByDefault_AndBlocksAutoLogin()
     {
         using var env = new TestEnvironment();
-        var settings = env.Get<SettingsService>();
-        Assert.False(await settings.GetBoolAsync(SettingKeys.RequireLogin, false));
-        await settings.SetAsync(SettingKeys.RequireLogin, true);
-        Assert.True(await settings.GetBoolAsync(SettingKeys.RequireLogin, false));
+        Assert.True(await env.Get<SettingsService>().GetBoolAsync(SettingKeys.RequireLogin, false));
+        Assert.Null(await env.Get<UserService>().AutoLoginAsync());
     }
 }
 

@@ -66,27 +66,11 @@ public static class MemberCardCrypto
     public static string HashPin(string pin, int iterations = PinIterations)
     {
         if (pin.Length != 6 || !pin.All(char.IsAsciiDigit)) throw new ArgumentException("ПИН-ът трябва да е 6 цифри.", nameof(pin));
-        var salt = RandomNumberGenerator.GetBytes(16);
-        var hash = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(pin), salt, iterations, HashAlgorithmName.SHA256, 32);
-        return $"pbkdf2-sha256${iterations.ToString(CultureInfo.InvariantCulture)}${Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}";
+        return Pbkdf2Hash.Create(pin, iterations);
     }
 
-    public static bool VerifyPin(string pin, string stored)
-    {
-        var parts = (stored ?? "").Split('$');
-        if (parts.Length != 4 || parts[0] != "pbkdf2-sha256" || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var iter)) return false;
-        try
-        {
-            var salt = Convert.FromBase64String(parts[2]);
-            var expected = Convert.FromBase64String(parts[3]);
-            var got = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(pin ?? ""), salt, iter, HashAlgorithmName.SHA256, expected.Length);
-            return CryptographicOperations.FixedTimeEquals(got, expected);
-        }
-        catch (FormatException)
-        {
-            return false;
-        }
-    }
+    public static bool VerifyPin(string pin, string stored) =>
+        Pbkdf2Hash.Check(pin ?? "", stored, PinIterations) is HashCheck.Match or HashCheck.MatchOutdated;
 
     /// <summary>
     /// Код за активация: base64url(JSON {org, feature:"members", exp:"гггг-мм-дд"}) + "." + base64url(подпис ECDSA P-256/SHA-256, IEEE P1363).

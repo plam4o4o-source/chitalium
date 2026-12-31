@@ -65,7 +65,7 @@ public sealed class TestEnvironment : IDisposable
         sc.AddSingleton<ITextExtractor, TextExtractor>();
         foreach (var t in new[]
                  {
-                     typeof(AuditService), typeof(UserService), typeof(SettingsService), typeof(DocumentService), typeof(AttachmentService),
+                     typeof(AuditService), typeof(UserService), typeof(AccessControlService), typeof(SettingsService), typeof(DocumentService), typeof(AttachmentService),
                      typeof(ContactService), typeof(InventoryService), typeof(CashService), typeof(ProjectService), typeof(DonationService), typeof(HallService), typeof(VolunteerService), typeof(NsiReportService), typeof(MemberService), typeof(MeetingService), typeof(ActivityService), typeof(ReceiptService), typeof(TaskService), typeof(ReminderService), typeof(CaseFileService),
                      typeof(DashboardService), typeof(BackupService), typeof(BackupMirrorService), typeof(DatabaseInitializer), typeof(DemoDataService), typeof(UpdateManager),
                      typeof(ReportService), typeof(DocumentGenerator), typeof(LetterheadService), typeof(CustomTemplateService), typeof(EmailImportService), typeof(EmailSender), typeof(DocumentStamper), typeof(ExternalDocumentService), typeof(ChitalishteDocuments), typeof(MemberCardService)
