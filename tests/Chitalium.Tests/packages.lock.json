@@ -4,9 +4,9 @@
     "net10.0": {
       "coverlet.collector": {
         "type": "Direct",
-        "requested": "[6.0.4, )",
-        "resolved": "6.0.4",
-        "contentHash": "lkhqpF8Pu2Y7IiN7OntbsTtdbpR1syMsm2F3IgX6ootA4ffRqWL5jF7XipHuZQTdVuWG/gVAAcf8mjk8Tz0xPg=="
+        "requested": "[10.1.1, )",
+        "resolved": "10.1.1",
+        "contentHash": "iRWGpNzKG6/pA0VzAt+WDzFAPMHvs/E4ZxeSYiEaAa7MzFhAcWcIWd7RDNLhCBenpSNdJCwm42UcQP4nGUbwJQ=="
       },
       "DocumentFormat.OpenXml": {
         "type": "Direct",
@@ -304,22 +304,22 @@
       "chitalium.data": {
         "type": "Project",
         "dependencies": {
-          "Chitalium.Core": "[2.5.1, )",
+          "Chitalium.Core": "[2.6.0, )",
           "Microsoft.EntityFrameworkCore.Sqlite": "[10.0.16, )"
         }
       },
       "chitalium.keygen": {
         "type": "Project",
         "dependencies": {
-          "Chitalium.Core": "[2.5.1, )"
+          "Chitalium.Core": "[2.6.0, )"
         }
       },
       "chitalium.reports": {
         "type": "Project",
         "dependencies": {
-          "Chitalium.Core": "[2.5.1, )",
-          "Chitalium.Data": "[2.5.1, )",
-          "Chitalium.Services": "[2.5.1, )",
+          "Chitalium.Core": "[2.6.0, )",
+          "Chitalium.Data": "[2.6.0, )",
+          "Chitalium.Services": "[2.6.0, )",
           "ClosedXML": "[0.105.0, )",
           "DocumentFormat.OpenXml": "[3.3.0, )",
           "MailKit": "[5.0.0, )",
@@ -332,16 +332,16 @@
       "chitalium.services": {
         "type": "Project",
         "dependencies": {
-          "Chitalium.Core": "[2.5.1, )",
-          "Chitalium.Data": "[2.5.1, )",
+          "Chitalium.Core": "[2.6.0, )",
+          "Chitalium.Data": "[2.6.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.16, )"
         }
       },
       "chitalium.updater": {
         "type": "Project",
         "dependencies": {
-          "Chitalium.Core": "[2.5.1, )",
-          "Chitalium.Services": "[2.5.1, )",
+          "Chitalium.Core": "[2.6.0, )",
+          "Chitalium.Services": "[2.6.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.16, )",
           "Velopack": "[1.2.161, )"
         }
