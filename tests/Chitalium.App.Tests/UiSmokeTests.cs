@@ -607,6 +607,8 @@ public partial class UiSmokeTests
                 if (c.ActualWidth < least - 1)
                     lock (errors) errors.Add($"[{where}] колоната „{c.Header}“ е {c.ActualWidth:F0} точки вместо поне {least:F0} и текстът се реже");
             }
+            // Прегледът на справка е с толкова колони, колкото има самата справка – той се превърта по замисъл.
+            if (grid.AutoGenerateColumns) continue;
             var scroll = Visuals(grid).OfType<ScrollViewer>().FirstOrDefault();
             if (fits && scroll?.ScrollableWidth > 1)
                 lock (errors) errors.Add($"[{where}] таблицата не се побира: излиза с {scroll.ScrollableWidth:F0} точки");
