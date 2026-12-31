@@ -26,6 +26,7 @@ public class ContactService(IDbFactory dbFactory, ICurrentUser currentUser, Audi
 {
     public async Task<List<Contact>> SearchAsync(string? text = null, ContactType? type = null)
     {
+        await Background.Switch();
         await using var db = DbFactory.Create();
         var q = db.Contacts.AsNoTracking().AsQueryable();
         if (type is { } t) q = q.Where(c => c.Type == t);
@@ -75,6 +76,7 @@ public class ReceiptService(IDbFactory dbFactory, ICurrentUser currentUser, Audi
 {
     public async Task<List<ReturnReceipt>> SearchAsync(string? text = null, ReceiptStatus? status = null)
     {
+        await Background.Switch();
         await using var db = DbFactory.Create();
         var q = db.Receipts.AsNoTracking().Include(r => r.Document).AsQueryable();
         if (status is { } s) q = q.Where(r => r.Status == s);
@@ -124,6 +126,7 @@ public class TaskService(IDbFactory dbFactory, ICurrentUser currentUser, AuditSe
 {
     public async Task<List<WorkTask>> SearchAsync(string? text = null, bool openOnly = false, int? assigneeId = null)
     {
+        await Background.Switch();
         await using var db = DbFactory.Create();
         var q = db.Tasks.AsNoTracking().Include(t => t.Document).Include(t => t.Assignee).AsQueryable();
         if (openOnly) q = q.Where(t => t.State == TaskState.New || t.State == TaskState.InProgress);
@@ -137,6 +140,13 @@ public class TaskService(IDbFactory dbFactory, ICurrentUser currentUser, AuditSe
                 var hay = SearchNormalizer.Normalize(t.Title, t.Resolution, t.Document?.RegIndex, t.Assignee?.FullName);
                 return terms.All(hay.Contains);
             }).ToList();
+    }
+
+    public async Task<List<WorkTask>> ForDocumentAsync(int documentId)
+    {
+        await using var db = DbFactory.Create();
+        return await db.Tasks.AsNoTracking().Include(t => t.Assignee).Where(t => t.DocumentId == documentId)
+            .OrderBy(t => t.State).ThenBy(t => t.DueDate == null).ThenBy(t => t.DueDate).ToListAsync();
     }
 
     public async Task<WorkTask> SaveAsync(WorkTask t)
@@ -222,6 +232,7 @@ public class ReminderService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
     /// <summary>Всички неизпълнени срокове до <paramref name="daysAhead"/> дни напред, включително просрочените.</summary>
     public async Task<List<DeadlineItem>> GetDeadlinesAsync(int daysAhead = 30)
     {
+        await Background.Switch();
         var today = clock.Today;
         var limit = today.AddDays(daysAhead + 1);
         await using var db = DbFactory.Create();
@@ -374,6 +385,7 @@ public class CaseFileService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
 
     public async Task<Dictionary<int, int>> CountDocumentsAsync()
     {
+        await Background.Switch();
         await using var db = DbFactory.Create();
         return await db.Documents.Where(d => d.CaseFileId != null).GroupBy(d => d.CaseFileId!.Value)
             .Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count);
@@ -423,6 +435,7 @@ public class DashboardService(IDbFactory dbFactory, IClock clock)
 {
     public async Task<DashboardStats> GetStatsAsync()
     {
+        await Background.Switch();
         var today = clock.Today;
         var monthStart = new DateTime(today.Year, today.Month, 1);
         await using var db = dbFactory.Create();
@@ -451,6 +464,7 @@ public class DashboardService(IDbFactory dbFactory, IClock clock)
     /// <summary>Глобално търсене в документи, контакти и задачи.</summary>
     public async Task<List<SearchHit>> SearchAsync(string text, int takePerKind = 15)
     {
+        await Background.Switch();
         var terms = SearchNormalizer.Terms(text);
         var hits = new List<SearchHit>();
         if (terms.Length == 0) return hits;

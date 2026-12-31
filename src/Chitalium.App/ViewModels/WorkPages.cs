@@ -328,7 +328,7 @@ public partial class ArchiveViewModel(IShell shell, ILogger<ArchiveViewModel> lo
 {
     public override string Title => "Електронен архив";
     public ObservableCollection<ArchiveNode> Tree { get; } = [];
-    public ObservableCollection<Document> Documents { get; } = [];
+    public ListCollection<Document> Documents { get; } = [];
     public ObservableCollection<Attachment> Attachments { get; } = [];
 
     [ObservableProperty] private ArchiveNode? _selectedNode;
@@ -351,20 +351,19 @@ public partial class ArchiveViewModel(IShell shell, ILogger<ArchiveViewModel> lo
 
     private async Task BuildTreeAsync()
     {
-        var all = await docs.SearchAsync(new DocumentFilter { Archived = true, Take = 100_000 });
+        var all = await docs.ArchiveGroupsAsync();
         Tree.Clear();
-        var root = new ArchiveNode("Архив", null, null) { Count = all.Count, IsExpanded = true };
-        foreach (var y in all.GroupBy(d => d.Year).OrderByDescending(g => g.Key))
+        var root = new ArchiveNode("Архив", null, null) { Count = all.Sum(g => g.Count), IsExpanded = true };
+        foreach (var y in all.GroupBy(g => g.Year).OrderByDescending(g => g.Key))
         {
-            var yn = new ArchiveNode($"{y.Key} г.", y.Key, null) { Count = y.Count(), IsExpanded = y.Key >= clock.Today.Year - 1 };
+            var yn = new ArchiveNode($"{y.Key} г.", y.Key, null) { Count = y.Sum(g => g.Count), IsExpanded = y.Key >= clock.Today.Year - 1 };
             foreach (var dir in new[] { DocumentDirection.Incoming, DocumentDirection.Outgoing })
             {
-                var n = y.Count(d => d.Direction == dir);
+                var n = y.Where(g => g.Direction == dir).Sum(g => g.Count);
                 if (n > 0) yn.Children.Add(new ArchiveNode(dir == DocumentDirection.Incoming ? "Входяща кореспонденция" : "Изходяща кореспонденция", y.Key, dir) { Count = n });
             }
-            // По идентификатор: всеки ред от базата идва със свой обект на делото.
-            foreach (var cf in y.Where(d => d.CaseFile is not null).GroupBy(d => d.CaseFileId).OrderBy(g => g.First().CaseFile!.Index))
-                yn.Children.Add(new ArchiveNode($"Дело {cf.First().CaseFile!.Display}", y.Key, null, cf.Key) { Count = cf.Count() });
+            foreach (var cf in y.Where(g => g.CaseFileIndex is not null).GroupBy(g => g.CaseFileId).OrderBy(g => g.First().CaseFileIndex))
+                yn.Children.Add(new ArchiveNode($"Дело {cf.First().CaseFileIndex} {cf.First().CaseFileTitle}", y.Key, null, cf.Key) { Count = cf.Sum(g => g.Count) });
             root.Children.Add(yn);
         }
         Tree.Add(root);
@@ -373,19 +372,20 @@ public partial class ArchiveViewModel(IShell shell, ILogger<ArchiveViewModel> lo
     }
 
     partial void OnSelectedNodeChanged(ArchiveNode? value) => _ = LoadDocumentsAsync();
-    partial void OnSearchTextChanged(string value) => _ = LoadDocumentsAsync();
+    partial void OnSearchTextChanged(string value) => _ = AfterTypingAsync(() => value == SearchText, LoadDocumentsAsync);
+    private int _documentsVersion;
 
     private async Task LoadDocumentsAsync()
     {
         try
         {
             var n = SelectedNode;
+            var version = ++_documentsVersion;
             var list = await docs.SearchAsync(new DocumentFilter
             {
                 Archived = true, Year = n?.Year, Direction = n?.Direction, CaseFileId = n?.CaseFileId, Text = SearchText, Take = 5000
             });
-            Documents.Clear();
-            foreach (var d in list) Documents.Add(d);
+            if (version == _documentsVersion) Documents.Reset(list);
         }
         catch (Exception ex)
         {
@@ -440,16 +440,17 @@ public partial class ArchiveViewModel(IShell shell, ILogger<ArchiveViewModel> lo
     [RelayCommand]
     private async Task VerifyFilesAsync()
     {
-        await RunAsync(async () =>
+        (int Total, List<Attachment> Damaged) result = (0, []);
+        if (await RunLongAsync("Проверка на прикачените файлове", async (progress, ct) => result = await files.VerifyAllAsync(progress, ct)))
         {
-            var (total, damaged) = await files.VerifyAllAsync();
+            var (total, damaged) = result;
             IntegrityResult = damaged.Count == 0
                 ? $"Проверени са {total} файла – всички са налични и непроменени."
                 : $"Проверени са {total} файла. Проблем с {damaged.Count}: " +
                   string.Join("; ", damaged.Take(10).Select(a => $"{a.Document?.RegIndex} – {a.FileName}")) +
                   (damaged.Count > 10 ? " …" : "") + ". Възстановете ги от резервно копие.";
             if (damaged.Count > 0) Dialogs.Warn(IntegrityResult, "Проверка на целостта на файловете");
-        });
+        }
     }
 }
 

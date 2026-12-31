@@ -30,6 +30,7 @@ public class InventoryService(IDbFactory dbFactory, ICurrentUser currentUser, Au
 
     public async Task<List<InventoryItem>> SearchAsync(InventoryFilter? filter = null)
     {
+        await Background.Switch();
         filter ??= new InventoryFilter();
         await using var db = DbFactory.Create();
         var q = db.Inventory.AsNoTracking().AsQueryable();
@@ -179,6 +180,7 @@ public class InventoryService(IDbFactory dbFactory, ICurrentUser currentUser, Au
 
     public async Task<InventorySummary> SummaryAsync()
     {
+        await Background.Switch();
         await using var db = DbFactory.Create();
         // SQLite не сумира decimal – изчислява се в паметта (книгата е с хиляди, не милиони записи).
         var all = await db.Inventory.AsNoTracking().ToListAsync();

@@ -107,7 +107,7 @@ public class ReviewRegressionTests
         Assert.True(ex is null, ex?.GetType().Name + " pending=" + await fs.PendingCountAsync());
     }
     private bool _done;
-    sealed class Hook(Action act) : ITextExtractor { public bool CanOcr => false; public bool IsOcrCandidate(string f) => false; public string? Extract(string p, bool o = true) { act(); return "т"; } }
+    sealed class Hook(Action act) : ITextExtractor { public bool CanOcr => false; public bool IsOcrCandidate(string f) => false; public string? Extract(string p, bool o = true, CancellationToken ct = default) { act(); return "т"; } }
     [Fact]
     public async Task WithdrawWhenLicenseExpired()
     {

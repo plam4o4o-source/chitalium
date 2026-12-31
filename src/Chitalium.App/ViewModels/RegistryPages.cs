@@ -61,7 +61,7 @@ public abstract partial class ListEditorViewModel<T>(IShell shell, ILogger logge
     protected bool ConfirmReplaceSide() =>
         !SideChanged || Dialogs.Confirm("Имате незаписани промени. Да бъдат ли отхвърлени?", "Незаписани промени", true, "Отхвърли");
 
-    public ObservableCollection<T> Items { get; } = [];
+    public ListCollection<T> Items { get; } = [];
 
     [ObservableProperty] private T? _selected;
     [ObservableProperty] private T? _editing;
@@ -92,7 +92,7 @@ public abstract partial class ListEditorViewModel<T>(IShell shell, ILogger logge
         if (Editing is not null) _snapshot = Snap(Editing);
     }
 
-    partial void OnSearchTextChanged(string value) => _ = ReloadAsync();
+    partial void OnSearchTextChanged(string value) => _ = AfterTypingAsync(() => value == SearchText, ReloadAsync);
 
     [RelayCommand]
     public async Task ReloadAsync()
@@ -105,8 +105,7 @@ public abstract partial class ListEditorViewModel<T>(IShell shell, ILogger logge
             // Междувременно е пуснато по-ново зареждане (бързо писане в търсенето) – старият резултат не го презаписва.
             if (version != _loadVersion) return;
             var id = Selected?.Id;
-            Items.Clear();
-            foreach (var i in items) Items.Add(i);
+            Items.Reset(items);
             OnPropertyChanged(nameof(Count));
             _suppress = true;
             Selected = id is null ? null : Items.FirstOrDefault(i => i.Id == id);
@@ -258,7 +257,7 @@ public partial class ContactsViewModel(IShell shell, ILogger<ContactsViewModel> 
     {
         ContactDocuments.Clear();
         if (contactId == 0) return;
-        foreach (var d in await docs.SearchAsync(new DocumentFilter { ContactId = contactId, Archived = null, Take = 100 })) ContactDocuments.Add(d);
+        foreach (var d in await docs.SearchAsync(new DocumentFilter { ContactId = contactId, Archived = null, Take = 100, IncludeFiles = false })) ContactDocuments.Add(d);
     }
 
     [RelayCommand]
@@ -493,7 +492,7 @@ public partial class UsersViewModel(IShell shell, ILogger<UsersViewModel> log, U
 {
     public override string Title => "Потребители и права";
     public IReadOnlyList<Option<UserRole>> RoleOptions => Options.UserRoles;
-    public ObservableCollection<AuditEntry> AuditLog { get; } = [];
+    public ListCollection<AuditEntry> AuditLog { get; } = [];
 
     [ObservableProperty] private string _newPassword = "";
     [ObservableProperty] private string _auditFilter = "";
@@ -502,7 +501,8 @@ public partial class UsersViewModel(IShell shell, ILogger<UsersViewModel> log, U
     [ObservableProperty] private string? _chainStatus;
     [ObservableProperty] private bool _chainOk = true;
 
-    partial void OnAuditFilterChanged(string value) => _ = LoadAuditAsync();
+    partial void OnAuditFilterChanged(string value) => _ = AfterTypingAsync(() => value == AuditFilter, LoadAuditAsync);
+    private int _auditVersion;
     partial void OnAuditFromChanged(DateTime? value) => _ = LoadAuditAsync();
     partial void OnAuditToChanged(DateTime? value) => _ = LoadAuditAsync();
 
@@ -551,9 +551,9 @@ public partial class UsersViewModel(IShell shell, ILogger<UsersViewModel> log, U
     {
         try
         {
+            var version = ++_auditVersion;
             var list = await audit.GetAsync(AuditFrom, AuditTo, AuditFilter, 2000);
-            AuditLog.Clear();
-            foreach (var a in list) AuditLog.Add(a);
+            if (version == _auditVersion) AuditLog.Reset(list);
         }
         catch (Exception ex)
         {
@@ -564,7 +564,8 @@ public partial class UsersViewModel(IShell shell, ILogger<UsersViewModel> log, U
     [RelayCommand]
     private async Task VerifyChainAsync()
     {
-        var broken = await audit.VerifyChainAsync();
+        int? broken = null;
+        if (!await RunAsync(async () => broken = await audit.VerifyChainAsync())) return;
         ChainOk = broken is null;
         ChainStatus = broken is null
             ? "Историята на действията е непокътната – няма изтрити или променени записи."

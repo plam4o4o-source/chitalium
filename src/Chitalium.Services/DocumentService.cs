@@ -31,7 +31,12 @@ public class DocumentFilter
     /// <summary>Търси и в текста на прикачените файлове.</summary>
     public bool SearchContent { get; set; } = true;
     public int Take { get; set; } = 2000;
+    /// <summary>false – без прикачените файлове, когато списъкът не ги показва.</summary>
+    public bool IncludeFiles { get; set; } = true;
 }
+
+/// <summary>Брой архивирани документи по година, посока и дело – за дървото на архива.</summary>
+public sealed record ArchiveGroup(int Year, DocumentDirection Direction, int? CaseFileId, string? CaseFileIndex, string? CaseFileTitle, int Count);
 
 /// <summary>Автоматична номерация – независима за двата регистъра и подновявана всяка календарна година.</summary>
 public static class NumberingService
@@ -134,18 +139,37 @@ public class DocumentService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
 
     public async Task<Document?> GetAsync(int id)
     {
+        await Background.Switch();
         await using var db = dbFactory.Create();
-        return await db.Documents.AsNoTracking()
+        var doc = await db.Documents.AsNoTracking()
             .Include(d => d.Contact).Include(d => d.CaseFile).Include(d => d.RelatedDocument)
-            .Include(d => d.Attachments).Include(d => d.Receipts).Include(d => d.Tasks)
+            .Include(d => d.Receipts).Include(d => d.Tasks)
             .AsSplitQuery()
             .FirstOrDefaultAsync(d => d.Id == id);
+        if (doc is not null)
+            doc.Attachments = await db.Attachments.AsNoTracking().Where(a => a.DocumentId == id).OrderBy(a => a.Id).Select(AttachmentService.WithoutText).ToListAsync();
+        return doc;
+    }
+
+    public async Task<List<ArchiveGroup>> ArchiveGroupsAsync()
+    {
+        await Background.Switch();
+        await using var db = dbFactory.Create();
+        var groups = await db.Documents.Where(d => d.IsArchived).GroupBy(d => new { d.Year, d.Direction, d.CaseFileId })
+            .Select(g => new { g.Key.Year, g.Key.Direction, g.Key.CaseFileId, Count = g.Count() }).ToListAsync();
+        var files = await db.CaseFiles.AsNoTracking().ToDictionaryAsync(c => c.Id);
+        return groups.ConvertAll(g =>
+        {
+            var file = g.CaseFileId is { } id ? files.GetValueOrDefault(id) : null;
+            return new ArchiveGroup(g.Year, g.Direction, g.CaseFileId, file?.Index, file?.Title, g.Count);
+        });
     }
 
     public async Task<List<Document>> SearchAsync(DocumentFilter f)
     {
+        await Background.Switch();
         await using var db = dbFactory.Create();
-        var q = db.Documents.AsNoTracking().Include(d => d.CaseFile).Include(d => d.Attachments).AsQueryable();
+        var q = db.Documents.AsNoTracking().Include(d => d.CaseFile).AsQueryable();
         if (f.Direction is { } dir) q = q.Where(d => d.Direction == dir);
         if (f.Archived is { } arch) q = q.Where(d => d.IsArchived == arch);
         if (f.Status is { } st) q = q.Where(d => d.Status == st);
@@ -164,8 +188,17 @@ public class DocumentService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
             q = f.SearchContent
                 ? q.Where(d => d.SearchText.Contains(term) || db.Attachments.Any(a => a.DocumentId == d.Id && a.ContentText != null && a.ContentText.Contains(term)))
                 : q.Where(d => d.SearchText.Contains(term));
-        return await q.OrderByDescending(d => d.Year).ThenByDescending(d => d.Direction).ThenByDescending(d => d.Number)
-            .Take(f.Take).ToListAsync();
+        var page = q.OrderByDescending(d => d.Year).ThenByDescending(d => d.Direction).ThenByDescending(d => d.Number)
+            .Take(f.Take);
+        if (!f.IncludeFiles) return await page.ToListAsync();
+        var rows = await page.Select(d => new
+            {
+                Document = d,
+                // Без извлечения текст: до 300 000 знака на файл, които списъкът не показва.
+                Files = d.Attachments.AsQueryable().OrderBy(a => a.Id).Select(AttachmentService.WithoutText).ToList()
+            }).ToListAsync();
+        foreach (var r in rows) r.Document.Attachments = r.Files;
+        return rows.ConvertAll(r => r.Document);
     }
 
     public async Task SetStatusAsync(int id, DocumentStatus status)
@@ -221,6 +254,7 @@ public class DocumentService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
 
     public async Task<List<int>> GetYearsAsync()
     {
+        await Background.Switch();
         await using var db = dbFactory.Create();
         var years = await db.Documents.Select(d => d.Year).Distinct().ToListAsync();
         if (!years.Contains(clock.Today.Year)) years.Add(clock.Today.Year);
@@ -261,21 +295,29 @@ public class DocumentService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
 /// <summary>Съхранение на прикачените файлове в хранилището на приложението с проверка на целостта (SHA-256).</summary>
 public class AttachmentService(IDbFactory dbFactory, IAppPaths paths, ICurrentUser currentUser, AuditService audit, IClock clock, ITextExtractor extractor)
 {
+    /// <summary>
+    /// Данните за файла без извлечения текст (до 300 000 знака), който никой списък не показва.
+    /// </summary>
+    internal static readonly System.Linq.Expressions.Expression<Func<Attachment, Attachment>> WithoutText = a => new Attachment
+    {
+        Id = a.Id, DocumentId = a.DocumentId, FileName = a.FileName, StoredPath = a.StoredPath, Sha256 = a.Sha256, Size = a.Size, AddedAt = a.AddedAt
+    };
+
     /// <summary>Най-много толкова символа текст от един файл се пазят за търсене.</summary>
     public const int MaxContentChars = 300_000;
 
     /// <summary>Текстът на файла, подготвен за търсене; "" – ако няма текст или не може да се прочете.</summary>
-    public string ContentFor(string file, bool ocr = true)
+    public string ContentFor(string file, bool ocr = true, CancellationToken ct = default)
     {
         try
         {
-            var text = extractor.Extract(file, ocr);
+            var text = extractor.Extract(file, ocr, ct);
             if (string.IsNullOrWhiteSpace(text)) return "";
             text = System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ").Trim();
             if (text.Length > MaxContentChars) text = text[..MaxContentChars];
             return text.ToLowerInvariant();
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is not (OperationCanceledException or ObjectDisposedException))
         {
             return "";
         }
@@ -310,22 +352,32 @@ public class AttachmentService(IDbFactory dbFactory, IAppPaths paths, ICurrentUs
         return queued;
     }
 
-    /// <summary>Обработва прикачените файлове без извлечен текст (по-стари файлове и чакащи разпознаване). Връща броя обработени.</summary>
-    public async Task<int> IndexPendingAsync(CancellationToken ct = default)
+    /// <summary>Обработва прикачените файлове без извлечен текст (по-стари файлове и чакащи разпознаване). Връща броя обработени;
+    /// при прекъсване недовършеният файл остава чакащ.</summary>
+    public async Task<int> IndexPendingAsync(IProgress<int>? progress = null, CancellationToken ct = default)
     {
         var done = 0;
         while (!ct.IsCancellationRequested)
         {
             await using var db = dbFactory.Create();
-            var batch = await db.Attachments.AsNoTracking().Where(a => a.ContentText == null).OrderBy(a => a.Id).Take(20).ToListAsync(ct);
+            var batch = await db.Attachments.AsNoTracking().Where(a => a.ContentText == null).OrderBy(a => a.Id).Take(20).ToListAsync(CancellationToken.None);
             if (batch.Count == 0) break;
             foreach (var a in batch)
             {
                 var path = GetFullPath(a);
-                var text = File.Exists(path) ? await Task.Run(() => ContentFor(path), ct) : "";
+                string text;
+                try
+                {
+                    text = File.Exists(path) ? await Task.Run(() => ContentFor(path, ct: ct), ct) : "";
+                }
+                catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+                {
+                    return done;
+                }
                 // Файл по файл: ако междувременно някой е премахнат, останалите не губят разпознатия си текст.
-                await db.Attachments.Where(x => x.Id == a.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.ContentText, text), ct);
+                await db.Attachments.Where(x => x.Id == a.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.ContentText, text), CancellationToken.None);
                 done++;
+                progress?.Report(done);
             }
         }
         return done;
@@ -335,6 +387,7 @@ public class AttachmentService(IDbFactory dbFactory, IAppPaths paths, ICurrentUs
     {
         if (!currentUser.CanEdit) throw new AccessDeniedException("Нямате права за прикачване на файлове.");
         if (!File.Exists(sourceFile)) throw new ValidationException("Файлът не съществува: " + sourceFile);
+        await Background.Switch(); // копирането и контролната сума на голям файл
 
         await using var db = dbFactory.Create();
         var doc = await db.Documents.AsNoTracking().FirstAsync(d => d.Id == documentId);
@@ -420,14 +473,21 @@ public class AttachmentService(IDbFactory dbFactory, IAppPaths paths, ICurrentUs
     }
 
     /// <summary>Проверява всички файлове в хранилището. Връща списък на липсващите или променените.</summary>
-    public async Task<(int Total, List<Attachment> Damaged)> VerifyAllAsync(IProgress<double>? progress = null)
+    public async Task<(int Total, List<Attachment> Damaged)> VerifyAllAsync(IProgress<double>? progress = null, CancellationToken ct = default)
     {
+        await Background.Switch();
         await using var db = dbFactory.Create();
-        var all = await db.Attachments.AsNoTracking().Include(a => a.Document).ToListAsync();
+        var all = await db.Attachments.AsNoTracking().OrderBy(a => a.Id).Select(WithoutText).ToListAsync(ct);
         var damaged = new List<Attachment>();
         for (var i = 0; i < all.Count; i++)
         {
-            if (!await VerifyAsync(all[i])) damaged.Add(all[i]);
+            ct.ThrowIfCancellationRequested();
+            if (!await VerifyAsync(all[i]))
+            {
+                var id = all[i].DocumentId;
+                all[i].Document = await db.Documents.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id, ct);
+                damaged.Add(all[i]);
+            }
             progress?.Report((i + 1.0) / all.Count);
         }
         return (all.Count, damaged);

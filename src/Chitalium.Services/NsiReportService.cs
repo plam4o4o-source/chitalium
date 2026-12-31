@@ -60,6 +60,7 @@ public class NsiReportService(IDbFactory dbFactory, SettingsService settings, Ca
 
     public async Task<NsiReport> BuildAsync(int year)
     {
+        await Background.Switch();
         var from = new DateTime(year, 1, 1);
         var to = new DateTime(year, 12, 31);
         var next = to.AddDays(1);

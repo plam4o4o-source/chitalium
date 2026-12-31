@@ -176,6 +176,16 @@ public abstract partial class ViewModelBase(IShell shell, ILogger logger) : Obse
     /// <summary>Дали има незаписани промени, които биха се загубили при напускане.</summary>
     public virtual bool HasUnsavedChanges => false;
 
+    /// <summary>Извиква се, когато изгледът бъде сменен – тук се прекратяват абонаментите за събития на дълготрайни обекти.</summary>
+    public virtual void OnNavigatedFrom() { }
+
+    /// <summary>Търсенето тръгва, щом писането спре за кратко, а не при всяка буква.</summary>
+    protected static async Task AfterTypingAsync(Func<bool> isCurrent, Func<Task> search)
+    {
+        await Task.Delay(200);
+        if (isCurrent()) await search();
+    }
+
     /// <summary>Изпълнява действие и показва разбираемо съобщение при грешка.</summary>
     protected async Task<bool> RunAsync(Func<Task> action, string? success = null)
     {

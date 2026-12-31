@@ -18,14 +18,14 @@ public sealed class TextExtractor(IOcrEngine? engine = null) : ITextExtractor
 
     public bool CanOcr => engine?.IsAvailable == true;
 
-    public string? Extract(string file, bool ocr = true) => Path.GetExtension(file).ToLowerInvariant() switch
+    public string? Extract(string file, bool ocr = true, CancellationToken ct = default) => Path.GetExtension(file).ToLowerInvariant() switch
     {
         ".docx" or ".docm" or ".dotx" => Docx(file),
         ".xlsx" or ".xlsm" => Xlsx(file),
-        ".pdf" => Pdf(file, ocr && CanOcr),
+        ".pdf" => Pdf(file, ocr && CanOcr, ct),
         ".eml" => Eml(file),
         ".txt" or ".csv" or ".md" => File.ReadAllText(file),
-        ".jpg" or ".jpeg" or ".png" or ".tif" or ".tiff" or ".bmp" or ".gif" => ocr && CanOcr ? engine!.Recognize(File.ReadAllBytes(file)) : null,
+        ".jpg" or ".jpeg" or ".png" or ".tif" or ".tiff" or ".bmp" or ".gif" => ocr && CanOcr ? engine!.Recognize(File.ReadAllBytes(file), ct) : null,
         _ => null
     };
 
@@ -50,7 +50,7 @@ public sealed class TextExtractor(IOcrEngine? engine = null) : ITextExtractor
         return sb.ToString();
     }
 
-    private string Pdf(string file, bool withOcr)
+    private string Pdf(string file, bool withOcr, CancellationToken ct)
     {
         using var pdf = PdfDocument.Open(file);
         var sb = new StringBuilder();
@@ -69,9 +69,10 @@ public sealed class TextExtractor(IOcrEngine? engine = null) : ITextExtractor
                     if (bytes is null) continue;
                     try
                     {
-                        sb.Append(Ocr!.Recognize(bytes)).Append(' ');
+                        sb.Append(Ocr!.Recognize(bytes, ct)).Append(' ');
                     }
-                    catch (Exception)
+                    // Спряна обработка не е „страница без текст“: иначе половината документ остава завинаги извън търсенето.
+                    catch (Exception ex) when (ex is not (OperationCanceledException or ObjectDisposedException))
                     {
                         // Формат, който библиотеката не разчита – страницата остава без текст.
                     }

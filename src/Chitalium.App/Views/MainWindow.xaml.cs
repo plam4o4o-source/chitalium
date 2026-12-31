@@ -31,7 +31,13 @@ public partial class MainWindow : Window
         SizeChanged += (_, _) => ApplyCompact();
         PageScroll.SizeChanged += (_, _) => PageHost.Width = Math.Max(PageScroll.ActualWidth, MinPageWidth);
         ThemeManager.ScaleChanged += ApplyScale;
-        Closed += (_, _) => ThemeManager.ScaleChanged -= ApplyScale;
+        // Моделът живее колкото програмата, а прозорецът се сменя при всеки нов вход.
+        Closed += (_, _) =>
+        {
+            ThemeManager.ScaleChanged -= ApplyScale;
+            vm.ThemeChanged -= OnThemeChanged;
+            vm.ThemeChanging -= CaptureForFade;
+        };
         InputBindings.Add(new KeyBinding(new RelayCommandAdapter(() =>
         {
             SearchBox.Focus();

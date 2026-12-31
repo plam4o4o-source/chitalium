@@ -18,6 +18,7 @@ public class MemberService(IDbFactory dbFactory, ICurrentUser currentUser, Audit
     /// <summary>Членовете според филтъра; <see cref="Member.PaidForYear"/> се отнася за <paramref name="year"/>.</summary>
     public async Task<List<Member>> SearchAsync(string? text, MemberFilter filter, int year, MemberKind? kind = null)
     {
+        await Background.Switch();
         await using var db = DbFactory.Create();
         var q = db.Members.AsNoTracking().AsQueryable();
         if (kind is { } k) q = q.Where(m => m.Kind == k);
@@ -169,6 +170,7 @@ public class MemberService(IDbFactory dbFactory, ICurrentUser currentUser, Audit
 
     public async Task<DuesSummary> SummaryAsync(int year)
     {
+        await Background.Switch();
         await using var db = DbFactory.Create();
         var activeIds = await MembersIn(db.Members.AsNoTracking(), year).Select(m => m.Id).ToListAsync();
         var dues = await db.Dues.AsNoTracking().Where(d => d.Year == year).ToListAsync();
@@ -185,6 +187,7 @@ public class MeetingService(IDbFactory dbFactory, ICurrentUser currentUser, Audi
 
     public async Task<List<Meeting>> SearchAsync(GoverningBody? body, int? year, string? text = null)
     {
+        await Background.Switch();
         await using var db = DbFactory.Create();
         var q = db.Meetings.AsNoTracking().Include(m => m.Decisions).AsQueryable();
         if (body is { } b) q = q.Where(m => m.Body == b);
@@ -369,7 +372,7 @@ public class MeetingService(IDbFactory dbFactory, ICurrentUser currentUser, Audi
 }
 
 /// <summary>Любителски състави, школи, клубове и културни прояви.</summary>
-public class ActivityService(IDbFactory dbFactory, ICurrentUser currentUser, AuditService audit, IClock clock)
+public class ActivityService(IDbFactory dbFactory, ICurrentUser currentUser, AuditService audit)
     : ServiceBase(dbFactory, currentUser, audit)
 {
     public async Task<List<ActivityGroup>> GroupsAsync(bool includeInactive = true)

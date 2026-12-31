@@ -16,7 +16,7 @@ namespace Chitalium.App.ViewModels;
 
 public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> log, SettingsService settings, IAppPaths paths, AppInfo app,
     Chitalium.Reports.LetterheadService letterhead, Chitalium.Reports.EmailSender mail,
-    IOcrEngine ocr, AttachmentService attachments, MemberCardService cards, MemberCardSync cardSync, IClock clock, AccessControlService access)
+    IOcrEngine ocr, AttachmentService attachments, BackgroundIndexer indexer, MemberCardService cards, MemberCardSync cardSync, IClock clock, AccessControlService access)
     : ViewModelBase(shell, log)
 {
     // ------------------------------------------------------------ Електронна членска карта
@@ -143,8 +143,8 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
     [RelayCommand]
     private async Task AddVerifierAsync()
     {
-        (MemberCardVerifier Verifier, string Code) r = default;
-        if (!await RunAsync(async () => r = await cards.AddVerifierAsync(NewVerifierName))) return;
+        (MemberCardVerifier Verifier, string Code)? added = null;
+        if (!await RunAsync(async () => added = await cards.AddVerifierAsync(NewVerifierName)) || added is not { } r) return;
         NewVerifierName = "";
         await LoadVerifiersAsync();
         cardSync.Kick();
@@ -180,6 +180,9 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
 
     [ObservableProperty] private string _ocrStatus = "";
 
+    [ObservableProperty] private bool _ocrRunning;
+    [ObservableProperty] private bool _ocrPaused;
+
     private async Task LoadOcrStatusAsync()
     {
         var available = await Task.Run(() => ocr.IsAvailable); // първото зареждане на библиотеките отнема около секунда
@@ -189,10 +192,33 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
             return;
         }
         var pending = await attachments.PendingCountAsync();
+        OcrRunning = indexer.IsRunning && !indexer.IsPaused && pending > 0;
+        OcrPaused = indexer.IsPaused && pending > 0;
         OcrStatus = pending == 0
             ? "Работи (български). Всички файлове са обработени за търсене."
-            : $"Работи (български). Чакащи за обработка: {pending} файла.";
+            : OcrPaused ? $"Спряна. Чакащи за обработка: {pending} файла." : $"Работи (български). Чакащи за обработка: {pending} файла.";
     }
+
+    private void OnIndexerChanged() => System.Windows.Application.Current?.Dispatcher.BeginInvoke(async () =>
+    {
+        try
+        {
+            await LoadOcrStatusAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.LogError(ex, "Състоянието на обработката не може да бъде прочетено");
+        }
+    });
+
+    /// <summary>Спира фоновата обработка след текущата страница; недовършеният файл остава чакащ.</summary>
+    [RelayCommand]
+    private void PauseOcr() => indexer.Pause();
+
+    [RelayCommand]
+    private void ResumeOcr() => indexer.Resume();
+
+    public override void OnNavigatedFrom() => indexer.Changed -= OnIndexerChanged;
 
     private string _loaded = "";
     private bool _loadingSecurity;
@@ -272,6 +298,8 @@ public partial class SettingsViewModel(IShell shell, ILogger<SettingsViewModel> 
         RefreshLetterhead();
         await LoadMailAsync();
         await LoadCardAsync();
+        indexer.Changed -= OnIndexerChanged; // „Помощник за настройка“ зарежда страницата повторно
+        indexer.Changed += OnIndexerChanged;
         await LoadOcrStatusAsync();
     }
 
@@ -896,6 +924,10 @@ public partial class UpdatesViewModel : ViewModelBase
     }
 
     public override string Title => "Обновяване на програмата";
+
+    /// <summary>Услугата живее колкото програмата – без това всяко отваряне на страницата оставя по един изглед в паметта.</summary>
+    public override void OnNavigatedFrom() => _updates.Changed -= OnUpdaterChanged;
+
     public ObservableCollection<UpdateHistoryEntry> History { get; } = [];
     public IReadOnlyList<Option<UpdateChannel>> ChannelOptions => Options.UpdateChannels;
     public IReadOnlyList<int> IntervalOptions { get; } = [1, 2, 3, 6, 12, 24];

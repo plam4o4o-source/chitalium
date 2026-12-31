@@ -381,8 +381,8 @@ public partial class MeetingsViewModel(IShell shell, ILogger<MeetingsViewModel> 
         }
     }
 
-    protected override Task<IEnumerable<Meeting>> LoadAsync() =>
-        meetings.SearchAsync(BodyFilter, YearFilter, SearchText).ContinueWith(t => (IEnumerable<Meeting>)t.Result, TaskScheduler.Default);
+    // ContinueWith(…Result) опаковаше грешката в AggregateException и потребителят виждаше неразбираемо съобщение.
+    protected override async Task<IEnumerable<Meeting>> LoadAsync() => await meetings.SearchAsync(BodyFilter, YearFilter, SearchText);
 
     protected override Meeting CreateNew()
     {
@@ -418,8 +418,10 @@ public partial class MeetingsViewModel(IShell shell, ILogger<MeetingsViewModel> 
     {
         Decisions.Clear();
         foreach (var d in item.Decisions) Decisions.Add(d);
+#pragma warning disable MVVMTK0034 // нарочно без известяване: то би записало датата обратно в току-що отворения запис
         _meetingDay = item.Date.Date;
         _meetingTime = item.Date.ToString("HH:mm", CultureInfo.InvariantCulture);
+#pragma warning restore MVVMTK0034
         OnPropertyChanged(nameof(MeetingDay));
         OnPropertyChanged(nameof(MeetingTime));
         OnPropertyChanged(nameof(EditingStatus));

@@ -96,7 +96,7 @@ public interface ITextExtractor
 {
     /// <param name="ocr">Разрешава разпознаване на текст от изображения (бавно – секунди на страница).</param>
     /// <returns>Текстът или null, ако форматът не се поддържа.</returns>
-    string? Extract(string file, bool ocr = true);
+    string? Extract(string file, bool ocr = true, CancellationToken ct = default);
 
     /// <summary>Дали разпознаването на текст (OCR) работи на този компютър.</summary>
     bool CanOcr { get; }
@@ -113,5 +113,5 @@ public interface IOcrEngine
     /// <summary>Защо OCR не работи (null, ако работи).</summary>
     string? Problem { get; }
     /// <summary>Разпознава текста в изображение (JPEG, PNG, TIFF, BMP). Многостраничен TIFF – всички страници.</summary>
-    string Recognize(byte[] image);
+    string Recognize(byte[] image, CancellationToken ct = default);
 }

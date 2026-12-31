@@ -121,6 +121,7 @@ public class AuditService(IDbFactory dbFactory, ICurrentUser currentUser, IClock
 
     public async Task<List<AuditEntry>> GetAsync(DateTime? from = null, DateTime? to = null, string? text = null, int take = 1000)
     {
+        await Background.Switch();
         if (!currentUser.IsAdmin) throw new AccessDeniedException("Историята на действията е достъпна само за администратори.");
         await using var db = dbFactory.Create();
         var q = db.Audit.AsNoTracking().AsQueryable();
@@ -151,6 +152,7 @@ public class AuditService(IDbFactory dbFactory, ICurrentUser currentUser, IClock
     /// <summary>Проверява веригата от хешове. Връща идентификатора на първия повреден запис или null.</summary>
     public async Task<int?> VerifyChainAsync()
     {
+        await Background.Switch();
         await using var db = dbFactory.Create();
         var prev = "";
         await foreach (var e in db.Audit.AsNoTracking().OrderBy(a => a.Id).AsAsyncEnumerable())

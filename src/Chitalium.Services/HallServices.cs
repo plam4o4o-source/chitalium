@@ -54,6 +54,7 @@ public class HallService(IDbFactory dbFactory, ICurrentUser currentUser, AuditSe
 
     public async Task<List<HallBooking>> BookingsAsync(DateTime from, DateTime to, int? hallId = null, string? text = null)
     {
+        await Background.Switch();
         await using var db = DbFactory.Create();
         var start = from.Date;
         var end = to.Date.AddDays(1);
@@ -300,6 +301,7 @@ public class VolunteerService(IDbFactory dbFactory, ICurrentUser currentUser, Au
 {
     public async Task<List<VolunteerWork>> SearchAsync(string? text, DateTime from, DateTime to)
     {
+        await Background.Switch();
         await using var db = DbFactory.Create();
         var start = from.Date;
         var end = to.Date.AddDays(1);
@@ -364,6 +366,7 @@ public class VolunteerService(IDbFactory dbFactory, ICurrentUser currentUser, Au
     /// <summary>Часове по доброволци за периода (за справката, удостоверенията и отчета към НСИ).</summary>
     public async Task<List<VolunteerTotal>> TotalsAsync(DateTime from, DateTime to)
     {
+        await Background.Switch();
         var list = await SearchAsync(null, from, to);
         return list.GroupBy(v => v.VolunteerName, StringComparer.CurrentCultureIgnoreCase)
             .Select(g => new VolunteerTotal(g.First().VolunteerName, g.Select(v => v.Date.Date).Distinct().Count(), g.Sum(v => v.Hours), g.Min(v => v.Date), g.Max(v => v.Date)))

@@ -11,6 +11,7 @@ public class ProjectService(IDbFactory dbFactory, ICurrentUser currentUser, Audi
 {
     public async Task<List<Project>> SearchAsync(string? text = null, bool openOnly = false)
     {
+        await Background.Switch();
         await using var db = DbFactory.Create();
         var q = db.Projects.AsNoTracking().AsQueryable();
         if (openOnly) q = q.Where(p => p.Status != ProjectStatus.Rejected && p.Status != ProjectStatus.Completed);
@@ -121,6 +122,7 @@ public class DonationService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
 
     public async Task<List<Donation>> SearchAsync(string? text, int? year)
     {
+        await Background.Switch();
         await using var db = DbFactory.Create();
         var q = db.Donations.AsNoTracking().AsQueryable();
         if (year is { } y) q = q.Where(d => d.Year == y);
@@ -136,6 +138,7 @@ public class DonationService(IDbFactory dbFactory, ICurrentUser currentUser, Aud
 
     public async Task<List<int>> YearsAsync()
     {
+        await Background.Switch();
         await using var db = DbFactory.Create();
         return (await db.Donations.Select(d => d.Year).Distinct().ToListAsync()).Append(clock.Today.Year).Distinct().OrderDescending().ToList();
     }

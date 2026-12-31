@@ -194,6 +194,7 @@ public partial class MainViewModel : ObservableObject, IShell
         License.Refresh(); // напр. изтекъл пробен период при работеща програма
         RefreshLicense();
         var vm = (ViewModelBase)_sp.GetRequiredService(viewModel);
+        CurrentPage?.OnNavigatedFrom();
         CurrentPage = vm;
         try
         {

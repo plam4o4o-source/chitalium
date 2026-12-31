@@ -300,6 +300,10 @@
                             <TextBlock Grid.Column="1" Text="{Binding OcrStatus}" HorizontalAlignment="Right" TextAlignment="Right" TextWrapping="Wrap"
                                        FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" />
                         </Grid>
+                        <Button ui:Ui.Icon="&#xE769;" Content="Спри обработката на файловете" Command="{Binding PauseOcrCommand}" HorizontalAlignment="Right"
+                                Visibility="{Binding OcrRunning, Converter={StaticResource BoolToVis}}" />
+                        <Button ui:Ui.Icon="&#xE768;" Content="Продължи обработката на файловете" Command="{Binding ResumeOcrCommand}" HorizontalAlignment="Right"
+                                Visibility="{Binding OcrPaused, Converter={StaticResource BoolToVis}}" />
                         <TextBlock Text="Папка с данни" Style="{StaticResource Label}" />
                         <TextBox Text="{Binding DataFolder, Mode=OneWay}" IsReadOnly="True" />
                         <ui:GapWrapPanel Margin="0,10,0,0">

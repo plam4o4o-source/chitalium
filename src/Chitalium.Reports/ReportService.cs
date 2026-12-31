@@ -58,6 +58,7 @@ public class ReportService(IDbFactory dbFactory, SettingsService settings, ICloc
 
     public async Task<ReportTable> BuildAsync(ReportKind kind, DateTime from, DateTime to)
     {
+        await Background.Switch();
         from = from.Date;
         var toExclusive = to.Date.AddDays(1);
         var def = Definitions.First(d => d.Kind == kind);
@@ -260,6 +261,12 @@ public class ReportService(IDbFactory dbFactory, SettingsService settings, ICloc
         ws.Range(1, 1, 1, cols).Merge();
         ws.Range(2, 1, 2, cols).Merge().Style.Font.SetBold().Font.SetFontSize(14);
         ws.Range(3, 1, 3, cols).Merge();
+        // Стилът се подготвя в една клетка и се прилага наведнъж: рамка по рамка за всяка клетка беше над половината от времето.
+        var body = ws.Cell(5, 1).Style;
+        body.Border.SetTopBorder(XLBorderStyleValues.Thin).Border.SetBottomBorder(XLBorderStyleValues.Thin)
+            .Border.SetLeftBorder(XLBorderStyleValues.Thin).Border.SetRightBorder(XLBorderStyleValues.Thin)
+            .Alignment.SetVertical(XLAlignmentVerticalValues.Top);
+        ws.Range(5, 1, 5 + table.Rows.Count, cols).Style = body;
         for (var c = 0; c < cols; c++) ws.Cell(5, c + 1).Value = table.Columns[c];
         var header = ws.Range(5, 1, 5, cols);
         header.Style.Font.SetBold().Fill.SetBackgroundColor(XLColor.FromHtml("#1F4E79")).Font.SetFontColor(XLColor.White);
@@ -277,12 +284,6 @@ public class ReportService(IDbFactory dbFactory, SettingsService settings, ICloc
                 cell.Style.NumberFormat.Format = "#,##0.00";
             }
             else cell.Value = text;
-        }
-        if (table.Rows.Count > 0)
-        {
-            var body = ws.Range(5, 1, 5 + table.Rows.Count, cols);
-            body.Style.Border.SetInsideBorder(XLBorderStyleValues.Thin).Border.SetOutsideBorder(XLBorderStyleValues.Thin);
-            body.Style.Alignment.SetVertical(XLAlignmentVerticalValues.Top);
         }
         // Ширината се смята по дължината на текста, за да не зависи от инсталираните шрифтове.
         for (var c = 0; c < cols; c++)

@@ -211,7 +211,7 @@ public static class CashBookExport
         public readonly XFont Small = new(PdfFonts.Family, 7.5, XFontStyleEx.Regular);
     }
 
-    private sealed class PageWriter(PdfDocument pdf, Fonts fonts)
+    private sealed class PageWriter(PdfDocument pdf)
     {
         public XGraphics G = null!;
         public double Y;
@@ -294,7 +294,7 @@ public static class CashBookExport
 
     private static void MonthPages(PdfDocument pdf, CashMonth m, OrganizationInfo org, Fonts f)
     {
-        var w = new PageWriter(pdf, f);
+        var w = new PageWriter(pdf);
         void Header(bool continued)
         {
             w.NewPage();
@@ -329,7 +329,7 @@ public static class CashBookExport
 
     private static void SummaryPage(PdfDocument pdf, CashYear year, IReadOnlyList<CashMonth> months, OrganizationInfo org, Fonts f)
     {
-        var w = new PageWriter(pdf, f);
+        var w = new PageWriter(pdf);
         w.NewPage();
         w.Line(org.Name, f.Bold);
         w.Line($"КАСОВА КНИГА – ОБОБЩЕНИЕ ЗА {year.Year} Г.", f.Title, 8);

@@ -8,6 +8,19 @@ public record Option<T>(T Value, string Text)
     public override string ToString() => Text;
 }
 
+/// <summary>Списък, който се подменя наведнъж: таблицата се преначертава един път, а не при всеки от хилядите редове.</summary>
+public sealed class ListCollection<T> : System.Collections.ObjectModel.ObservableCollection<T>
+{
+    public void Reset(IEnumerable<T> items)
+    {
+        Items.Clear();
+        foreach (var i in items) Items.Add(i);
+        OnPropertyChanged(new(nameof(Count)));
+        OnPropertyChanged(new("Item[]"));
+        OnCollectionChanged(new(System.Collections.Specialized.NotifyCollectionChangedAction.Reset));
+    }
+}
+
 public static class CollectionExtensions
 {
     /// <summary>

@@ -103,8 +103,11 @@ public partial class RegisterViewModel : ViewModelBase
         _reports = reports;
         _clock = clock;
         Editor.PropertyChanged += OnEditorChanged;
+        // Началните стойности не бива да пускат търсене – то идва при отварянето на страницата.
+        _loading = true;
         From = new DateTime(clock.Today.Year, 1, 1);
         To = clock.Today;
+        _loading = false;
     }
 
     public DocumentDirection Direction { get; private set; }
@@ -116,7 +119,7 @@ public partial class RegisterViewModel : ViewModelBase
     public string NewLabel => IsIncoming ? "Нов входящ" : "Нов изходящ";
 
     public DocumentEditor Editor { get; } = new();
-    public ObservableCollection<Document> Documents { get; } = [];
+    public ListCollection<Document> Documents { get; } = [];
     public ObservableCollection<Attachment> Attachments { get; } = [];
     public ObservableCollection<WorkTask> DocTasks { get; } = [];
     public ObservableCollection<ReturnReceipt> Receipts { get; } = [];
@@ -170,7 +173,7 @@ public partial class RegisterViewModel : ViewModelBase
             ContactOptions = await _contacts.SearchAsync();
             var opposite = await _docs.SearchAsync(new DocumentFilter
             {
-                Direction = IsIncoming ? DocumentDirection.Outgoing : DocumentDirection.Incoming, Archived = null, Take = 300
+                Direction = IsIncoming ? DocumentDirection.Outgoing : DocumentDirection.Incoming, Archived = null, Take = 300, IncludeFiles = false
             });
             RelatedOptions = [new Option<int?>(null, "— няма —"), .. opposite.Select(d => new Option<int?>(d.Id, $"{d.RegIndex} – {d.Subject}"))];
         });
@@ -191,8 +194,10 @@ public partial class RegisterViewModel : ViewModelBase
         if (nav is { DocumentId: > 0 })
         {
             // Документ, отворен от търсенето или от началното табло – показваме го независимо от филтрите.
+            _loading = true;
             From = null;
             To = null;
+            _loading = false;
         }
         await SearchAsync();
 
@@ -213,7 +218,8 @@ public partial class RegisterViewModel : ViewModelBase
         }
     }
 
-    partial void OnSearchTextChanged(string value) => _ = SearchAsync();
+    partial void OnSearchTextChanged(string value) => _ = AfterTypingAsync(() => value == SearchText, SearchAsync);
+    private int _searchVersion;
     partial void OnStatusFilterChanged(DocumentStatus? value) => _ = SearchAsync();
     partial void OnCaseFileFilterChanged(int? value) => _ = SearchAsync();
     partial void OnOverdueOnlyChanged(bool value) => _ = SearchAsync();
@@ -225,6 +231,7 @@ public partial class RegisterViewModel : ViewModelBase
     private async Task SearchAsync()
     {
         if (_loading) return;
+        var version = ++_searchVersion;
         try
         {
             var list = await _docs.SearchAsync(new DocumentFilter
@@ -238,9 +245,9 @@ public partial class RegisterViewModel : ViewModelBase
                 OverdueOnly = OverdueOnly,
                 OpenOnly = OpenOnly
             });
+            if (version != _searchVersion) return; // междувременно е пуснато по-ново търсене
             var selectedId = SelectedDocument?.Id;
-            Documents.Clear();
-            foreach (var d in list) Documents.Add(d);
+            Documents.Reset(list);
             OnPropertyChanged(nameof(ResultCount));
             if (selectedId is { } id && !IsNew)
             {
@@ -325,10 +332,10 @@ public partial class RegisterViewModel : ViewModelBase
     {
         Attachments.Clear();
         foreach (var a in doc.Attachments.OrderBy(a => a.AddedAt)) Attachments.Add(a);
-        var tasks = await _tasks.SearchAsync();
+        var tasks = await _tasks.ForDocumentAsync(doc.Id);
         if (_current?.Id != doc.Id) return;
         DocTasks.Clear();
-        foreach (var t in tasks) if (t.DocumentId == doc.Id) DocTasks.Add(t);
+        foreach (var t in tasks) DocTasks.Add(t);
         Receipts.Clear();
         foreach (var r in doc.Receipts.OrderByDescending(r => r.SentDate)) Receipts.Add(r);
         var history = await _audit.ForEntityAsync("Document", doc.Id);

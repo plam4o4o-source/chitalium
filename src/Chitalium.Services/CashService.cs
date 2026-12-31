@@ -129,13 +129,21 @@ public class CashService(IDbFactory dbFactory, ICurrentUser currentUser, AuditSe
 
     public async Task<CashMonth> MonthAsync(CashAccount account, int year, int month)
     {
+        await Background.Switch();
         var start = new DateTime(year, month, 1);
-        var end = start.AddMonths(1);
-        var opening = await BalanceBeforeAsync(account, start);
+        var entries = await EntriesAsync(account, start, start.AddMonths(1));
+        return BuildMonth(account, start, await BalanceBeforeAsync(account, start), await LockedThroughAsync(account), entries);
+    }
+
+    private async Task<List<CashEntry>> EntriesAsync(CashAccount account, DateTime from, DateTime to)
+    {
         await using var db = DbFactory.Create();
-        var entries = (await db.Cash.AsNoTracking().Include(e => e.Project)
-                .Where(e => e.Account == account && e.Date >= start && e.Date < end).ToListAsync())
-            .OrderBy(e => e.Date).ThenBy(e => e.Direction).ThenBy(e => e.Id).ToList(); // в рамките на деня приходите са първи
+        return await db.Cash.AsNoTracking().Include(e => e.Project).Where(e => e.Account == account && e.Date >= from && e.Date < to).ToListAsync();
+    }
+
+    private static CashMonth BuildMonth(CashAccount account, DateTime start, decimal opening, DateTime? lockedThrough, IEnumerable<CashEntry> monthEntries)
+    {
+        var entries = monthEntries.OrderBy(e => e.Date).ThenBy(e => e.Direction).ThenBy(e => e.Id).ToList(); // в рамките на деня приходите са първи
         var balance = opening;
         var n = 0;
         foreach (var e in entries)
@@ -144,19 +152,15 @@ public class CashService(IDbFactory dbFactory, ICurrentUser currentUser, AuditSe
             e.Balance = balance;
             e.RowNumber = ++n;
         }
-        return new CashMonth(account, year, month, opening, entries.Sum(e => e.Income), entries.Sum(e => e.Expense),
-            await IsLockedAsync(account, end.AddDays(-1)), entries);
+        return new CashMonth(account, start.Year, start.Month, opening, entries.Sum(e => e.Income), entries.Sum(e => e.Expense),
+            lockedThrough is { } l && start.AddMonths(1).AddDays(-1) <= l, entries);
     }
 
     public async Task<CashYear> YearAsync(int year)
     {
-        var cash = new List<CashMonth>();
-        var bank = new List<CashMonth>();
-        for (var m = 1; m <= 12; m++)
-        {
-            cash.Add(await MonthAsync(CashAccount.Cash, year, m));
-            bank.Add(await MonthAsync(CashAccount.Bank, year, m));
-        }
+        await Background.Switch();
+        var cash = await MonthsAsync(CashAccount.Cash, year);
+        var bank = await MonthsAsync(CashAccount.Bank, year);
         var categories = cash.Concat(bank).SelectMany(m => m.Entries).Where(e => !e.IsTransfer)
             .GroupBy(e => (e.Direction, e.Category))
             .Select(g => new CashCategoryTotal(g.Key.Direction, g.Key.Category, g.Sum(e => e.Amount)))
@@ -164,9 +168,26 @@ public class CashService(IDbFactory dbFactory, ICurrentUser currentUser, AuditSe
         return new CashYear(year, cash, bank, categories);
     }
 
+    /// <summary>Дванайсетте месеца наведнъж: наличността в края на месеца е началната за следващия.</summary>
+    private async Task<List<CashMonth>> MonthsAsync(CashAccount account, int year)
+    {
+        var start = new DateTime(year, 1, 1);
+        var opening = await BalanceBeforeAsync(account, start);
+        var locked = await LockedThroughAsync(account);
+        var byMonth = (await EntriesAsync(account, start, start.AddYears(1))).ToLookup(e => e.Date.Month);
+        var months = new List<CashMonth>();
+        for (var m = 1; m <= 12; m++)
+        {
+            months.Add(BuildMonth(account, new DateTime(year, m, 1), opening, locked, byMonth[m]));
+            opening = months[^1].Closing;
+        }
+        return months;
+    }
+
     /// <summary>Годините, за които има записи, плюс текущата.</summary>
     public async Task<List<int>> YearsAsync()
     {
+        await Background.Switch();
         await using var db = DbFactory.Create();
         var dates = await db.Cash.Select(e => e.Date).ToListAsync();
         return dates.Select(d => d.Year).Append(clock.Today.Year).Distinct().OrderDescending().ToList();
