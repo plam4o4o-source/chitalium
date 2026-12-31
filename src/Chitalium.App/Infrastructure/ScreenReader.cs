@@ -31,10 +31,10 @@ public static class ScreenReader
 
     private static void SetName(FrameworkElement el)
     {
-        if (el is ButtonBase { Content: string { Length: > 0 } }) return; // надписът вече е името
+        if (el is ButtonBase { Content: string { Length: > 0 } content } && !IsIcon(content)) return; // надписът вече е името
         if (string.IsNullOrWhiteSpace(AutomationProperties.GetName(el)) && AutomationProperties.GetLabeledBy(el) is null)
         {
-            if (el is ButtonBase { Content: TextBlock caption }) AutomationProperties.SetLabeledBy(el, caption); // следи и променящ се надпис
+            if (el is ButtonBase { Content: TextBlock caption } && !IsIcon(caption.Text)) AutomationProperties.SetLabeledBy(el, caption); // следи и променящ се надпис
             else if (el is ButtonBase { ToolTip: null, CommandParameter: { } item } && ReferenceEquals(item, el.DataContext))
                 BindingOperations.SetBinding(el, AutomationProperties.NameProperty, new Binding { Converter = new RowNameConverter() }); // бутонът е целият ред
             else if (el is not ButtonBase && FindLabel(el) is { } label) AutomationProperties.SetLabeledBy(el, label);
@@ -52,6 +52,9 @@ public static class ScreenReader
         AutomationProperties.SetName(inner, AutomationProperties.GetName(el));
         AutomationProperties.SetLabeledBy(inner, AutomationProperties.GetLabeledBy(el));
     }
+
+    /// <summary>Знак от шрифта с икони (частната област на Unicode) – не се чете и не е име.</summary>
+    private static bool IsIcon(string text) => text.Length > 0 && text.All(c => c is >= '\uE000' and <= '\uF8FF');
 
     private static string? Fallback(FrameworkElement el) =>
         Ui.GetPlaceholder(el) is { Length: > 0 } placeholder ? placeholder.TrimEnd('…')

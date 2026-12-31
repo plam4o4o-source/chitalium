@@ -570,6 +570,9 @@ public partial class UiSmokeTests
                     Step($"{name}: {nav.Title}");
                     await sp.GetRequiredService<MainViewModel>().NavigateAsync(nav.ViewModel, nav.Parameter);
                     await Pump();
+                    foreach (var grid in Visuals(main.PageHost).OfType<DataGrid>().Where(g => g.IsVisible))
+                        foreach (var c in grid.Columns.Where(c => c.Visibility == Visibility.Visible && c.Width.IsStar && c.ActualWidth < Ui.ColumnMinWidth - 1))
+                            lock (errors) errors.Add($"[{name}] „{nav.Title}“: колоната „{c.Header}“ е само {c.ActualWidth:F0} точки и не се чете");
                     if (Visuals(main.PageHost).OfType<UserControl>().First().Content is not Grid { RowDefinitions.Count: > 0 } page) continue;
                     // Нищо от страницата не е отрязано: цялата е в превъртаната област и списъкът има място за няколко реда.
                     var bottom = page.TranslatePoint(new Point(0, page.RowDefinitions.Sum(r => r.ActualHeight)), main.PageHost).Y;

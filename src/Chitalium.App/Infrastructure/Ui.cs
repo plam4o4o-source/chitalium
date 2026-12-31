@@ -44,6 +44,27 @@ public static class Ui
     public static bool GetIsLoading(DependencyObject o) => (bool)o.GetValue(IsLoadingProperty);
     public static void SetIsLoading(DependencyObject o, bool v) => o.SetValue(IsLoadingProperty, v);
 
+    public const double MainColumnMinWidth = 130;
+    public const double ColumnMinWidth = 70;
+
+    /// <summary>
+    /// Гъвкавите колони (*) не се свиват под четима ширина: на тесен екран името оставаше „М…“. При недостиг таблицата се превърта настрани.
+    /// </summary>
+    public static readonly DependencyProperty ReadableColumnsProperty =
+        DependencyProperty.RegisterAttached("ReadableColumns", typeof(bool), typeof(Ui), new PropertyMetadata(false, (d, e) =>
+        {
+            if (d is not System.Windows.Controls.DataGrid grid || e.NewValue is not true) return;
+            grid.Loaded += (_, _) =>
+            {
+                foreach (var c in grid.Columns)
+                    if (c.Width.IsStar && c.ReadLocalValue(System.Windows.Controls.DataGridColumn.MinWidthProperty) == DependencyProperty.UnsetValue)
+                        c.MinWidth = c.Width.Value >= 2 ? MainColumnMinWidth : ColumnMinWidth;
+            };
+        }));
+
+    public static bool GetReadableColumns(DependencyObject o) => (bool)o.GetValue(ReadableColumnsProperty);
+    public static void SetReadableColumns(DependencyObject o, bool v) => o.SetValue(ReadableColumnsProperty, v);
+
     /// <summary>Тясна странична лента – само икони (малък екран или едър текст).</summary>
     public static readonly DependencyProperty CompactProperty =
         DependencyProperty.RegisterAttached("Compact", typeof(bool), typeof(Ui), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));

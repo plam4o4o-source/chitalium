@@ -738,6 +738,7 @@
     </Style>
     <Style TargetType="DataGrid">
         <Setter Property="ui:ScreenReader.AutoName" Value="True" />
+        <Setter Property="ui:Ui.ReadableColumns" Value="True" />
         <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
