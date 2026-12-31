@@ -36,7 +36,7 @@ public partial class MainWindow : Window
         vm.Toasts.Items.CollectionChanged += OnToastsChanged;
         ApplyScale();
         SizeChanged += (_, _) => ApplyCompact();
-        PageScroll.SizeChanged += (_, _) => PageHost.Width = Math.Max(PageScroll.ActualWidth, MinPageWidth);
+        PageScroll.LayoutUpdated += (_, _) => FitPage();
         ThemeManager.ScaleChanged += ApplyScale;
         // Моделът живее колкото програмата, а прозорецът се сменя при всеки нов вход.
         Closed += (_, _) =>
@@ -63,6 +63,53 @@ public partial class MainWindow : Window
     }
 
     private const double MinPageWidth = 840;
+    /// <summary>Най-малка височина на списъка и формата до него, ако страницата не е задала своя.</summary>
+    private const double MinListHeight = 340;
+    private object? _fittedPage;
+
+    /// <summary>
+    /// Страниците са разчетени да запълват прозореца. На нисък екран (напр. 1366×768 при 125 % или 1920×1080 при 200 %) долната им част
+    /// – формата с бутона „Запази“ – оставаше отрязана и недостъпна. Тогава страницата е по-висока от прозореца и се превърта.
+    /// </summary>
+    private void FitPage()
+    {
+        if (PageScroll.ActualHeight < 1) return;
+        var width = Math.Max(PageScroll.ActualWidth, MinPageWidth);
+        var height = Math.Max(PageScroll.ActualHeight, NeededHeight());
+        // Равните стойности не се задават отново – иначе всяко подреждане би предизвикало следващо.
+        if (!(Math.Abs(PageHost.Width - width) < 0.5)) PageHost.Width = width;
+        if (!(Math.Abs(PageHost.Height - height) < 0.5)) PageHost.Height = height;
+        if (ReferenceEquals(_fittedPage, PageHost.Content)) return;
+        _fittedPage = PageHost.Content;
+        PageScroll.ScrollToTop();
+    }
+
+    private double NeededHeight()
+    {
+        DependencyObject? child = PageHost;
+        while (child is not null and not System.Windows.Controls.UserControl)
+            child = VisualTreeHelper.GetChildrenCount(child) > 0 ? VisualTreeHelper.GetChild(child, 0) : null;
+        // Страница, която сама се превърта (табло, настройки), няма нужда от това.
+        if (child is not System.Windows.Controls.UserControl { Content: System.Windows.Controls.Grid { RowDefinitions.Count: > 0 } page }) return 0;
+        return Math.Ceiling(page.Margin.Top + page.Margin.Bottom
+            + page.RowDefinitions.Sum(r => !r.Height.IsStar ? r.ActualHeight : r.MinHeight > 0 ? r.MinHeight : MinListHeight));
+    }
+
+    /// <summary>Когато списъкът под мишката е стигнал края си, колелцето превърта страницата.</summary>
+    private void OnPageWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (PageScroll.ScrollableHeight < 1) return;
+        var v = e.OriginalSource as Visual;
+        for (DependencyObject? d = v; ; d = VisualTreeHelper.GetParent(d))
+        {
+            if (d is null) return; // отворен списък (Popup) – превърта се той
+            if (ReferenceEquals(d, PageScroll)) break;
+            if (d is System.Windows.Controls.ScrollViewer s && (e.Delta < 0 ? s.VerticalOffset < s.ScrollableHeight - 0.5 : s.VerticalOffset > 0.5)) return;
+        }
+        PageScroll.ScrollToVerticalOffset(PageScroll.VerticalOffset - e.Delta / 2.0);
+        e.Handled = true;
+    }
+
     /// <summary>Под тази полезна ширина страничната лента показва само иконите.</summary>
     private const double CompactBelow = 1120;
 

@@ -565,6 +565,25 @@ public partial class UiSmokeTests
                 if (main.ActualHeight > height + 1 || main.ActualWidth > width + 1)
                     lock (errors) errors.Add($"[{name}] главният прозорец е {main.ActualWidth:F0}×{main.ActualHeight:F0} и излиза от екрана {width}×{height}");
                 Screenshot(main, $"екран-{name}-главен");
+                foreach (var nav in sp.GetRequiredService<MainViewModel>().NavItems.ToList())
+                {
+                    Step($"{name}: {nav.Title}");
+                    await sp.GetRequiredService<MainViewModel>().NavigateAsync(nav.ViewModel, nav.Parameter);
+                    await Pump();
+                    if (Visuals(main.PageHost).OfType<UserControl>().First().Content is not Grid { RowDefinitions.Count: > 0 } page) continue;
+                    // Нищо от страницата не е отрязано: цялата е в превъртаната област и списъкът има място за няколко реда.
+                    var bottom = page.TranslatePoint(new Point(0, page.RowDefinitions.Sum(r => r.ActualHeight)), main.PageHost).Y;
+                    if (bottom > main.PageScroll.ExtentHeight + 1)
+                        lock (errors) errors.Add($"[{name}] „{nav.Title}“: долната част е отрязана ({bottom:F0} от {main.PageScroll.ExtentHeight:F0})");
+                    if (page.RowDefinitions.Last().ActualHeight < 199)
+                        lock (errors) errors.Add($"[{name}] „{nav.Title}“: за формата остават само {page.RowDefinitions.Last().ActualHeight:F0} точки");
+                    if (nav.ViewModel == typeof(MembersViewModel) || nav.ViewModel == typeof(RegisterViewModel))
+                    {
+                        main.PageScroll.ScrollToEnd();
+                        await Pump();
+                        Screenshot(main, $"екран-{name}-{nav.Title}-долу");
+                    }
+                }
                 main.CloseWithoutPrompt();
                 await Pump();
             }

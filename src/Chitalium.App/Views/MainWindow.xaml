@@ -208,9 +208,26 @@
             </Border>
 
             <!-- Съдържание с анимиран преход -->
-            <!-- На много тесен екран страницата запазва най-малката си ширина и се превърта настрани, вместо да се отрязва. -->
-            <ScrollViewer x:Name="PageScroll" Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False">
-                <v:AnimatedContent x:Name="PageHost" Content="{Binding CurrentPage}" Focusable="False" ui:Ui.IsLoading="{Binding CurrentPage.IsBusy, FallbackValue=False}" />
+            <!-- На малък екран страницата запазва най-малките си размери и се превърта, вместо да се отрязва. Лентите са върху
+                 полето около страницата: появата им не променя ширината ѝ. -->
+            <ScrollViewer x:Name="PageScroll" Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Focusable="False"
+                          PreviewMouseWheel="OnPageWheel">
+                <ScrollViewer.Template>
+                    <ControlTemplate TargetType="ScrollViewer">
+                        <Grid>
+                            <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" CanContentScroll="{TemplateBinding CanContentScroll}" />
+                            <ScrollBar x:Name="PART_VerticalScrollBar" HorizontalAlignment="Right" Orientation="Vertical"
+                                       Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}"
+                                       Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                       Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}" />
+                            <ScrollBar x:Name="PART_HorizontalScrollBar" VerticalAlignment="Bottom" Orientation="Horizontal"
+                                       Maximum="{TemplateBinding ScrollableWidth}" ViewportSize="{TemplateBinding ViewportWidth}"
+                                       Value="{Binding HorizontalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                       Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}" />
+                        </Grid>
+                    </ControlTemplate>
+                </ScrollViewer.Template>
+                <v:AnimatedContent x:Name="PageHost" Width="840" Height="600" Content="{Binding CurrentPage}" Focusable="False" ui:Ui.IsLoading="{Binding CurrentPage.IsBusy, FallbackValue=False}" />
             </ScrollViewer>
 
             <!-- Дълго действие: напредък и прекъсване -->
