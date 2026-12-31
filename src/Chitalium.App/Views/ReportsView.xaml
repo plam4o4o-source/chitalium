@@ -62,9 +62,9 @@
                         <ui:GapWrapPanel>
                             <StackPanel Orientation="Horizontal" Visibility="{Binding Selected.UsesPeriod, Converter={StaticResource BoolToVis}, FallbackValue=Visible}">
                                 <TextBlock Text="От" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource Brush.TextSecondary}" />
-                                <DatePicker Width="140" SelectedDate="{Binding From}" Margin="0,0,12,0" />
+                                <DatePicker AutomationProperties.Name="От дата" Width="140" SelectedDate="{Binding From}" Margin="0,0,12,0" />
                                 <TextBlock Text="до" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource Brush.TextSecondary}" />
-                                <DatePicker Width="140" SelectedDate="{Binding To}" Margin="0,0,12,0" />
+                                <DatePicker AutomationProperties.Name="До дата" Width="140" SelectedDate="{Binding To}" Margin="0,0,12,0" />
                             </StackPanel>
                             <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE768;" Content="Генерирай" Command="{Binding BuildCommand}" />
                         </ui:GapWrapPanel>

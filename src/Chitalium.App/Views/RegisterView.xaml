@@ -260,8 +260,8 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBox Text="{Binding NewTaskTitle, UpdateSourceTrigger=PropertyChanged}" ui:Ui.Placeholder="Резолюция, напр. „За отговор до 20.12. – Н. Иванова“" Margin="0,0,8,0" />
-                                <ComboBox Grid.Column="1" ItemsSource="{Binding AssigneeOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding NewTaskAssignee}" Margin="0,0,8,10" />
-                                <DatePicker Grid.Column="2" SelectedDate="{Binding NewTaskDue}" Margin="0,0,8,10" />
+                                <ComboBox AutomationProperties.Name="Изпълнител на задачата" Grid.Column="1" ItemsSource="{Binding AssigneeOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding NewTaskAssignee}" Margin="0,0,8,10" />
+                                <DatePicker AutomationProperties.Name="Срок на задачата" Grid.Column="2" SelectedDate="{Binding NewTaskDue}" Margin="0,0,8,10" />
                                 <Button Grid.Column="3" Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE710;" Content="Добави" Command="{Binding AddTaskCommand}" Margin="0,0,0,10" />
                             </Grid>
                             <DataGrid ItemsSource="{Binding DocTasks}" KeyboardNavigation.TabNavigation="Continue" RowHeight="34">

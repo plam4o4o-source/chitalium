@@ -29,7 +29,7 @@
                 <Button ui:Ui.Icon="&#xE9F9;" Content="Excel" Command="{Binding ExportCommand}" ToolTip="Регистърът на даренията (според филтъра)" />
             </ui:GapWrapPanel>
             <ui:GapWrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
-                <ComboBox Width="140" ItemsSource="{Binding YearFilterOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding YearFilter}" Margin="0,0,10,0" />
+                <ComboBox AutomationProperties.Name="Година" Width="140" ItemsSource="{Binding YearFilterOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding YearFilter}" Margin="0,0,10,0" />
                 <TextBox Width="260" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" ui:Ui.Placeholder="Търсене по дарител, №, вещи…" Margin="0" />
             </ui:GapWrapPanel>
         </Grid>

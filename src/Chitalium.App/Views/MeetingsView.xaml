@@ -35,8 +35,8 @@
                         ToolTip="Членове на настоятелството и проверителната комисия и срок на мандата" />
             </ui:GapWrapPanel>
             <ui:GapWrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
-                <ComboBox Width="200" ItemsSource="{Binding BodyFilterOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding BodyFilter}" Margin="0,0,10,0" />
-                <ComboBox Width="130" ItemsSource="{Binding YearOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding YearFilter}" Margin="0,0,10,0" />
+                <ComboBox AutomationProperties.Name="Орган" Width="200" ItemsSource="{Binding BodyFilterOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding BodyFilter}" Margin="0,0,10,0" />
+                <ComboBox AutomationProperties.Name="Година" Width="130" ItemsSource="{Binding YearOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding YearFilter}" Margin="0,0,10,0" />
                 <TextBox Width="220" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" ui:Ui.Placeholder="Търсене в дневен ред и решения…" Margin="0" />
             </ui:GapWrapPanel>
         </Grid>

@@ -49,7 +49,7 @@
                     <DataGridTextColumn Header="Наименование на делото" Binding="{Binding Title}" Width="2.5*" ElementStyle="{StaticResource CellText}" />
                     <DataGridTextColumn Header="Раздел" Binding="{Binding Section}" Width="*" ElementStyle="{StaticResource CellText}" />
                     <DataGridTextColumn Header="Срок на съхранение" Binding="{Binding RetentionText}" Width="140" ElementStyle="{StaticResource CellText}" />
-                    <DataGridCheckBoxColumn Header="Активно" Binding="{Binding IsActive}" Width="80" />
+                    <DataGridCheckBoxColumn ElementStyle="{StaticResource GridCheckBox}" Header="Активно" Binding="{Binding IsActive}" Width="80" />
                 </DataGrid.Columns>
             </DataGrid>
             <Border Grid.Column="2" Style="{StaticResource Card}" Visibility="{Binding IsEditing, Converter={StaticResource InvBoolToVis}}">

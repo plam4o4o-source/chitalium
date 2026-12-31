@@ -28,7 +28,7 @@
             <Border Grid.Column="1" Background="{DynamicResource Brush.AccentSoft}" CornerRadius="10" Padding="12,8" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="Годишен доклад за" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,8,0" />
-                    <ComboBox Width="80" ItemsSource="{Binding YearOptions}" SelectedItem="{Binding ReportYear}" Margin="0,0,8,0" />
+                    <ComboBox AutomationProperties.Name="Година на доклада" Width="80" ItemsSource="{Binding YearOptions}" SelectedItem="{Binding ReportYear}" Margin="0,0,8,0" />
                     <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE8A5;" Content="Създай (Word)" Command="{Binding AnnualReportCommand}" Margin="0"
                             ToolTip="Доклад за осъществените читалищни дейности (чл. 26а от ЗНЧ, до 31 март) – сглобява се от членовете, органите, заседанията, съставите, проявите и имуществото." />
                 </StackPanel>
@@ -46,7 +46,7 @@
                 <Button ui:Ui.Icon="&#xE9F9;" Content="Excel" Command="{Binding ExportCommand}" ToolTip="Проявите за годината като Excel файл" />
             </ui:GapWrapPanel>
             <ui:GapWrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
-                <ComboBox Width="90" ItemsSource="{Binding YearOptions}" SelectedItem="{Binding Year}" Margin="0,0,10,0" />
+                <ComboBox AutomationProperties.Name="Година" Width="90" ItemsSource="{Binding YearOptions}" SelectedItem="{Binding Year}" Margin="0,0,10,0" />
                 <TextBox Width="240" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" ui:Ui.Placeholder="Търсене по проява, място, награда…" Margin="0" />
             </ui:GapWrapPanel>
         </Grid>
@@ -74,7 +74,7 @@
                             <DataGridTextColumn Header="Вид" Binding="{Binding Kind, Converter={StaticResource EnumText}}" Width="*" ElementStyle="{StaticResource CellText}" />
                             <DataGridTextColumn Header="Ръководител" Binding="{Binding Leader}" Width="*" ElementStyle="{StaticResource CellText}" />
                             <DataGridTextColumn Header="Участници" Binding="{Binding Participants}" Width="80" ElementStyle="{StaticResource CellText}" />
-                            <DataGridCheckBoxColumn Header="Действа" Binding="{Binding IsActive}" Width="70" />
+                            <DataGridCheckBoxColumn ElementStyle="{StaticResource GridCheckBox}" Header="Действа" Binding="{Binding IsActive}" Width="70" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>

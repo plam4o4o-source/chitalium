@@ -59,7 +59,7 @@ public static class ScreenReader
           ?? (el is DataGrid or ListBox or TreeView ? (el.DataContext as ViewModelBase)?.Title ?? "Списък" : null);
 
     /// <summary>Етикетът е пред полето в същия панел; ако полето е в собствен панел (дата „от – до“) – пред панела.</summary>
-    private static TextBlock? FindLabel(FrameworkElement el)
+    private static UIElement? FindLabel(FrameworkElement el)
     {
         var style = el.TryFindResource("Label");
         DependencyObject child = el;
@@ -70,6 +70,7 @@ public static class ScreenReader
                 for (var i = panel.Children.IndexOf((UIElement)child) - 1; i >= 0; i--)
                 {
                     if (panel.Children[i] is TextBlock t && t.Style == style) return t;
+                    if (panel.Children[i] is Label l && l.Target == el) return l;
                     if (IsField(panel.Children[i])) return null; // етикетът по-назад е на друго поле
                 }
             else if (parent is Control) return null;

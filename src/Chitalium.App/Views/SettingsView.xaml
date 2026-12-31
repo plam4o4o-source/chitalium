@@ -108,7 +108,7 @@
                                 <PasswordBox x:Name="MailPasswordBox" PasswordChanged="OnMailPasswordChanged" Margin="0,0,0,10" />
                                 <TextBlock Text="Подател: адрес и име" Style="{StaticResource Label}" />
                                 <TextBox Text="{Binding MailFrom, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6" />
-                                <TextBox Text="{Binding MailFromName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
+                                <TextBox AutomationProperties.Name="Подател – име" Text="{Binding MailFromName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
                             </StackPanel>
                         </Grid>
                         <ui:GapWrapPanel IsEnabled="{Binding IsAdmin}">

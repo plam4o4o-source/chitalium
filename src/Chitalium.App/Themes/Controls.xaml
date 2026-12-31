@@ -612,7 +612,7 @@
                             <DatePickerTextBox x:Name="PART_TextBox" Margin="10,0,4,0" VerticalAlignment="Center" />
                             <!-- Съдържанието трябва да е зададено: иначе DatePicker слага в бутона текста „Show Calendar“. -->
                             <Button x:Name="PART_Button" Grid.Column="1" Style="{StaticResource Btn.Icon}" Width="30" Height="28" Margin="0,0,2,0"
-                                    Focusable="False" ToolTip="Покажи календара">
+                                    Focusable="False" ToolTip="Покажи календара" AutomationProperties.Name="Покажи календара">
                                 <TextBlock Text="&#xE787;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.TextSecondary}" />
                             </Button>
                             <Popup x:Name="PART_Popup" Grid.ColumnSpan="2" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" />
@@ -729,6 +729,13 @@
     </Style>
 
     <!-- ===================== Таблици ===================== -->
+    <!-- Tab минава през цялата таблица като през едно поле; без това обхожда всяка клетка от реда. -->
+    <Style TargetType="DataGridCellsPanel">
+        <Setter Property="KeyboardNavigation.TabNavigation" Value="Continue" />
+    </Style>
+    <Style x:Key="GridCheckBox" TargetType="CheckBox" BasedOn="{x:Static DataGridCheckBoxColumn.DefaultElementStyle}">
+        <Setter Property="AutomationProperties.Name" Value="{Binding Column.Header, RelativeSource={RelativeSource AncestorType=DataGridCell}}" />
+    </Style>
     <Style TargetType="DataGrid">
         <Setter Property="ui:ScreenReader.AutoName" Value="True" />
         <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />

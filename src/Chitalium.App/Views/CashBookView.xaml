@@ -43,10 +43,10 @@
                         Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" ToolTip="Наличността в касата и банката при започване на работа с програмата" />
             </ui:GapWrapPanel>
             <ui:GapWrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
-                <ComboBox Width="160" ItemsSource="{Binding AccountOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Account}" Margin="0,0,10,0" />
+                <ComboBox AutomationProperties.Name="Каса или сметка" Width="160" ItemsSource="{Binding AccountOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Account}" Margin="0,0,10,0" />
                 <Button ui:Ui.Icon="&#xE76B;" Command="{Binding PreviousMonthCommand}" ToolTip="Предходен месец" Margin="0,0,4,0" />
-                <ComboBox Width="120" ItemsSource="{Binding MonthOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Month}" Margin="0,0,4,0" />
-                <ComboBox Width="80" ItemsSource="{Binding YearOptions}" SelectedItem="{Binding Year}" Margin="0,0,4,0" />
+                <ComboBox AutomationProperties.Name="Месец" Width="120" ItemsSource="{Binding MonthOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Month}" Margin="0,0,4,0" />
+                <ComboBox AutomationProperties.Name="Година" Width="80" ItemsSource="{Binding YearOptions}" SelectedItem="{Binding Year}" Margin="0,0,4,0" />
                 <Button ui:Ui.Icon="&#xE76C;" Command="{Binding NextMonthCommand}" ToolTip="Следващ месец" Margin="0" />
             </ui:GapWrapPanel>
         </Grid>

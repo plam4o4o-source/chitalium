@@ -21,7 +21,7 @@
         </StackPanel>
         <ui:GapWrapPanel Grid.Row="1" Margin="0,0,0,12">
             <TextBlock Text="Година:" VerticalAlignment="Center" Margin="0,0,8,0" />
-            <ComboBox Width="100" ItemsSource="{Binding YearOptions}" SelectedItem="{Binding Year}" Margin="0,0,12,0" />
+            <ComboBox AutomationProperties.Name="Година на отчета" Width="100" ItemsSource="{Binding YearOptions}" SelectedItem="{Binding Year}" Margin="0,0,12,0" />
             <Button ui:Ui.Icon="&#xE9F9;" Content="Excel" Command="{Binding ExportCommand}" ToolTip="Всички раздели във файл за проверка и попълване" />
             <Button ui:Ui.Icon="&#xE70F;" Content="Ръчни данни" Command="{Binding EditManualCommand}"
                     Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" ToolTip="Библиотека, персонал, компютри – данни, които програмата не води" />

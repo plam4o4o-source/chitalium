@@ -34,10 +34,10 @@
                 <Button Style="{StaticResource Btn.Ghost}" Content="Тази седмица" Command="{Binding ThisWeekCommand}" />
                 <Button Style="{StaticResource Btn.Icon}" ui:Ui.Icon="&#xE76C;" Command="{Binding NextPeriodCommand}" ToolTip="Следващ период" />
                 <DatePicker SelectedDate="{Binding From}" Width="130" Margin="8,0,8,0" ToolTip="Начало на периода" />
-                <ComboBox Width="130" ItemsSource="{Binding RangeOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding RangeDays}" />
+                <ComboBox AutomationProperties.Name="Показан период" Width="130" ItemsSource="{Binding RangeOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding RangeDays}" />
             </ui:GapWrapPanel>
             <ui:GapWrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
-                <ComboBox Width="160" ItemsSource="{Binding HallFilterOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding HallFilter}" Margin="0,0,10,0" />
+                <ComboBox AutomationProperties.Name="Зала" Width="160" ItemsSource="{Binding HallFilterOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding HallFilter}" Margin="0,0,10,0" />
                 <TextBox Width="220" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" ui:Ui.Placeholder="Търсене по повод, наемател…" Margin="0" />
             </ui:GapWrapPanel>
         </Grid>
@@ -252,7 +252,7 @@
                                 <DockPanel Margin="0,6,0,0">
                                     <Button DockPanel.Dock="Right" Content="Повтори" Command="{Binding RepeatCommand}" Margin="8,0,0,0" />
                                     <TextBlock Text="до" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                    <DatePicker SelectedDate="{Binding RepeatUntil}" />
+                                    <DatePicker AutomationProperties.Name="Повтаряне до дата" SelectedDate="{Binding RepeatUntil}" />
                                 </DockPanel>
                             </StackPanel>
                         </StackPanel>

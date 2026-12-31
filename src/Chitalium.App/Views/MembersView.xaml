@@ -41,7 +41,7 @@
                 </StackPanel>
             </ui:GapWrapPanel>
             <ui:GapWrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
-                <ComboBox Width="190" ItemsSource="{Binding FilterOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Filter}" Margin="0,0,10,0" />
+                <ComboBox AutomationProperties.Name="Показани членове" Width="190" ItemsSource="{Binding FilterOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Filter}" Margin="0,0,10,0" />
                 <ComboBox Width="90" ItemsSource="{Binding YearOptions}" SelectedItem="{Binding Year}" Margin="0,0,10,0" ToolTip="Година на членския внос" />
                 <TextBox Width="240" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" ui:Ui.Placeholder="Търсене по №, име, адрес, телефон…" Margin="0" />
             </ui:GapWrapPanel>

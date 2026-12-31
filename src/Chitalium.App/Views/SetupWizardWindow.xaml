@@ -86,7 +86,7 @@
                            Text="Програмата прави резервни копия всеки ден, но ако дискът на компютъра се повреди, ще се загубят заедно с данните. Изберете USB памет, външен диск или синхронизирана папка (OneDrive, Google Drive) – копията ще се записват и там автоматично." />
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Content="Избери папка…" Command="{Binding PickMirrorCommand}" Margin="6,0,0,0" />
-                    <TextBox Text="{Binding MirrorFolder, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBox AutomationProperties.Name="Папка за копие извън компютъра" Text="{Binding MirrorFolder, UpdateSourceTrigger=PropertyChanged}" />
                 </DockPanel>
                 <TextBlock Text="{Binding MirrorWarning}" Foreground="{DynamicResource Brush.WarningText}" TextWrapping="Wrap" Margin="0,8,0,0"
                            Visibility="{Binding MirrorWarning, Converter={StaticResource BoolToVis}}" />

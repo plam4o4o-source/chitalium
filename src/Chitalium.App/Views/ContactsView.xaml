@@ -34,7 +34,7 @@
                         Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" />
             </ui:GapWrapPanel>
             <ui:GapWrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
-                <ComboBox Width="170" ItemsSource="{Binding TypeFilterOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding TypeFilter}" Margin="0,0,10,0" />
+                <ComboBox AutomationProperties.Name="Вид контакти" Width="170" ItemsSource="{Binding TypeFilterOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding TypeFilter}" Margin="0,0,10,0" />
                 <TextBox Width="280" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" ui:Ui.Placeholder="Търсене по име, град, ЕИК, имейл…" Margin="0" />
             </ui:GapWrapPanel>
         </Grid>
