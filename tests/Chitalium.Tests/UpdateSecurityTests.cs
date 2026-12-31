@@ -206,6 +206,14 @@ public class InterruptedDownloadTests : IDisposable
         new UpdateOptions { ExplicitChannel = "stable" },
         new TestVelopackLocator("Chitalium", "1.0.0", _packages));
 
+    /// <summary>Инсталираната програма е неподписана – както всички издания досега.</summary>
+    private async Task VerifyAsync(UpdateInfo update)
+    {
+        var exe = Path.Combine(_root, "Chitalium.exe");
+        await File.WriteAllBytesAsync(exe, [1, 2, 3]);
+        await VelopackUpdateBackend.VerifyDownloadedAsync(update, NullLogger.Instance, default, _packages, exe);
+    }
+
     private string Downloaded => Path.Combine(_packages, "Chitalium-2.0.0-stable-full.nupkg");
 
     [Fact]
@@ -221,7 +229,7 @@ public class InterruptedDownloadTests : IDisposable
         Assert.True(_packageRequests >= 1);
         _cutConnections = 0;
         await mgr.DownloadUpdatesAsync(update);
-        await VelopackUpdateBackend.VerifyDownloadedAsync(update, NullLogger.Instance, default, _packages);
+        await VerifyAsync(update);
         Assert.Equal(_package, await File.ReadAllBytesAsync(Downloaded));
     }
 
@@ -250,10 +258,10 @@ public class InterruptedDownloadTests : IDisposable
             f.WriteByte(0);
             f.WriteByte(1);
         }
-        await Assert.ThrowsAsync<UpdateIntegrityException>(() => VelopackUpdateBackend.VerifyDownloadedAsync(update, NullLogger.Instance, default, _packages));
+        await Assert.ThrowsAsync<UpdateIntegrityException>(() => VerifyAsync(update));
         Assert.False(File.Exists(Downloaded));
         await mgr.DownloadUpdatesAsync(update);
-        await VelopackUpdateBackend.VerifyDownloadedAsync(update, NullLogger.Instance, default, _packages);
+        await VerifyAsync(update);
     }
 
     [Fact]
@@ -263,7 +271,7 @@ public class InterruptedDownloadTests : IDisposable
         var mgr = Manager();
         var update = (await mgr.CheckForUpdatesAsync())!;
         await mgr.DownloadUpdatesAsync(update); // Velopack се задоволява със SHA-1
-        var ex = await Assert.ThrowsAsync<UpdateIntegrityException>(() => VelopackUpdateBackend.VerifyDownloadedAsync(update, NullLogger.Instance, default, _packages));
+        var ex = await Assert.ThrowsAsync<UpdateIntegrityException>(() => VerifyAsync(update));
         Assert.Contains("няма публикувана контролна сума", ex.Message);
     }
 }

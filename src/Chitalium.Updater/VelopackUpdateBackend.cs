@@ -115,7 +115,9 @@ public class VelopackUpdateBackend(GitHubReleaseClient github, ILogger<VelopackU
     /// Проверка на изтегления пакет – общата за програмата и за теста на реално обновяване в CI.
     /// Отхвърленият пакет се изтрива, иначе Velopack го намира на диска и не го изтегля отново.
     /// </summary>
-    public static async Task VerifyDownloadedAsync(UpdateInfo update, ILogger log, CancellationToken ct, string? packages = null)
+    /// <param name="installedExe">Инсталираната програма, с чийто подпис се сравнява; по подразбиране – работещата. Друга подават само тестовете:
+    /// там работещата програма е dotnet.exe, подписана от Microsoft.</param>
+    public static async Task VerifyDownloadedAsync(UpdateInfo update, ILogger log, CancellationToken ct, string? packages = null, string? installedExe = null)
     {
         var asset = update.TargetFullRelease;
         var packagesDir = packages ?? VelopackLocator.Current.PackagesDir ?? "";
@@ -128,7 +130,7 @@ public class VelopackUpdateBackend(GitHubReleaseClient github, ILogger<VelopackU
         try
         {
             await PackageIntegrity.VerifyAsync(path, new PackageIntegrity.Part(path, asset.SHA256), deltas, ct, asset.Version.ToString());
-            VerifySignature(path, log);
+            VerifySignature(path, installedExe ?? Environment.ProcessPath, log);
         }
         catch (UpdateIntegrityException)
         {
@@ -150,10 +152,10 @@ public class VelopackUpdateBackend(GitHubReleaseClient github, ILogger<VelopackU
     }
 
     /// <summary>Правилата са в <see cref="SignaturePolicy"/>.</summary>
-    private static void VerifySignature(string packagePath, ILogger log)
+    private static void VerifySignature(string packagePath, string? currentExe, ILogger log)
     {
         if (!OperatingSystem.IsWindows()) return; // програмата работи само под Windows; тук стигат само тестовете
-        var currentExe = Environment.ProcessPath ?? throw new UpdateIntegrityException("Подписът на инсталираната програма не може да бъде проверен.");
+        if (currentExe is null) throw new UpdateIntegrityException("Подписът на инсталираната програма не може да бъде проверен.");
         SignaturePolicy.Verify(packagePath, Path.GetFileName(currentExe), Authenticode.Inspect(currentExe),
             f => OperatingSystem.IsWindows() ? Authenticode.Inspect(f) : SignatureInfo.None,
             Path.Combine(Path.GetTempPath(), $"chitalium-verify-{Guid.NewGuid():N}"), log);
