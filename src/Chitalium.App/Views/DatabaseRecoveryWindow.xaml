@@ -16,10 +16,10 @@
             </StackPanel>
             <TextBlock x:Name="Message" TextWrapping="Wrap" LineHeight="20" Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,4,0,0" />
             <Border CornerRadius="8" Padding="12,10" Margin="0,14,0,0" Background="{DynamicResource Brush.AccentSoft}">
-                <TextBlock x:Name="BackupText" TextWrapping="Wrap" LineHeight="20" Text="Проверяват се резервните копия…" AutomationProperties.LiveSetting="Polite" />
+                <TextBlock x:Name="BackupText" TextWrapping="Wrap" LineHeight="20" Text="Проверяват се резервните копия…" ui:ScreenReader.Live="Polite" />
             </Border>
             <TextBlock x:Name="ErrorText" Foreground="{DynamicResource Brush.DangerText}" TextWrapping="Wrap" Margin="0,12,0,0" Visibility="Collapsed"
-                       AutomationProperties.LiveSetting="Assertive" />
+                       ui:ScreenReader.Live="Assertive" />
             <Button x:Name="RestoreButton" Style="{StaticResource Btn.Primary}" Content="Възстанови от копието" ui:Ui.Icon="&#xE777;" Margin="0,18,0,0" IsEnabled="False" Click="OnRestore" />
             <ui:GapWrapPanel Margin="0,10,0,0">
                 <Button x:Name="OtherButton" Content="Друго копие…" ui:Ui.Icon="&#xE8E5;" Click="OnOther" />

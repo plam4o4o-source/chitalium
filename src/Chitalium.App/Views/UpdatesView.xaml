@@ -6,7 +6,7 @@
         <StackPanel Margin="28,20,28,24" MaxWidth="1100" HorizontalAlignment="Left">
             <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
                 <Border Width="42" Height="42" CornerRadius="11" Background="{DynamicResource Brush.AccentSoft}">
-                    <TextBlock Text="&#xE777;" Style="{StaticResource Icon}" FontSize="20" Foreground="{DynamicResource Brush.Accent}" />
+                    <TextBlock Text="&#xE777;" Style="{StaticResource Icon}" FontSize="20" Foreground="{DynamicResource Brush.AccentText}" />
                 </Border>
                 <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
                     <TextBlock Text="{Binding Title}" Style="{StaticResource H1}" />
@@ -25,22 +25,22 @@
                         <TextBlock Text="{Binding StatusText}" FontSize="19" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap" />
                         <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
                             <StackPanel Margin="0,0,36,0">
-                                <TextBlock Text="ТЕКУЩА ВЕРСИЯ" FontSize="11" Foreground="#B3FFFFFF" />
+                                <TextBlock Text="ТЕКУЩА ВЕРСИЯ" FontSize="11" Foreground="White" />
                                 <TextBlock Text="{Binding CurrentVersion}" FontSize="24" FontWeight="Bold" Foreground="White" />
                             </StackPanel>
                             <StackPanel Margin="0,0,36,0">
-                                <TextBlock Text="НАЙ-НОВА ВЕРСИЯ" FontSize="11" Foreground="#B3FFFFFF" />
+                                <TextBlock Text="НАЙ-НОВА ВЕРСИЯ" FontSize="11" Foreground="White" />
                                 <TextBlock Text="{Binding LatestVersion}" FontSize="24" FontWeight="Bold" Foreground="White" />
                             </StackPanel>
                             <StackPanel>
-                                <TextBlock Text="ПОСЛЕДНА ПРОВЕРКА" FontSize="11" Foreground="#B3FFFFFF" />
+                                <TextBlock Text="ПОСЛЕДНА ПРОВЕРКА" FontSize="11" Foreground="White" />
                                 <TextBlock Text="{Binding LastCheck}" FontSize="15" FontWeight="SemiBold" Foreground="White" Margin="0,6,0,0" />
                             </StackPanel>
                         </StackPanel>
                         <ProgressBar Value="{Binding Progress, Mode=OneWay}" Maximum="100" Height="6" Margin="0,16,0,0" MaxWidth="520" HorizontalAlignment="Left" Width="520"
                                      Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVis}}" />
                         <TextBlock Text="{Binding Error}" Foreground="#FFFFD6D6" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="{Binding Error, Converter={StaticResource BoolToVis}}" />
-                        <TextBlock Foreground="#E6FFFFFF" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="{Binding IsInstalled, Converter={StaticResource InvBoolToVis}}"
+                        <TextBlock Foreground="White" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="{Binding IsInstalled, Converter={StaticResource InvBoolToVis}}"
                                    Text="Програмата е стартирана без инсталатор (напр. от папка за разработка). Проверката за нова версия работи, но автоматичното инсталиране е възможно само при инсталирана програма." />
                     </StackPanel>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="20,0,0,0">

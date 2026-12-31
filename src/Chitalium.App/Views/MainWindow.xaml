@@ -117,7 +117,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="&#xE825;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brush.Accent}" FontSize="18" />
+                        <TextBlock Text="&#xE825;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brush.AccentText}" FontSize="18" />
                         <TextBlock x:Name="OrgText" Text="{Binding Organization}" ToolTip="{Binding Organization}" Margin="10,0,0,0" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}"
                                    VerticalAlignment="Center" MaxWidth="380" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
@@ -142,7 +142,7 @@
                                                 <Button Style="{StaticResource Btn.Ghost}" Margin="0" Padding="4" HorizontalContentAlignment="Stretch" HorizontalAlignment="Stretch"
                                                         Command="{Binding DataContext.OpenSearchHitCommand, ElementName=SearchList}" CommandParameter="{Binding}">
                                                     <StackPanel>
-                                                        <TextBlock Text="{Binding Kind}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Accent}" />
+                                                        <TextBlock Text="{Binding Kind}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Brush.AccentText}" />
                                                         <TextBlock Text="{Binding Title}" Foreground="{DynamicResource Brush.Text}" TextTrimming="CharacterEllipsis" />
                                                         <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                                                     </StackPanel>
@@ -218,7 +218,7 @@
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Content="Прекъсни" Command="{Binding CancelCommand}" IsEnabled="{Binding CanCancel}" Margin="12,0,0,0" />
                         <TextBlock DockPanel.Dock="Right" Text="{Binding PercentText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,0" />
-                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ui:ScreenReader.Live="Polite" />
                     </DockPanel>
                     <ProgressBar Value="{Binding Percent, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate}" Maximum="100" Height="6" Margin="0,10,0,0"
                                  AutomationProperties.Name="{Binding Title}" />

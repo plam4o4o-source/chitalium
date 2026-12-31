@@ -27,16 +27,7 @@ public partial class LoginWindow : Window
         {
             if (e.ButtonState == MouseButtonState.Pressed) DragMove();
         };
-        Loaded += async (_, _) =>
-        {
-            UserBox.Focus();
-            if (await users.HasOnlyDefaultAdminAsync())
-            {
-                FirstRunHint.Visibility = Visibility.Visible;
-                UserBox.Text = UserService.DefaultAdminName;
-                PassBox.Focus();
-            }
-        };
+        Loaded += (_, _) => UserBox.Focus();
     }
 
     private async void OnLogin(object sender, RoutedEventArgs e)

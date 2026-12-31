@@ -35,7 +35,11 @@ public partial class DialogWindow : Window
             YesButton.IsDefault = false;
             NoButton.IsDefault = true;
         }
-        Loaded += (_, _) => (NoButton.IsDefault ? NoButton : YesButton).Focus();
+        Loaded += (_, _) =>
+        {
+            (NoButton.IsDefault ? NoButton : YesButton).Focus();
+            ScreenReader.Announce(this, message);
+        };
         MouseLeftButtonDown += (_, e) =>
         {
             if (e.ButtonState == MouseButtonState.Pressed) DragMove();

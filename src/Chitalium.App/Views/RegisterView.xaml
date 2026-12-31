@@ -19,7 +19,7 @@
         <!-- Заглавие -->
         <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
             <Border Width="42" Height="42" CornerRadius="11" Background="{DynamicResource Brush.AccentSoft}">
-                <TextBlock Text="{Binding Icon}" Style="{StaticResource Icon}" FontSize="20" Foreground="{DynamicResource Brush.Accent}" />
+                <TextBlock Text="{Binding Icon}" Style="{StaticResource Icon}" FontSize="20" Foreground="{DynamicResource Brush.AccentText}" />
             </Border>
             <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
                 <TextBlock Text="{Binding Title}" Style="{StaticResource H1}" />
@@ -27,7 +27,7 @@
                     <Run Text="Показани документи:" /> <Run Text="{Binding ResultCount, Mode=OneWay}" />
                 </TextBlock>
             </StackPanel>
-            <TextBlock Style="{StaticResource Spinner}" Margin="16,0,0,0" Foreground="{DynamicResource Brush.Accent}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+            <TextBlock Style="{StaticResource Spinner}" Margin="16,0,0,0" Foreground="{DynamicResource Brush.AccentText}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
         </StackPanel>
 
         <!-- Лента с действия -->
@@ -199,7 +199,7 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
                                     <TextBlock Text="Регистрационен номер" Style="{StaticResource Label}" />
-                                    <TextBlock Text="{Binding RegIndexText}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Accent}" Margin="0,4,0,14" />
+                                    <TextBlock Text="{Binding RegIndexText}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Brush.AccentText}" Margin="0,4,0,14" />
                                     <TextBlock Text="{Binding CorrespondentLabel}" Style="{StaticResource Label}" />
                                     <TextBox Text="{Binding Editor.Correspondent, UpdateSourceTrigger=PropertyChanged}" ui:Ui.Placeholder="Име на институция, организация или лице" />
                                     <TextBlock Text="Избор от контактния регистър" Style="{StaticResource Label}" />
@@ -264,7 +264,7 @@
                                 <DatePicker Grid.Column="2" SelectedDate="{Binding NewTaskDue}" Margin="0,0,8,10" />
                                 <Button Grid.Column="3" Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE710;" Content="Добави" Command="{Binding AddTaskCommand}" Margin="0,0,0,10" />
                             </Grid>
-                            <DataGrid ItemsSource="{Binding DocTasks}" RowHeight="34">
+                            <DataGrid ItemsSource="{Binding DocTasks}" KeyboardNavigation.TabNavigation="Continue" RowHeight="34">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Резолюция / задача" Binding="{Binding Title}" Width="2*" ElementStyle="{StaticResource CellText}" />
                                     <DataGridTextColumn Header="Изпълнител" Binding="{Binding Assignee.FullName}" Width="*" />
@@ -313,7 +313,7 @@
                                         Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" />
                                 <TextBlock Text="или плъзнете файловете тук" Style="{StaticResource Muted}" VerticalAlignment="Center" />
                             </StackPanel>
-                            <DataGrid ItemsSource="{Binding Attachments}" RowHeight="34">
+                            <DataGrid ItemsSource="{Binding Attachments}" KeyboardNavigation.TabNavigation="Continue" RowHeight="34">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Файл" Binding="{Binding FileName}" Width="2*" ElementStyle="{StaticResource CellBold}" />
                                     <DataGridTextColumn Header="Размер" Binding="{Binding Size, Converter={StaticResource FileSize}}" Width="90" />

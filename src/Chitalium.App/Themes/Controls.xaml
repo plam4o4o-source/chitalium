@@ -15,6 +15,7 @@
     <ui:StatusBrushConverter x:Key="StatusBg" />
     <ui:StatusBrushConverter x:Key="StatusFg" Foreground="True" />
     <ui:FileSizeConverter x:Key="FileSize" />
+    <ui:RowNameConverter x:Key="RowName" />
     <ui:BarHeightConverter x:Key="BarHeight" />
 
     <CubicEase x:Key="Ease.Out" EasingMode="EaseOut" />
@@ -167,6 +168,7 @@
     </ControlTemplate>
 
     <Style TargetType="Button">
+        <Setter Property="ui:ScreenReader.AutoName" Value="True" />
         <Setter Property="Template" Value="{StaticResource ButtonTemplate}" />
         <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Brush.InputBorder}" />
@@ -205,7 +207,7 @@
         <Setter Property="Padding" Value="8,6" />
     </Style>
     <Style x:Key="Btn.Link" TargetType="Button" BasedOn="{StaticResource Btn.Ghost}">
-        <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />
         <Setter Property="Padding" Value="6,5" />
         <Setter Property="Margin" Value="0" />
@@ -232,7 +234,7 @@
             <Trigger Property="IsChecked" Value="True">
                 <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
-                <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -313,6 +315,7 @@
 
     <!-- ===================== Полета за въвеждане ===================== -->
     <Style TargetType="TextBox">
+        <Setter Property="ui:ScreenReader.AutoName" Value="True" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
         <Setter Property="Background" Value="{DynamicResource Brush.Input}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Brush.InputBorder}" />
@@ -366,13 +369,10 @@
                                 </BeginStoryboard>
                             </MultiTrigger.ExitActions>
                         </MultiTrigger>
-                        <MultiTrigger>
-                            <MultiTrigger.Conditions>
-                                <Condition Property="Text" Value="" />
-                                <Condition Property="IsKeyboardFocused" Value="False" />
-                            </MultiTrigger.Conditions>
+                        <!-- Подсказката остава до първия въведен знак – иначе полето, което получава фокуса само, никога не я показва. -->
+                        <Trigger Property="Text" Value="">
                             <Setter TargetName="Ph" Property="Visibility" Value="Visible" />
-                        </MultiTrigger>
+                        </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brush.TextMuted}" />
                         </Trigger>
@@ -398,6 +398,7 @@
     </Style>
 
     <Style TargetType="PasswordBox">
+        <Setter Property="ui:ScreenReader.AutoName" Value="True" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
         <Setter Property="Background" Value="{DynamicResource Brush.Input}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Brush.InputBorder}" />
@@ -466,6 +467,7 @@
     </Style>
 
     <Style TargetType="ComboBox">
+        <Setter Property="ui:ScreenReader.AutoName" Value="True" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
         <Setter Property="Background" Value="{DynamicResource Brush.Input}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Brush.InputBorder}" />
@@ -538,6 +540,7 @@
     </Style>
 
     <Style TargetType="ComboBoxItem">
+        <Setter Property="AutomationProperties.Name" Value="{Binding Content, RelativeSource={RelativeSource Self}, Converter={StaticResource RowName}}" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
         <Setter Property="Padding" Value="9,6" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -574,6 +577,7 @@
     </Style>
 
     <Style TargetType="DatePicker">
+        <Setter Property="ui:ScreenReader.AutoName" Value="True" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
         <Setter Property="Background" Value="{DynamicResource Brush.Input}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Brush.InputBorder}" />
@@ -617,6 +621,7 @@
 
     <!-- Превключвател (за настройки) -->
     <Style x:Key="Toggle" TargetType="CheckBox">
+        <Setter Property="ui:ScreenReader.AutoName" Value="True" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Margin" Value="0,0,0,12" />
@@ -666,6 +671,7 @@
     </Style>
 
     <Style TargetType="CheckBox">
+        <Setter Property="ui:ScreenReader.AutoName" Value="True" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
         <Setter Property="Margin" Value="0,0,0,10" />
         <Setter Property="Cursor" Value="Hand" />
@@ -712,6 +718,7 @@
 
     <!-- ===================== Таблици ===================== -->
     <Style TargetType="DataGrid">
+        <Setter Property="ui:ScreenReader.AutoName" Value="True" />
         <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
@@ -731,6 +738,9 @@
         <Setter Property="RowHeight" Value="36" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="EnableRowVirtualization" Value="True" />
+        <!-- Tab излиза от таблицата (по редовете се ходи със стрелките), вместо да минава през хиляди клетки.
+             Таблиците с бутони в редовете задават Continue – иначе бутоните са недостъпни от клавиатурата. -->
+        <Setter Property="KeyboardNavigation.TabNavigation" Value="Once" />
         <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
         <Setter Property="ClipboardCopyMode" Value="IncludeHeader" />
         <Setter Property="Template">
@@ -743,7 +753,7 @@
                         <StackPanel x:Name="Empty" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,40,0,0" IsHitTestVisible="False">
                             <Grid Width="76" Height="76" HorizontalAlignment="Center">
                                 <Ellipse Fill="{DynamicResource Brush.AccentSoft}" />
-                                <TextBlock Text="&#xE7B8;" Style="{StaticResource Icon}" FontSize="30" Foreground="{DynamicResource Brush.Accent}" />
+                                <TextBlock Text="&#xE7B8;" Style="{StaticResource Icon}" FontSize="30" Foreground="{DynamicResource Brush.AccentText}" />
                                 <Border Width="24" Height="24" CornerRadius="12" Background="{DynamicResource Brush.Surface}" HorizontalAlignment="Right" VerticalAlignment="Bottom">
                                     <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource Brush.TextMuted}" />
                                 </Border>
@@ -856,6 +866,7 @@
         </Setter>
     </Style>
     <Style TargetType="DataGridRow">
+        <Setter Property="AutomationProperties.Name" Value="{Binding Converter={StaticResource RowName}}" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
@@ -863,6 +874,11 @@
             </Trigger>
             <Trigger Property="IsSelected" Value="True">
                 <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+            </Trigger>
+            <!-- Клавиатура: редът, на който е фокусът, се вижда и когато избраният ред е почти с цвета на фона. -->
+            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+                <Setter Property="BorderThickness" Value="0,1" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -933,7 +949,7 @@
                             <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}" />
                             <Setter Property="FontWeight" Value="SemiBold" />
                             <Trigger.EnterActions>
                                 <BeginStoryboard>
@@ -958,12 +974,14 @@
 
     <!-- ===================== Списъци ===================== -->
     <Style TargetType="ListBox">
+        <Setter Property="ui:ScreenReader.AutoName" Value="True" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
         <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
     </Style>
     <Style TargetType="ListBoxItem">
+        <Setter Property="AutomationProperties.Name" Value="{Binding Content, RelativeSource={RelativeSource Self}, Converter={StaticResource RowName}}" />
         <Setter Property="Padding" Value="10,8" />
         <Setter Property="Margin" Value="0,1" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -989,6 +1007,7 @@
     </Style>
 
     <Style TargetType="TreeViewItem">
+        <Setter Property="AutomationProperties.Name" Value="{Binding Header, RelativeSource={RelativeSource Self}, Converter={StaticResource RowName}}" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
         <Setter Property="Padding" Value="4,3" />
         <Setter Property="IsExpanded" Value="True" />

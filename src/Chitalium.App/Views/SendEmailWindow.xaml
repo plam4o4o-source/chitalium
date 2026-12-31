@@ -10,7 +10,7 @@
         <StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                 <Border Width="40" Height="40" CornerRadius="20" Background="{DynamicResource Brush.AccentSoft}">
-                    <TextBlock Text="&#xE715;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brush.Accent}" />
+                    <TextBlock Text="&#xE715;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brush.AccentText}" />
                 </Border>
                 <TextBlock Text="Изпращане по имейл" Style="{StaticResource H2}" FontSize="17" Margin="14,0,0,0" VerticalAlignment="Center" />
             </StackPanel>

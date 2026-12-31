@@ -9,8 +9,9 @@
     <SolidColorBrush x:Key="Brush.Border" Color="#2A3449" />
     <SolidColorBrush x:Key="Brush.Text" Color="#E8EDF6" />
     <SolidColorBrush x:Key="Brush.TextSecondary" Color="#AEB8CA" />
-    <SolidColorBrush x:Key="Brush.TextMuted" Color="#8F9CB3" />
+    <SolidColorBrush x:Key="Brush.TextMuted" Color="#9BA7BC" />
     <SolidColorBrush x:Key="Brush.Accent" Color="#4C8DFF" />
+    <SolidColorBrush x:Key="Brush.AccentText" Color="#6FA5FF" />
     <SolidColorBrush x:Key="Brush.AccentSoft" Color="#1E3358" />
     <!-- Запълнени бутони: винаги тъмният вариант на акцента, за да се чете белият надпис. -->
     <SolidColorBrush x:Key="Brush.AccentFill" Color="#1F6FEB" />
@@ -20,7 +21,7 @@
     <SolidColorBrush x:Key="Brush.WarningText" Color="#F5B74D" />
     <SolidColorBrush x:Key="Brush.OnAccent" Color="#FFFFFF" />
     <SolidColorBrush x:Key="Brush.Input" Color="#121827" />
-    <SolidColorBrush x:Key="Brush.InputBorder" Color="#323D55" />
+    <SolidColorBrush x:Key="Brush.InputBorder" Color="#62718F" />
     <SolidColorBrush x:Key="Brush.GridHeader" Color="#1B2335" />
     <SolidColorBrush x:Key="Brush.GridAlt" Color="#1A2132" />
     <SolidColorBrush x:Key="Brush.Hover" Color="#212B40" />
@@ -34,8 +35,8 @@
     <SolidColorBrush x:Key="Brush.Purple" Color="#7B4FD6" />
     <SolidColorBrush x:Key="Brush.Teal" Color="#0F9AA8" />
     <SolidColorBrush x:Key="Brush.SidebarText" Color="#E6EDF9" />
-    <SolidColorBrush x:Key="Brush.SidebarMuted" Color="#93A6C6" />
-    <SolidColorBrush x:Key="Brush.SidebarActive" Color="#3A7BFF" />
+    <SolidColorBrush x:Key="Brush.SidebarMuted" Color="#99ACCB" />
+    <SolidColorBrush x:Key="Brush.SidebarActive" Color="#1F6FEB" />
     <LinearGradientBrush x:Key="Brush.Sidebar" StartPoint="0,0" EndPoint="0.4,1">
         <GradientStop Color="#111A2E" Offset="0" />
         <GradientStop Color="#070B16" Offset="1" />

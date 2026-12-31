@@ -9,18 +9,20 @@
     <SolidColorBrush x:Key="Brush.Border" Color="#E2E8F0" />
     <SolidColorBrush x:Key="Brush.Text" Color="#16202E" />
     <SolidColorBrush x:Key="Brush.TextSecondary" Color="#4A5768" />
-    <SolidColorBrush x:Key="Brush.TextMuted" Color="#5F6E83" />
+    <SolidColorBrush x:Key="Brush.TextMuted" Color="#586679" />
     <SolidColorBrush x:Key="Brush.Accent" Color="#1F6FEB" />
+    <!-- Текст и икони в цвета на акцента: по-тъмен, за да се чете и върху мекия вариант. -->
+    <SolidColorBrush x:Key="Brush.AccentText" Color="#1A5FCC" />
     <SolidColorBrush x:Key="Brush.AccentSoft" Color="#E3EEFF" />
     <!-- Запълнени бутони: винаги тъмният вариант на акцента, за да се чете белият надпис. -->
     <SolidColorBrush x:Key="Brush.AccentFill" Color="#1F6FEB" />
     <!-- Цветен текст върху повърхност. -->
-    <SolidColorBrush x:Key="Brush.SuccessText" Color="#177E3B" />
-    <SolidColorBrush x:Key="Brush.DangerText" Color="#C93030" />
+    <SolidColorBrush x:Key="Brush.SuccessText" Color="#15773A" />
+    <SolidColorBrush x:Key="Brush.DangerText" Color="#C02B2B" />
     <SolidColorBrush x:Key="Brush.WarningText" Color="#8F5600" />
     <SolidColorBrush x:Key="Brush.OnAccent" Color="#FFFFFF" />
     <SolidColorBrush x:Key="Brush.Input" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="Brush.InputBorder" Color="#CBD5E1" />
+    <SolidColorBrush x:Key="Brush.InputBorder" Color="#7D8BA1" />
     <SolidColorBrush x:Key="Brush.GridHeader" Color="#F1F5FB" />
     <SolidColorBrush x:Key="Brush.GridAlt" Color="#FAFBFD" />
     <SolidColorBrush x:Key="Brush.Hover" Color="#F0F5FF" />
@@ -34,8 +36,8 @@
     <SolidColorBrush x:Key="Brush.Purple" Color="#7B4FD6" />
     <SolidColorBrush x:Key="Brush.Teal" Color="#0F9AA8" />
     <SolidColorBrush x:Key="Brush.SidebarText" Color="#E6EDF9" />
-    <SolidColorBrush x:Key="Brush.SidebarMuted" Color="#93A6C6" />
-    <SolidColorBrush x:Key="Brush.SidebarActive" Color="#2F7BF5" />
+    <SolidColorBrush x:Key="Brush.SidebarMuted" Color="#99ACCB" />
+    <SolidColorBrush x:Key="Brush.SidebarActive" Color="#1F6FEB" />
     <LinearGradientBrush x:Key="Brush.Sidebar" StartPoint="0,0" EndPoint="0.4,1">
         <GradientStop Color="#163A78" Offset="0" />
         <GradientStop Color="#0D2350" Offset="1" />

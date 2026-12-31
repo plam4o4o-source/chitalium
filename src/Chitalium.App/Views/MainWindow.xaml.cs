@@ -25,8 +25,15 @@ public partial class MainWindow : Window
             ApplyTitleBarTheme();
             await vm.InitializeAsync();
         };
+        // При 200 % мащаб работната област е по-малка от най-малкия размер на прозореца и част от него остава извън екрана.
+        var area = ThemeManager.WorkArea;
+        MinWidth = Math.Min(MinWidth, area.Width);
+        MinHeight = Math.Min(MinHeight, area.Height);
+        Width = Math.Min(Width, area.Width);
+        Height = Math.Min(Height, area.Height);
         vm.ThemeChanged += OnThemeChanged;
         vm.ThemeChanging += CaptureForFade;
+        vm.Toasts.Items.CollectionChanged += OnToastsChanged;
         ApplyScale();
         SizeChanged += (_, _) => ApplyCompact();
         PageScroll.SizeChanged += (_, _) => PageHost.Width = Math.Max(PageScroll.ActualWidth, MinPageWidth);
@@ -37,6 +44,7 @@ public partial class MainWindow : Window
             ThemeManager.ScaleChanged -= ApplyScale;
             vm.ThemeChanged -= OnThemeChanged;
             vm.ThemeChanging -= CaptureForFade;
+            vm.Toasts.Items.CollectionChanged -= OnToastsChanged;
         };
         InputBindings.Add(new KeyBinding(new RelayCommandAdapter(() =>
         {
@@ -120,6 +128,12 @@ public partial class MainWindow : Window
     }
 
     // ---------------------------------------------------------------- известия и търсене
+
+    /// <summary>Известието не получава фокус – екранният четец го прочита само ако му бъде подадено.</summary>
+    private void OnToastsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    {
+        foreach (var t in e.NewItems?.OfType<Toast>() ?? []) ScreenReader.Announce(this, t.Message);
+    }
 
     private void OnToastEnter(object sender, MouseEventArgs e) => SetHover(sender, true);
     private void OnToastLeave(object sender, MouseEventArgs e) => SetHover(sender, false);

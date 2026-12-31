@@ -1,7 +1,9 @@
 using System.IO;
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
 using Chitalium.App;
 using Chitalium.App.Infrastructure;
@@ -42,7 +44,7 @@ public partial class UiSmokeTests
         });
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromMinutes(6)), $"Тестът на интерфейса не завърши навреме. Последна стъпка: {_step}");
+        Assert.True(thread.Join(TimeSpan.FromMinutes(8)), $"Тестът на интерфейса не завърши навреме. Последна стъпка: {_step}");
         if (failure is not null) throw new Xunit.Sdk.XunitException(failure.ToString());
     }
 
@@ -131,6 +133,7 @@ public partial class UiSmokeTests
                         await Task.Delay(500);
                         Screenshot(window, $"{theme}-{main.NavItems.IndexOf(nav):00}");
                         Check(errors, bindingErrors, dialogs, $"{theme}/{nav.Title}");
+                        if (theme == ThemeManager.Light) CheckNames(window, nav.Title, errors);
                         if (theme == ThemeManager.Dark)
                             foreach (var text in BlackTexts(window).Take(5))
                                 lock (errors) errors.Add($"[{theme}/{nav.Title}] черен текст на тъмен фон: „{text}“");
@@ -146,6 +149,7 @@ public partial class UiSmokeTests
                             Check(errors, bindingErrors, dialogs, $"{theme}/{nav.Title}/избран запис");
                             await Task.Delay(300);
                             Screenshot(window, $"{theme}-{main.NavItems.IndexOf(nav):00}-запис");
+                            if (theme == ThemeManager.Light) CheckNames(window, nav.Title + "/избран запис", errors);
                             if (page.GetType().GetProperty("HasUnsavedChanges")?.GetValue(page) is true)
                                 lock (errors) errors.Add($"[{theme}/{nav.Title}] току-що избран запис се отчита като променен");
                             if (page.GetType().GetProperty("CancelCommand")?.GetValue(page) is IRelayCommand cancelSel) cancelSel.Execute(null);
@@ -164,6 +168,8 @@ public partial class UiSmokeTests
                             await Pump();
                         }
                     }
+                    Step($"{theme}: клавиатура");
+                    await CheckKeyboardAsync(main, window, theme, errors);
                     // Едър текст на малък екран: страничната лента се свива, а страницата не се отрязва.
                     Step($"{theme}: едър текст");
                     ThemeManager.SetScale(130);
@@ -234,6 +240,7 @@ public partial class UiSmokeTests
                     w.Show();
                     await Pump();
                     Check(errors, bindingErrors, dialogs, w.GetType().Name);
+                    CheckNames(w, w.GetType().Name, errors);
                     await Task.Delay(300);
                     Screenshot(w, $"прозорец-{w.GetType().Name}-{created.Count}");
                     Step("затваряне " + w.GetType().Name);
@@ -241,6 +248,7 @@ public partial class UiSmokeTests
                     await Pump();
                     if (w.IsVisible) lock (errors) errors.Add($"Прозорецът {w.GetType().Name} не се затваря.");
                 }
+                await CheckSmallScreensAsync(sp, dialogs, errors);
                 Step("задаване на парола при първо стартиране");
                 await CheckFirstRunAsync(sp, dialogs, errors);
 
@@ -449,6 +457,120 @@ public partial class UiSmokeTests
         enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
         using var f = File.Create(Path.Combine(dir, name + ".jpg"));
         enc.Save(f);
+    }
+
+    /// <summary>
+    /// Обхожда прозореца така, както го вижда екранният четец (UI Automation): всяко поле, бутон, списък и ред трябва да има
+    /// разбираемо име – не празно, не код на икона и не име на клас от програмата.
+    /// </summary>
+    private static void CheckNames(Window window, string where, List<string> errors)
+    {
+        var seen = new HashSet<string>();
+        void Walk(AutomationPeer peer, string parent, int depth)
+        {
+            if (depth > 40 || seen.Count > 25) return;
+            var type = peer.GetAutomationControlType();
+            var name = peer.GetName() ?? "";
+            if (type is AutomationControlType.Edit or AutomationControlType.ComboBox or AutomationControlType.Button or AutomationControlType.CheckBox
+                or AutomationControlType.RadioButton or AutomationControlType.List or AutomationControlType.ListItem or AutomationControlType.DataGrid
+                or AutomationControlType.DataItem or AutomationControlType.TabItem or AutomationControlType.Tree or AutomationControlType.TreeItem
+                && !peer.IsOffscreen() && parent != "ScrollBar")
+            {
+                var problem = string.IsNullOrWhiteSpace(name) ? "без име"
+                    : name.StartsWith("Chitalium.") || name.StartsWith("System.") || name.Contains(" { ") ? $"име на клас „{name}“"
+                    : name.Trim().Length == 1 && name.Trim()[0] is >= '\uE000' and <= '\uF8FF' ? "име – код на икона"
+                    : null;
+                if (problem is not null && !peer.IsOffscreen() && parent != "ScrollBar")
+                    seen.Add($"[{where}] екранен четец: {type} {problem} ({peer.GetClassName()}, id „{peer.GetAutomationId()}“, в {parent})");
+            }
+            foreach (var child in peer.GetChildren() ?? []) Walk(child, string.IsNullOrWhiteSpace(name) ? type == AutomationControlType.ScrollBar ? "ScrollBar" : parent : name, depth + 1);
+        }
+        Walk(UIElementAutomationPeer.CreatePeerForElement(window), "", 0);
+        lock (errors) errors.AddRange(seen);
+    }
+
+    /// <summary>С Tab се излиза от таблицата, а до бутоните в редовете на приложенията може да се стигне.</summary>
+    private static async Task CheckKeyboardAsync(MainViewModel main, Window window, string theme, List<string> errors)
+    {
+        void Error(string text) { lock (errors) errors.Add($"[{theme}] клавиатура: {text}"); }
+        await main.NavigateAsync(typeof(ContactsViewModel), null);
+        await Pump();
+        var grid = Visuals(window).OfType<DataGrid>().First(g => g.IsVisible && g.Items.Count > 1);
+        var cell = Visuals(grid).OfType<DataGridCell>().First();
+        var next = cell.PredictFocus(FocusNavigationDirection.Down) as DependencyObject;
+        if (next is null || !Visuals(grid).Contains(next)) Error("със стрелка надолу не се стига до следващия ред");
+        cell.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+        if (Keyboard.FocusedElement is DependencyObject f && Visuals(grid).Contains(f)) Error("Tab остава в таблицата");
+        if (Visuals(window).OfType<TextBox>().Where(t => t.IsVisible && t.Focusable && !t.IsReadOnly).All(t => !KeyboardNavigation.GetIsTabStop(t)))
+            Error("полетата не се достигат с Tab");
+    }
+
+    private static IEnumerable<DependencyObject> Visuals(DependencyObject root)
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var c = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            yield return c;
+            foreach (var x in Visuals(c)) yield return x;
+        }
+    }
+
+    /// <summary>
+    /// Екран 1920×1080 при мащаб 125, 150 и 200 % и най-често срещаният лаптоп 1366×768 при 125 %: работната област в точки намалява,
+    /// а прозорците (и бутоните им долу) трябва да останат изцяло в нея.
+    /// </summary>
+    private static async Task CheckSmallScreensAsync(IServiceProvider sp, IDialogService dialogs, List<string> errors)
+    {
+        var admin = sp.GetRequiredService<CurrentUser>().User!;
+        foreach (var (name, width, height) in new[] { ("1920x1080-125", 1536.0, 824.0), ("1366x768-125", 1093.0, 574.0), ("1920x1080-150", 1280.0, 680.0), ("1920x1080-200", 960.0, 500.0) })
+        {
+            ThemeManager.WorkAreaOverride = new Rect(0, 0, width, height);
+            try
+            {
+                foreach (var create in new Func<Window>[]
+                         {
+                             () => new LoginWindow(sp.GetRequiredService<UserService>(), sp.GetRequiredService<AccessControlService>(), dialogs, sp.GetRequiredService<AppInfo>()),
+                             () => new AccessSetupWindow(sp.GetRequiredService<AccessControlService>(), dialogs, AccessSetupMode.Recover, "admin"),
+                             () => new ChangePasswordWindow(sp.GetRequiredService<UserService>(), admin, forced: true),
+                             () => new SendEmailWindow(sp.GetRequiredService<Chitalium.Reports.EmailSender>(),
+                                 new Document { RegIndex = "ИЗХ-0001/12.12.2026 г.", Subject = "Покана", Attachments = [new Attachment { FileName = "покана.pdf" }] }, "a@example.org", "Читалище"),
+                             () => new DialogWindow("Дълго съобщение", string.Join("\n", Enumerable.Repeat("Ред от подробно съобщение за грешка.", 40)), DialogKind.Danger, "Изтрий", "Отказ"),
+                             () => new SetupWizardWindow(sp.GetRequiredService<SetupWizardViewModel>())
+                         })
+                {
+                    var w = create();
+                    Step($"{name}: {w.GetType().Name}");
+                    w.ShowActivated = false;
+                    w.Show();
+                    await Pump();
+                    if (w.ActualHeight > height + 1 || w.ActualWidth > width + 1)
+                        lock (errors) errors.Add($"[{name}] {w.GetType().Name} е {w.ActualWidth:F0}×{w.ActualHeight:F0} и излиза от екрана {width}×{height}");
+                    foreach (var b in Visuals(w).OfType<Button>().Where(b => b.IsVisible))
+                    {
+                        var r = b.TransformToAncestor(w).TransformBounds(new Rect(b.RenderSize));
+                        if (r.Bottom > w.ActualHeight + 1 || r.Right > w.ActualWidth + 1)
+                            lock (errors) errors.Add($"[{name}] {w.GetType().Name}: бутонът „{b.Content ?? b.ToolTip}“ е отрязан");
+                    }
+                    Screenshot(w, $"екран-{name}-{w.GetType().Name}");
+                    w.Close();
+                    await Pump();
+                }
+                Step($"{name}: главен прозорец");
+                var main = new MainWindow(sp.GetRequiredService<MainViewModel>()) { Left = 0, Top = 0, ShowActivated = false, ShowInTaskbar = false };
+                main.Show();
+                await sp.GetRequiredService<MainViewModel>().NavigateAsync(typeof(RegisterViewModel), null);
+                await Pump();
+                if (main.ActualHeight > height + 1 || main.ActualWidth > width + 1)
+                    lock (errors) errors.Add($"[{name}] главният прозорец е {main.ActualWidth:F0}×{main.ActualHeight:F0} и излиза от екрана {width}×{height}");
+                Screenshot(main, $"екран-{name}-главен");
+                main.CloseWithoutPrompt();
+                await Pump();
+            }
+            finally
+            {
+                ThemeManager.WorkAreaOverride = null;
+            }
+        }
     }
 
     private static string Describe(Window w) =>

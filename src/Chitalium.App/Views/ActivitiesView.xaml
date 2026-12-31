@@ -16,13 +16,13 @@
             </Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal">
                 <Border Width="42" Height="42" CornerRadius="11" Background="{DynamicResource Brush.AccentSoft}">
-                    <TextBlock Text="&#xE8D6;" Style="{StaticResource Icon}" FontSize="20" Foreground="{DynamicResource Brush.Accent}" />
+                    <TextBlock Text="&#xE8D6;" Style="{StaticResource Icon}" FontSize="20" Foreground="{DynamicResource Brush.AccentText}" />
                 </Border>
                 <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
                     <TextBlock Text="{Binding Title}" Style="{StaticResource H1}" />
                     <TextBlock Style="{StaticResource Muted}" Text="{Binding SummaryText}" />
                 </StackPanel>
-                <TextBlock Style="{StaticResource Spinner}" Margin="16,0,0,0" Foreground="{DynamicResource Brush.Accent}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+                <TextBlock Style="{StaticResource Spinner}" Margin="16,0,0,0" Foreground="{DynamicResource Brush.AccentText}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
             </StackPanel>
             <!-- Годишен доклад по чл. 26а от ЗНЧ -->
             <Border Grid.Column="1" Background="{DynamicResource Brush.AccentSoft}" CornerRadius="10" Padding="12,8" VerticalAlignment="Center">

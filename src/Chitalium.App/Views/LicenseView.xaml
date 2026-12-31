@@ -10,13 +10,13 @@
             </Grid.RowDefinitions>
             <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
                 <Border Width="42" Height="42" CornerRadius="11" Background="{DynamicResource Brush.AccentSoft}">
-                    <TextBlock Text="&#xE8D7;" Style="{StaticResource Icon}" FontSize="20" Foreground="{DynamicResource Brush.Accent}" />
+                    <TextBlock Text="&#xE8D7;" Style="{StaticResource Icon}" FontSize="20" Foreground="{DynamicResource Brush.AccentText}" />
                 </Border>
                 <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
                     <TextBlock Text="{Binding Title}" Style="{StaticResource H1}" />
                     <TextBlock Style="{StaticResource Muted}" Text="Активиране на CHITALIUM за тази инсталация" />
                 </StackPanel>
-                <TextBlock Style="{StaticResource Spinner}" Margin="16,0,0,0" Foreground="{DynamicResource Brush.Accent}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+                <TextBlock Style="{StaticResource Spinner}" Margin="16,0,0,0" Foreground="{DynamicResource Brush.AccentText}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
             </StackPanel>
 
             <Grid Grid.Row="1">
@@ -122,7 +122,7 @@
                             <Border CornerRadius="10" Background="{DynamicResource Brush.AccentSoft}" Padding="12,12">
                                 <TextBox Text="{Binding InstallationCode, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent"
                                          FontFamily="Consolas" FontSize="20" FontWeight="Bold" HorizontalContentAlignment="Center"
-                                         Foreground="{DynamicResource Brush.Accent}" ToolTip="Код на инсталацията" />
+                                         Foreground="{DynamicResource Brush.AccentText}" ToolTip="Код на инсталацията" />
                             </Border>
                             <ui:GapWrapPanel Margin="0,12,0,0">
                                 <Button ui:Ui.Icon="&#xE8C8;" Content="Копирай" Command="{Binding CopyCodeCommand}" />

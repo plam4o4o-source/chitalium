@@ -42,7 +42,7 @@
                                 <ColumnDefinition />
                             </Grid.ColumnDefinitions>
                             <Border Width="30" Height="30" CornerRadius="8" Background="{DynamicResource Brush.AccentSoft}">
-                                <TextBlock Text="{Binding Icon}" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.Accent}" />
+                                <TextBlock Text="{Binding Icon}" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.AccentText}" />
                             </Border>
                             <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" TextTrimming="CharacterEllipsis" />

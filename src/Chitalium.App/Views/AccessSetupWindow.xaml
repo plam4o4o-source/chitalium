@@ -10,7 +10,7 @@
         <StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                 <Border Width="40" Height="40" CornerRadius="20" Background="{DynamicResource Brush.AccentSoft}">
-                    <TextBlock Text="&#xE72E;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brush.Accent}" />
+                    <TextBlock Text="&#xE72E;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brush.AccentText}" />
                 </Border>
                 <TextBlock x:Name="TitleText" Style="{StaticResource H2}" FontSize="17" Margin="14,0,0,0" VerticalAlignment="Center" />
             </StackPanel>
@@ -26,7 +26,7 @@
                 <Label Content="_Повторете паролата" Target="{Binding ElementName=RepeatBox}" Style="{StaticResource FieldLabel}" />
                 <PasswordBox x:Name="RepeatBox" MaxLength="256" AutomationProperties.Name="Повторете паролата" />
                 <TextBlock x:Name="ErrorText" Foreground="{DynamicResource Brush.DangerText}" TextWrapping="Wrap" Margin="0,0,0,10" Visibility="Collapsed"
-                           AutomationProperties.LiveSetting="Assertive" />
+                           ui:ScreenReader.Live="Assertive" />
                 <DockPanel Margin="0,8,0,0" LastChildFill="False">
                     <Button x:Name="SingleUserButton" DockPanel.Dock="Left" Style="{StaticResource Btn.Ghost}" Content="Работа без парола…" Click="OnSingleUser" Margin="0"
                             ToolTip="Само ако с този компютър работи един човек" />

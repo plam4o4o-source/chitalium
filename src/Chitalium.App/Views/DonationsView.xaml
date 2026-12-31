@@ -10,13 +10,13 @@
         </Grid.RowDefinitions>
         <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
             <Border Width="42" Height="42" CornerRadius="11" Background="{DynamicResource Brush.AccentSoft}">
-                <TextBlock Text="&#xEB51;" Style="{StaticResource Icon}" FontSize="20" Foreground="{DynamicResource Brush.Accent}" />
+                <TextBlock Text="&#xEB51;" Style="{StaticResource Icon}" FontSize="20" Foreground="{DynamicResource Brush.AccentText}" />
             </Border>
             <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
                 <TextBlock Text="{Binding Title}" Style="{StaticResource H1}" />
                 <TextBlock Style="{StaticResource Muted}" Text="{Binding SummaryText}" />
             </StackPanel>
-            <TextBlock Style="{StaticResource Spinner}" Margin="16,0,0,0" Foreground="{DynamicResource Brush.Accent}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+            <TextBlock Style="{StaticResource Spinner}" Margin="16,0,0,0" Foreground="{DynamicResource Brush.AccentText}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
         </StackPanel>
         <Grid Grid.Row="1" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>

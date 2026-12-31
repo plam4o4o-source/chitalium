@@ -282,8 +282,10 @@ public sealed class DpapiProtector : ISecretProtector
     }
 }
 
-public sealed record AccentOption(string Key, string Name, Color Light, Color Dark)
+public sealed record AccentOption(AccentPalette Palette, Color Light)
 {
+    public string Key => Palette.Key;
+    public string Name => Palette.Name;
     public SolidColorBrush Brush => new(Light);
 }
 
@@ -293,14 +295,7 @@ public static class ThemeManager
     public const string Dark = "Dark";
 
     public static readonly IReadOnlyList<AccentOption> Accents =
-    [
-        new("blue", "Синьо", (Color)ColorConverter.ConvertFromString("#1F6FEB"), (Color)ColorConverter.ConvertFromString("#4C8DFF")),
-        new("indigo", "Индиго", (Color)ColorConverter.ConvertFromString("#5B5BD6"), (Color)ColorConverter.ConvertFromString("#8B8BFF")),
-        new("teal", "Тюркоазено", (Color)ColorConverter.ConvertFromString("#0E7490"), (Color)ColorConverter.ConvertFromString("#22B8CF")),
-        new("green", "Зелено", (Color)ColorConverter.ConvertFromString("#15803D"), (Color)ColorConverter.ConvertFromString("#3CCB7F")),
-        new("burgundy", "Бордо", (Color)ColorConverter.ConvertFromString("#A3123A"), (Color)ColorConverter.ConvertFromString("#F0607E")),
-        new("orange", "Оранжево", (Color)ColorConverter.ConvertFromString("#C2410C"), (Color)ColorConverter.ConvertFromString("#FB8C4C")),
-    ];
+        AccentPalette.All.Select(p => new AccentOption(p, ToColor(p.Light))).ToList();
 
     public static string Current { get; private set; } = Light;
     public static AccentOption Accent { get; private set; } = Accents[0];
@@ -332,25 +327,26 @@ public static class ThemeManager
 
     private static void ApplyAccent(ResourceDictionary d, string theme, AccentOption accent)
     {
-        var c = theme == Dark ? accent.Dark : accent.Light;
-        // Мекият вариант – акцентът, смесен с фона (светъл или тъмен).
-        var bg = theme == Dark ? Color.FromRgb(0x14, 0x1B, 0x2B) : Colors.White;
-        var mix = theme == Dark ? 0.28 : 0.12;
-        Color Blend(Color a, Color b, double t) => Color.FromRgb((byte)(b.R + (a.R - b.R) * t), (byte)(b.G + (a.G - b.G) * t), (byte)(b.B + (a.B - b.B) * t));
-        d["Color.Accent"] = c;
-        d["Brush.Accent"] = Freeze(new SolidColorBrush(c));
-        // Бял надпис върху светлия (тъмна тема) акцент не се чете – запълването е винаги с тъмния вариант.
-        var fill = accent.Light;
-        d["Brush.AccentFill"] = Freeze(new SolidColorBrush(fill));
-        d["Brush.AccentSoft"] = Freeze(new SolidColorBrush(Blend(c, bg, mix)));
+        var dark = theme == Dark;
+        var palette = accent.Palette;
+        var (soft, hover, text) = palette.Derive(dark, new[] { "Brush.WindowBg", "Brush.Surface", "Brush.SurfaceAlt", "Brush.GridAlt", "Brush.GridHeader" }
+            .Select(k => ((SolidColorBrush)d[k]).Color).Select(c => c.R << 16 | c.G << 8 | c.B));
+        d["Color.Accent"] = ToColor(palette.Color(dark));
+        d["Brush.Accent"] = ToBrush(palette.Color(dark));
+        d["Brush.AccentFill"] = ToBrush(palette.Fill);
+        d["Brush.AccentSoft"] = ToBrush(soft);
+        d["Brush.AccentText"] = ToBrush(text);
         if (accent == Accents[0]) return; // основният цвят – стойностите от темата
         // Останалите цветни елементи (избран раздел в менюто, посочване, заглавни ленти) следват акцента.
-        d["Brush.SidebarActive"] = Freeze(new SolidColorBrush(fill));
-        d["Brush.Hover"] = Freeze(new SolidColorBrush(Blend(c, bg, theme == Dark ? 0.16 : 0.07)));
-        var hero = new LinearGradientBrush(fill, Blend(fill, Colors.Black, theme == Dark ? 0.55 : 0.7), new Point(0, 0), new Point(1, 1));
+        d["Brush.SidebarActive"] = ToBrush(palette.Fill);
+        d["Brush.Hover"] = ToBrush(hover);
+        var hero = new LinearGradientBrush(ToColor(palette.Fill), ToColor(ColorContrast.Blend(palette.Fill, 0, dark ? 0.55 : 0.7)), new Point(0, 0), new Point(1, 1));
         hero.Freeze();
         d["Brush.Hero"] = hero;
     }
+
+    private static Color ToColor(int rgb) => Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+    private static SolidColorBrush ToBrush(int rgb) => Freeze(new SolidColorBrush(ToColor(rgb)));
 
     private static SolidColorBrush Freeze(SolidColorBrush b)
     {
@@ -368,14 +364,33 @@ public static class ThemeManager
     public static void ScaleWindow(Window w)
     {
         if (w.Content is not FrameworkElement root) return;
-        var area = SystemParameters.WorkArea;
+        var area = WorkArea;
         var s = Math.Min(Scale, area.Width / w.Width);
         if (!double.IsNaN(w.Height)) s = Math.Min(s, area.Height / w.Height);
-        if (double.IsNaN(s) || Math.Abs(s - 1) < 0.01 || Scale > 1 && s < 1) return;
-        root.LayoutTransform = new ScaleTransform(s, s);
-        w.Width *= s;
-        if (!double.IsNaN(w.Height)) w.Height *= s;
+        if (double.IsNaN(s)) return;
+        var width = w.Width;
+        if (Math.Abs(s - 1) >= 0.01)
+        {
+            root.LayoutTransform = new ScaleTransform(s, s);
+            w.Width = width * s;
+            if (!double.IsNaN(w.Height)) w.Height *= s;
+        }
+        if (w.SizeToContent != SizeToContent.Height) return;
+        // Височината зависи от съдържанието и се знае чак при показване: при 200 % мащаб на Windows екранът е само
+        // около 520 точки висок и долните бутони иначе остават извън него.
+        w.SizeChanged += (_, _) =>
+        {
+            if (w.ActualHeight <= WorkArea.Height + 1 || s <= 0.5) return;
+            s = Math.Max(0.5, s * Math.Min(0.98, WorkArea.Height / w.ActualHeight));
+            root.LayoutTransform = new ScaleTransform(s, s);
+            w.Width = width * s;
+            w.Top = WorkArea.Top;
+        };
     }
+
+    /// <summary>Работната област на екрана в точки (при 200 % – половината от пикселите). Тестовете я подменят.</summary>
+    internal static Rect WorkArea => WorkAreaOverride ?? SystemParameters.WorkArea;
+    internal static Rect? WorkAreaOverride { get; set; }
 
     /// <summary>
     /// Извиква се веднъж при стартиране, преди да е създаден интерфейсът. Анимациите в стиловете се ускоряват
@@ -389,7 +404,8 @@ public static class ThemeManager
         try
         {
             using var k = Registry.CurrentUser.OpenSubKey(MotionKey);
-            return k?.GetValue("ReducedMotion") is int v && v == 1;
+            // Без избор в програмата важи настройката на Windows „Анимационни ефекти“.
+            return k?.GetValue("ReducedMotion") is int v ? v == 1 : !SystemParameters.ClientAreaAnimation;
         }
         catch
         {

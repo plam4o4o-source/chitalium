@@ -16,13 +16,13 @@
         </Grid.RowDefinitions>
         <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
             <Border Width="42" Height="42" CornerRadius="11" Background="{DynamicResource Brush.AccentSoft}">
-                <TextBlock Text="&#xE8F7;" Style="{StaticResource Icon}" FontSize="20" Foreground="{DynamicResource Brush.Accent}" />
+                <TextBlock Text="&#xE8F7;" Style="{StaticResource Icon}" FontSize="20" Foreground="{DynamicResource Brush.AccentText}" />
             </Border>
             <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
                 <TextBlock Text="{Binding Title}" Style="{StaticResource H1}" />
                 <TextBlock Style="{StaticResource Muted}" Text="Резервни копия на базата данни и сканираните файлове с проверка на целостта" />
             </StackPanel>
-            <TextBlock Style="{StaticResource Spinner}" Margin="16,0,0,0" Foreground="{DynamicResource Brush.Accent}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+            <TextBlock Style="{StaticResource Spinner}" Margin="16,0,0,0" Foreground="{DynamicResource Brush.AccentText}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
         </StackPanel>
 
         <ui:GapWrapPanel Grid.Row="1" Margin="0,0,0,12">
@@ -63,7 +63,7 @@
                         </Style>
                     </Border.Style>
                     <DockPanel>
-                        <TextBlock Text="&#xE9D5;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brush.Accent}" Margin="0,0,10,0" VerticalAlignment="Top" />
+                        <TextBlock Text="&#xE9D5;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brush.AccentText}" Margin="0,0,10,0" VerticalAlignment="Top" />
                         <TextBlock Text="{Binding RestoreTestStatus}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text}" />
                     </DockPanel>
                 </Border>
@@ -165,7 +165,7 @@
                 <Border Style="{StaticResource Card}" Padding="18,16" Margin="0,16,0,0">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE946;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brush.Accent}" />
+                            <TextBlock Text="&#xE946;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brush.AccentText}" />
                             <TextBlock Text="Как работи" Style="{StaticResource H2}" FontSize="15" Margin="8,0,0,0" />
                         </StackPanel>
                         <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"

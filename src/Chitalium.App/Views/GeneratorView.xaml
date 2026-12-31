@@ -16,13 +16,13 @@
         </Grid.RowDefinitions>
         <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
             <Border Width="42" Height="42" CornerRadius="11" Background="{DynamicResource Brush.AccentSoft}">
-                <TextBlock Text="&#xE8A5;" Style="{StaticResource Icon}" FontSize="20" Foreground="{DynamicResource Brush.Accent}" />
+                <TextBlock Text="&#xE8A5;" Style="{StaticResource Icon}" FontSize="20" Foreground="{DynamicResource Brush.AccentText}" />
             </Border>
             <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
                 <TextBlock Text="{Binding Title}" Style="{StaticResource H1}" />
                 <TextBlock Style="{StaticResource Muted}" Text="Документи на бланка на организацията и регистриране на готови документи (Word/PDF) с вписване на номера" />
             </StackPanel>
-            <TextBlock Style="{StaticResource Spinner}" Margin="16,0,0,0" Foreground="{DynamicResource Brush.Accent}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+            <TextBlock Style="{StaticResource Spinner}" Margin="16,0,0,0" Foreground="{DynamicResource Brush.AccentText}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
         </StackPanel>
 
         <Grid Grid.Row="1">
@@ -62,7 +62,7 @@
                                         <ColumnDefinition />
                                     </Grid.ColumnDefinitions>
                                     <Border Width="34" Height="34" CornerRadius="9" Background="{DynamicResource Brush.AccentSoft}" VerticalAlignment="Top">
-                                        <TextBlock Foreground="{DynamicResource Brush.Accent}">
+                                        <TextBlock Foreground="{DynamicResource Brush.AccentText}">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
                                                     <Setter Property="Text" Value="&#xE8A5;" />
