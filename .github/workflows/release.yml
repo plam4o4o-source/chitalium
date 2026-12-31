@@ -67,12 +67,12 @@ jobs:
       REF_NAME: ${{ github.ref_name }}
     steps:
       # При таг – кодът от тага; при ръчно стартиране – от избрания клон (тагът се създава в хранилището с версиите).
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: global.json
 
@@ -212,7 +212,7 @@ jobs:
         with:
           subject-checksums: Releases/SHA256SUMS.txt
 
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: release-packages
           path: |
@@ -240,7 +240,7 @@ jobs:
           if (-not $env:RELEASES_REPO) { throw "Не е зададена променливата RELEASES_REPO (Settings → Secrets and variables → Actions → Variables), напр. plam4o4o-source/chitalium-releases." }
           if (-not $env:GH_TOKEN) { throw "Не е зададен таен ключ RELEASES_TOKEN – fine-grained токен с право Contents: Read and write само за $env:RELEASES_REPO." }
 
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
           sparse-checkout: |
@@ -248,7 +248,7 @@ jobs:
             global.json
           sparse-checkout-cone-mode: false
 
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: global.json
 

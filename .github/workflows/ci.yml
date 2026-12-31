@@ -25,11 +25,11 @@ jobs:
       DOTNET_NOLOGO: true
       DOTNET_CLI_TELEMETRY_OPTOUT: true
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
 
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: global.json
 
@@ -66,7 +66,7 @@ jobs:
       # Пазят се при неуспех (за разбиране на грешката) и при ръчно пускане (за преглед на изгледа).
       - name: Резултати от тестовете и снимки на екраните
         if: failure() || github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         continue-on-error: true  # изчерпана квота за артефакти не бива да проваля проверката или изданието
         with:
           name: test-results
@@ -82,11 +82,11 @@ jobs:
       DOTNET_NOLOGO: true
       DOTNET_CLI_TELEMETRY_OPTOUT: true
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
 
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: global.json
 
@@ -207,6 +207,7 @@ jobs:
           if (-not (Get-Process Chitalium -ErrorAction SilentlyContinue)) { throw "Обновената програма не работи." }
           Stop-App
           Assert-Data 'След стартиране на новата версия'
+          Get-ChildItem $logs -Filter *.log | Select-String -Pattern 'Първият прозорец е видим' | ForEach-Object { Write-Host $_.Line }
 
           # 3. Инсталиране отгоре („поправка“) – инсталаторът изчиства своята папка.
           Start-Process Releases\Chitalium-beta-Setup.exe -ArgumentList '--silent' -Wait
@@ -239,7 +240,7 @@ jobs:
         if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         run: dotnet publish tools/Chitalium.KeyGen/Chitalium.KeyGen.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o keygen
 
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         continue-on-error: true  # изчерпана квота за артефакти не бива да проваля проверката или изданието
         with:
@@ -247,7 +248,7 @@ jobs:
           path: keygen/Chitalium.KeyGen.exe
           retention-days: 7
 
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         continue-on-error: true  # изчерпана квота за артефакти не бива да проваля проверката или изданието
         with:

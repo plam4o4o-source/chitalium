@@ -436,6 +436,7 @@ public partial class App : Application
         if (await access.IsFirstRunAsync())
         {
             var setup = new AccessSetupWindow(access, dialogs, AccessSetupMode.FirstRun);
+            LogStartupTime(setup);
             setup.ShowDialog();
             // Паролата може вече да е записана, макар прозорецът да е затворен от екрана с кода – тогава се продължава към входа.
             if (!setup.PasswordSet && !setup.SingleUserChosen)
@@ -450,6 +451,7 @@ public partial class App : Application
         if (user is null)
         {
             var login = new LoginWindow(users, access, dialogs, sp.GetRequiredService<AppInfo>());
+            LogStartupTime(login);
             if (login.ShowDialog() != true || login.User is null)
             {
                 Shutdown();
@@ -472,8 +474,23 @@ public partial class App : Application
         var main = new MainWindow(sp.GetRequiredService<MainViewModel>());
         MainWindow = main;
         ShutdownMode = ShutdownMode.OnMainWindowClose;
+        LogStartupTime(main);
         main.Show();
         return true;
+    }
+
+    private bool _startupLogged;
+
+    /// <summary>Записва в дневника колко време минава от стартирането до първия видим прозорец.</summary>
+    private void LogStartupTime(Window window)
+    {
+        if (_startupLogged) return;
+        _startupLogged = true;
+        window.ContentRendered += (_, _) =>
+        {
+            using var process = System.Diagnostics.Process.GetCurrentProcess();
+            _log?.LogInformation("Първият прозорец е видим {Ms:F0} ms след стартирането", (DateTime.Now - process.StartTime).TotalMilliseconds);
+        };
     }
 
     private PeriodicTimer? _backupTimer;
