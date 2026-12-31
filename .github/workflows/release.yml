@@ -208,12 +208,9 @@ jobs:
 
       - name: Удостоверяване на произхода
         if: steps.ver.outputs.publish == 'true'
-        uses: actions/attest-build-provenance@v3
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
         with:
           subject-checksums: Releases/SHA256SUMS.txt
-
-      - uses: actions/download-artifact@v7
-        if: false
 
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -259,7 +256,7 @@ jobs:
 
       - run: dotnet tool restore
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: release-packages
 
