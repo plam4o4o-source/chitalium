@@ -176,6 +176,25 @@ public class ReportAndGeneratorTests
         Assert.Contains("\"Писмо; с кавички \"\"x\"\"\"", File.ReadAllText(Path.Combine(dir, "r.csv")));
     }
 
+    /// <summary>Темата на писмо от непознат подател не бива да стане формула в Excel, а числата и телефоните остават същите.</summary>
+    [Theory]
+    [InlineData("=HYPERLINK(\"http://x\";\"Виж\")", "\"'=HYPERLINK(\"\"http://x\"\";\"\"Виж\"\")\"")]
+    [InlineData("@SUM(A1)", "'@SUM(A1)")]
+    [InlineData("+cmd|' /C calc'!A0", "'+cmd|' /C calc'!A0")]
+    [InlineData("- точка от дневния ред", "'- точка от дневния ред")]
+    [InlineData("-1 250,00", "-1 250,00")]
+    [InlineData("+359 88 123 4567", "+359 88 123 4567")]
+    [InlineData("-", "-")]
+    [InlineData("", "")]
+    [InlineData("ред\rнов", "\"ред\rнов\"")]
+    public void Csv_CellsAreNeverFormulas(string cell, string expected)
+    {
+        using var env = new TestEnvironment();
+        var file = Path.Combine(env.Root, "x.csv");
+        ReportService.ExportCsv(new ReportTable { Columns = ["Тема"], Rows = { new[] { cell } } }, file);
+        Assert.Equal("Тема" + Environment.NewLine + expected + Environment.NewLine, File.ReadAllText(file));
+    }
+
     [Fact]
     public async Task Generator_CreatesWordDocumentWithLetterhead()
     {

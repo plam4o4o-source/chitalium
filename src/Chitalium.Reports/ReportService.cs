@@ -326,7 +326,14 @@ public class ReportService(IDbFactory dbFactory, SettingsService settings, ICloc
 
     public static void ExportCsv(ReportTable table, string file)
     {
-        static string Q(string s) => s.Contains(';') || s.Contains('"') || s.Contains('\n') ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
+        static string Q(string s)
+        {
+            // Excel изпълнява клетка, започваща с =, +, - или @. Темата на входящо писмо идва отвън, затова се обезврежда с апостроф;
+            // числата и телефоните („-5,00“, „+359 88…“) остават без промяна.
+            if (s.Length > 0 && (s[0] is '=' or '@' or '\t' or '\r' || s[0] is '+' or '-' && s.Skip(1).Any(c => !char.IsAsciiDigit(c) && !char.IsWhiteSpace(c) && c is not (',' or '.'))))
+                s = "'" + s;
+            return s.AsSpan().ContainsAny(";\"\n\r") ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
+        }
         var sb = new StringBuilder();
         sb.AppendLine(string.Join(';', table.Columns.Select(Q)));
         foreach (var r in table.Rows) sb.AppendLine(string.Join(';', r.Select(Q)));

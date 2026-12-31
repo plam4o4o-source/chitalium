@@ -212,6 +212,9 @@ jobs:
         with:
           subject-checksums: Releases/SHA256SUMS.txt
 
+      - uses: actions/download-artifact@v7
+        if: false
+
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: release-packages
@@ -246,6 +249,8 @@ jobs:
           sparse-checkout: |
             dotnet-tools.json
             global.json
+            docs/releases/README.md
+            tools/build/Sync-ReleasesReadme.ps1
           sparse-checkout-cone-mode: false
 
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
@@ -302,3 +307,10 @@ jobs:
           gh release edit $env:TAG --notes-file release-notes.md --draft=false @latest --repo $env:RELEASES_REPO
           if ($LASTEXITCODE -ne 0) { throw "Черновата е качена и сверена, но не е публикувана. Публикувайте я ръчно от GitHub." }
           Write-Host "::notice::Публикувана е версия $env:VERSION."
+
+      # Описанието на хранилището с версиите се пише на едно място – docs/releases/README.md. Неуспех тук не засяга изданието.
+      - name: Описание на хранилището с версиите
+        if: env.CHANNEL == 'stable'
+        continue-on-error: true
+        shell: pwsh
+        run: ./tools/build/Sync-ReleasesReadme.ps1 -Repo $env:RELEASES_REPO -Version $env:VERSION
