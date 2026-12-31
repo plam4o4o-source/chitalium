@@ -269,9 +269,15 @@
                             <TextBlock Text="Вход в програмата" Style="{StaticResource H2}" Margin="10,0,0,0" />
                         </StackPanel>
                         <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
-                                   Text="Без вход програмата стартира директно като администратор – удобно, когато с компютъра работи един човек. Включете входа, ако програмата се ползва от няколко служители с различни права: тогава историята на действията показва кой какво е направил." />
+                                   Text="С парола всеки служител влиза със своите права и историята показва кой какво е направил. Еднопотребителският режим (без парола) е само за компютър, с който работи един човек." />
                         <CheckBox Style="{StaticResource Toggle}" Content="Изисквай потребител и парола при стартиране" IsChecked="{Binding RequireLogin}"
                                   IsEnabled="{Binding IsAdmin}" />
+                        <StackPanel Visibility="{Binding RequireLogin, Converter={StaticResource BoolToVis}}" IsEnabled="{Binding IsAdmin}" Margin="0,12,0,0">
+                            <Label Content="Заключване, когато компютърът не се използва" Target="{Binding ElementName=AutoLockBox}" Style="{StaticResource FieldLabel}" />
+                            <ComboBox x:Name="AutoLockBox" ItemsSource="{Binding AutoLockOptions}" SelectedItem="{Binding AutoLock}" DisplayMemberPath="Text" />
+                            <TextBlock Text="{Binding RecoveryStatus}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,8" />
+                            <Button Content="Нов код за възстановяване" ui:Ui.Icon="&#xE72E;" Command="{Binding CreateRecoveryCodeCommand}" HorizontalAlignment="Left" Margin="0" />
+                        </StackPanel>
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Card}" Padding="22,18" Margin="0">

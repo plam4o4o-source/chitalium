@@ -189,6 +189,9 @@ public partial class UiSmokeTests
                     await main.ToggleThemeCommand.ExecuteAsync(null);
                     await Task.Delay(600);
                     Check(errors, bindingErrors, dialogs, $"{theme}/смяна на темата");
+                    Step($"{theme}: заключване");
+                    await CheckLockAsync(sp, window, theme, errors);
+                    Check(errors, bindingErrors, dialogs, $"{theme}/заключване");
                     window.CloseWithoutPrompt();
                 }
 
@@ -197,7 +200,15 @@ public partial class UiSmokeTests
                 var created = new List<Window>();
                 foreach (var create in new Func<Window>[]
                          {
-                             () => new LoginWindow(sp.GetRequiredService<UserService>(), sp.GetRequiredService<AppInfo>()),
+                             () => new LoginWindow(sp.GetRequiredService<UserService>(), sp.GetRequiredService<AccessControlService>(), dialogs, sp.GetRequiredService<AppInfo>()),
+                             () => new AccessSetupWindow(sp.GetRequiredService<AccessControlService>(), dialogs, AccessSetupMode.FirstRun),
+                             () => new AccessSetupWindow(sp.GetRequiredService<AccessControlService>(), dialogs, AccessSetupMode.Recover, "admin"),
+                             () =>
+                             {
+                                 var w = new AccessSetupWindow(sp.GetRequiredService<AccessControlService>(), dialogs, AccessSetupMode.Enable, "admin");
+                                 w.ShowCode("7K3M9-QTX2R-WDHB4-P7K3M-9QTX2");
+                                 return w;
+                             },
                              () => new ChangePasswordWindow(sp.GetRequiredService<UserService>(), adminUser, forced: true),
                              () => new DialogWindow("Тест", "Съобщение", DialogKind.Question, "Да", "Не"),
                              () => new CommandPaletteWindow(new CommandPaletteViewModel(sp.GetRequiredService<MainViewModel>().BuildPaletteCommands(),
@@ -220,12 +231,15 @@ public partial class UiSmokeTests
                     await Pump();
                     Check(errors, bindingErrors, dialogs, w.GetType().Name);
                     await Task.Delay(300);
-                    Screenshot(w, "прозорец-" + w.GetType().Name);
+                    Screenshot(w, $"прозорец-{w.GetType().Name}-{created.Count}");
                     Step("затваряне " + w.GetType().Name);
                     w.Close();
                     await Pump();
                     if (w.IsVisible) lock (errors) errors.Add($"Прозорецът {w.GetType().Name} не се затваря.");
                 }
+                Step("задаване на парола при първо стартиране");
+                await CheckFirstRunAsync(sp, dialogs, errors);
+
                 Step("помощник за настройка");
                 var wizard = sp.GetRequiredService<SetupWizardViewModel>();
                 await wizard.LoadAsync();
@@ -297,6 +311,88 @@ public partial class UiSmokeTests
         var outDoc = await docs.RegisterAsync(new Document { Direction = DocumentDirection.Outgoing, Subject = "Отговор", Correspondent = c.Name, RelatedDocumentId = inc.Id });
         await sp.GetRequiredService<ReceiptService>().SaveAsync(new ReturnReceipt { DocumentId = outDoc.Id, Recipient = c.Name, TrackingNumber = "RR000000001BG", SentDate = DateTime.Today });
         await sp.GetRequiredService<TaskService>().SaveAsync(new WorkTask { Title = "Подготовка на отговор", DocumentId = inc.Id, DueDate = DateTime.Today.AddDays(-1) });
+    }
+
+    /// <summary>
+    /// Неактивност → заключен прозорец със скрито съдържание → грешната парола не отключва → вярната връща същата страница.
+    /// </summary>
+    private static async Task CheckLockAsync(ServiceProvider sp, MainWindow window, string theme, List<string> errors)
+    {
+        void Error(string text) { lock (errors) errors.Add($"[{theme}] заключване: {text}"); }
+        var session = sp.GetRequiredService<SessionLock>();
+        var content = (UIElement)window.Content;
+        var page = ((MainViewModel)window.DataContext).CurrentPage;
+
+        session.IdleTime = () => TimeSpan.FromMinutes(14);
+        await session.CheckAsync();
+        if (session.IsLocked) Error("заключва се преди зададеното време");
+
+        session.IdleTime = () => TimeSpan.FromMinutes(16);
+        var scenario = window.Dispatcher.InvokeAsync(async () =>
+        {
+            for (var i = 0; i < 50 && !session.IsLocked; i++) await Task.Delay(100);
+            if (Application.Current.Windows.OfType<LockWindow>().FirstOrDefault() is not { } w)
+            {
+                Error("не се показва прозорец след 16 минути неактивност");
+                return;
+            }
+            await Pump();
+            if (content.Visibility == Visibility.Visible) Error("съдържанието на програмата се вижда");
+            Screenshot(w, $"{theme}-заключване");
+            var box = (PasswordBox)w.FindName("PassBox");
+            var unlock = (Button)w.FindName("UnlockButton");
+            w.Close(); // Alt+F4 не отключва
+            if (!w.IsVisible) Error("прозорецът се затваря без парола");
+            box.Password = "грешна-1";
+            unlock.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            await Task.Delay(1500);
+            if (!session.IsLocked) Error("отключва се с грешна парола");
+            box.Password = UserService.DefaultAdminPassword;
+            unlock.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            for (var i = 0; i < 50 && session.IsLocked; i++) await Task.Delay(100);
+            if (session.IsLocked)
+            {
+                Error("не се отключва с вярната парола");
+                w.ForceClose();
+            }
+        });
+        await session.CheckAsync(); // връща се след отключването
+        await await scenario;
+        if (content.Visibility != Visibility.Visible) Error("съдържанието не се връща след отключване");
+        if (!ReferenceEquals(page, ((MainViewModel)window.DataContext).CurrentPage)) Error("отворената страница е сменена");
+        session.IdleTime = () => TimeSpan.Zero;
+    }
+
+    /// <summary>Нова инсталация: несъвпадащи и слаби пароли се отказват, после се показва кодът и старата парола не важи.</summary>
+    private static async Task CheckFirstRunAsync(ServiceProvider sp, IDialogService dialogs, List<string> errors)
+    {
+        void Error(string text) { lock (errors) errors.Add("първо стартиране: " + text); }
+        var access = sp.GetRequiredService<AccessControlService>();
+        if (!await access.IsFirstRunAsync()) { Error("не се разпознава"); return; }
+        var w = new AccessSetupWindow(access, dialogs, AccessSetupMode.FirstRun) { Left = -20000, ShowActivated = false };
+        w.Show();
+        await Pump();
+        var first = (PasswordBox)w.FindName("NewBox");
+        var repeat = (PasswordBox)w.FindName("RepeatBox");
+        var save = (Button)w.FindName("SaveButton");
+        var error = (TextBlock)w.FindName("ErrorText");
+        async Task Try(string a, string b)
+        {
+            (first.Password, repeat.Password) = (a, b);
+            save.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            await Task.Delay(300);
+            for (var i = 0; i < 50 && !save.IsEnabled; i++) await Task.Delay(100);
+        }
+        await Try("Планина-77", "Планина-78");
+        if (error.Visibility != Visibility.Visible || w.PasswordSet) Error("приети са различни пароли");
+        await Try("parola123", "parola123");
+        if (error.Visibility != Visibility.Visible || w.PasswordSet) Error("приета е често използвана парола");
+        await Try("Планина-77", "Планина-77");
+        if (!w.PasswordSet || ((TextBox)w.FindName("CodeText")).Text.Length != 29) Error("паролата не е записана или кодът не се показва: " + error.Text);
+        w.Close();
+        var users = sp.GetRequiredService<UserService>();
+        if ((await users.LoginAsync("admin", "admin")).User is not null) Error("първоначалната парола още важи");
+        if ((await users.LoginAsync("admin", "Планина-77")).User is null) Error("новата парола не важи");
     }
 
     /// <summary>Снимка на прозореца в папката от CHITALIUM_SCREENSHOTS (ако е зададена) – за преглед на дизайна.</summary>

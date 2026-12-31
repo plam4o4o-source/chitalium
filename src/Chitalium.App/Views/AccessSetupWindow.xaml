@@ -1,0 +1,50 @@
+<Window x:Class="Chitalium.App.Views.AccessSetupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:Chitalium.App.Infrastructure"
+        Title="CHITALIUM – вход с парола" Icon="/Chitalium;component/Assets/chitalium.ico"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        SizeToContent="Height" Width="540" WindowStartupLocation="CenterScreen" FontFamily="{StaticResource Font.Ui}" FontSize="13"
+        Foreground="{DynamicResource Brush.Text}">
+    <Border Style="{StaticResource Card}" Margin="20" Padding="28,24" Effect="{StaticResource Shadow.Popup}">
+        <StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                <Border Width="40" Height="40" CornerRadius="20" Background="{DynamicResource Brush.AccentSoft}">
+                    <TextBlock Text="&#xE72E;" Style="{StaticResource Icon}" Foreground="{DynamicResource Brush.Accent}" />
+                </Border>
+                <TextBlock x:Name="TitleText" Style="{StaticResource H2}" FontSize="17" Margin="14,0,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+
+            <StackPanel x:Name="PasswordPanel">
+                <TextBlock x:Name="Hint" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,12" />
+                <StackPanel x:Name="CodePanel" Visibility="Collapsed">
+                    <Label Content="Код за _възстановяване" Target="{Binding ElementName=CodeBox}" Style="{StaticResource FieldLabel}" />
+                    <TextBox x:Name="CodeBox" ui:Ui.Placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" FontFamily="Consolas" MaxLength="60" />
+                </StackPanel>
+                <Label Content="_Нова парола (поне 8 знака, букви и цифри)" Target="{Binding ElementName=NewBox}" Style="{StaticResource FieldLabel}" />
+                <PasswordBox x:Name="NewBox" MaxLength="256" AutomationProperties.Name="Нова парола" />
+                <Label Content="_Повторете паролата" Target="{Binding ElementName=RepeatBox}" Style="{StaticResource FieldLabel}" />
+                <PasswordBox x:Name="RepeatBox" MaxLength="256" AutomationProperties.Name="Повторете паролата" />
+                <TextBlock x:Name="ErrorText" Foreground="{DynamicResource Brush.DangerText}" TextWrapping="Wrap" Margin="0,0,0,10" Visibility="Collapsed"
+                           AutomationProperties.LiveSetting="Assertive" />
+                <DockPanel Margin="0,8,0,0" LastChildFill="False">
+                    <Button x:Name="SingleUserButton" DockPanel.Dock="Left" Style="{StaticResource Btn.Ghost}" Content="Работа без парола…" Click="OnSingleUser" Margin="0"
+                            ToolTip="Само ако с този компютър работи един човек" />
+                    <Button x:Name="SaveButton" DockPanel.Dock="Right" Style="{StaticResource Btn.Primary}" Content="Запази паролата" ui:Ui.Icon="&#xE74E;" IsDefault="True" Margin="0" Click="OnSave" />
+                    <Button x:Name="CancelButton" DockPanel.Dock="Right" Content="Отказ" IsCancel="True" Click="OnCancel" />
+                </DockPanel>
+            </StackPanel>
+
+            <StackPanel x:Name="RecoveryPanel" Visibility="Collapsed">
+                <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,12"
+                           Text="Запишете този код на хартия и го приберете на сигурно място (не до компютъра). С него се влиза, ако паролата бъде забравена. Кодът се показва само сега и е еднократен." />
+                <TextBox x:Name="CodeText" IsReadOnly="True" FontFamily="Consolas" FontSize="17" FontWeight="SemiBold" TextAlignment="Center" Padding="10,12"
+                         AutomationProperties.Name="Код за възстановяване" />
+                <DockPanel Margin="0,8,0,0" LastChildFill="False">
+                    <Button DockPanel.Dock="Left" Content="Копирай" ui:Ui.Icon="&#xE8C8;" Click="OnCopy" />
+                    <Button x:Name="DoneButton" DockPanel.Dock="Right" Style="{StaticResource Btn.Primary}" Content="Записах кода" ui:Ui.Icon="&#xE73E;" Margin="0" Click="OnDone" />
+                </DockPanel>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

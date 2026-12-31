@@ -50,6 +50,7 @@ public partial class App : Application
         sc.AddSingleton<ITextExtractor, TextExtractor>();
         sc.AddSingleton<BackgroundIndexer>();
         sc.AddSingleton<MemberCardSync>();
+        sc.AddSingleton<SessionLock>();
         sc.AddTransient<SetupWizardViewModel>();
         sc.AddSingleton(new LicenseOptions(LicensingConfig.PublicKey));
         sc.AddSingleton<ILicenseStore, WindowsLicenseStore>();
@@ -249,6 +250,8 @@ public partial class App : Application
             // и независимо от лиценза на компютъра (демонстрацията не пипа истинските данни).
             var demoUser = sp.GetRequiredService<CurrentUser>();
             demoUser.LicenseAllowsEditing = true;
+            // Временната база е само с примерни данни – изрично без парола.
+            await settings.SetAsync(SettingKeys.RequireLogin, false);
             demoUser.User = await sp.GetRequiredService<UserService>().AutoLoginAsync()
                             ?? throw new InvalidOperationException("Временната база няма администратор.");
             await sp.GetRequiredService<DemoDataService>().SeedAsync();
@@ -334,6 +337,33 @@ public partial class App : Application
 
         // 5. Помощник при първо стартиране – последен, за да не задържа фоновите задачи, докато е отворен.
         await ShowSetupWizardIfNeededAsync();
+        sp.GetRequiredService<SessionLock>().Start();
+        await AskForPasswordIfPendingAsync();
+    }
+
+    /// <summary>
+    /// Програмата е работила без парола от по-стара версия: пита се дали да се включи входът. Нищо не се променя,
+    /// докато администраторът не избере; „По-късно“ пита отново при следващото стартиране.
+    /// </summary>
+    private async Task AskForPasswordIfPendingAsync()
+    {
+        var sp = _services!;
+        var access = sp.GetRequiredService<AccessControlService>();
+        if (sp.GetRequiredService<ICurrentUser>() is not { IsAdmin: true, User: { } user } || !await access.IsChoicePendingAsync()) return;
+        EnableLogin(AccessSetupMode.Choice, user.UserName);
+    }
+
+    /// <summary>Прозорецът за задаване на парола; при успех входът и заключването важат веднага.</summary>
+    public bool EnableLogin(AccessSetupMode mode, string userName)
+    {
+        var sp = _services!;
+        var w = new AccessSetupWindow(sp.GetRequiredService<AccessControlService>(), sp.GetRequiredService<IDialogService>(), mode, userName) { Owner = MainWindow };
+        w.ShowDialog();
+        if (!w.PasswordSet) return false;
+        var main = sp.GetRequiredService<MainViewModel>();
+        main.LoginRequired = true;
+        main.Toast("Входът с парола е включен.");
+        return true;
     }
 
     /// <summary>Напомняне за лиценза след вход: в последната седмица на пробния период и след изтичането му.</summary>
@@ -353,20 +383,32 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Вход и основен прозорец. По подразбиране програмата стартира директно (като администратор);
-    /// вход с потребител и парола – само ако е включен в „Настройки“.
+    /// Вход и основен прозорец. По подразбиране се иска потребител и парола; при нова инсталация първо се задава
+    /// паролата на администратора. Без парола се влиза само ако еднопотребителският режим е избран изрично.
     /// </summary>
     public async Task<bool> ShowLoginAsync()
     {
         var sp = _services!;
         var users = sp.GetRequiredService<UserService>();
-        var requireLogin = await sp.GetRequiredService<SettingsService>().GetBoolAsync(SettingKeys.RequireLogin, false);
-        var user = requireLogin ? null : await users.AutoLoginAsync();
+        var access = sp.GetRequiredService<AccessControlService>();
+        var dialogs = sp.GetRequiredService<IDialogService>();
+        if (await access.IsFirstRunAsync())
+        {
+            var setup = new AccessSetupWindow(access, dialogs, AccessSetupMode.FirstRun);
+            setup.ShowDialog();
+            // Паролата може вече да е записана, макар прозорецът да е затворен от екрана с кода – тогава се продължава към входа.
+            if (!setup.PasswordSet && !setup.SingleUserChosen)
+            {
+                Shutdown();
+                return false;
+            }
+        }
+        var user = await users.AutoLoginAsync(); // null, освен в изрично избран еднопотребителски режим
         sp.GetRequiredService<MainViewModel>().LoginRequired = user is null;
 
         if (user is null)
         {
-            var login = new LoginWindow(users, sp.GetRequiredService<AppInfo>());
+            var login = new LoginWindow(users, access, dialogs, sp.GetRequiredService<AppInfo>());
             if (login.ShowDialog() != true || login.User is null)
             {
                 Shutdown();
@@ -483,6 +525,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _services?.GetService<UpdateManager>()?.StopPeriodicChecks();
+        _services?.GetService<SessionLock>()?.Stop();
         _backupTimer?.Dispose();
         _services?.Dispose();
         Log.CloseAndFlush();

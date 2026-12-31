@@ -38,6 +38,7 @@ public partial class MainWindow : Window
             SearchBox.SelectAll();
         }), Key.F, ModifierKeys.Control));
         InputBindings.Add(new KeyBinding(vm.OpenPaletteCommand, Key.K, ModifierKeys.Control));
+        InputBindings.Add(new KeyBinding(vm.LockCommand, Key.L, ModifierKeys.Control));
     }
 
     /// <summary>„Едър текст“: целият интерфейс се мащабира (текст, бутони, таблици).</summary>

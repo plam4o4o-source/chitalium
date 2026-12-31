@@ -283,6 +283,11 @@ public partial class MainViewModel : ObservableObject, IShell
         };
         list.AddRange(NavItems.Select(n => new PaletteItem(n.Title, "Отвори раздела", n.Icon, () => GoAsync(n))));
         list.Add(new(IsDark ? "Светла тема" : "Тъмна тема", "Смяна на темата", Icons.Settings, ToggleThemeAsync, "тема тъмна светла dark"));
+        if (LoginRequired) list.Add(new("Заключи програмата", "Ctrl+L – продължава се с паролата на вписания потребител", "\uE72E", () =>
+        {
+            Lock();
+            return Task.CompletedTask;
+        }, "заключване парола"));
         list.Add(new("Обновявания", "Отваря „Обновявания“ – проверка за нова версия", Icons.Sync, () => NavigateAsync(typeof(UpdatesViewModel)), "версия update"));
         return list;
     }
@@ -324,12 +329,27 @@ public partial class MainViewModel : ObservableObject, IShell
     /// <summary>Входът с парола е включен – тогава има смисъл от „Изход от профила“ и „Смяна на паролата“.</summary>
     [ObservableProperty] private bool _loginRequired = true;
 
+    /// <summary>Заключва програмата веднага (Ctrl+L) – отворената страница остава, но не се вижда.</summary>
+    [RelayCommand]
+    private void Lock()
+    {
+        IsUserMenuOpen = false;
+        if (LoginRequired) _sp.GetRequiredService<SessionLock>().Lock(afterInactivity: false);
+    }
+
     [RelayCommand]
     private void Logout()
     {
         IsUserMenuOpen = false;
-        if (CurrentPage is { HasUnsavedChanges: true } &&
-            !Dialogs.Confirm("Имате незаписани промени. Да излезете ли въпреки това?", "Изход", danger: true, yes: "Изход")) return;
+        if (ConfirmLeave()) LogoutNow();
+    }
+
+    /// <summary>Пита само ако има незаписани промени.</summary>
+    public bool ConfirmLeave() => CurrentPage is not { HasUnsavedChanges: true } ||
+        Dialogs.Confirm("Има незаписани промени. Да бъдат ли отхвърлени и да се влезе с друг потребител?", "Изход", danger: true, yes: "Изход");
+
+    public void LogoutNow()
+    {
         // Следващият потребител не бива да вижда страницата и незаписаното на предишния.
         CurrentPage = null;
         SearchText = "";

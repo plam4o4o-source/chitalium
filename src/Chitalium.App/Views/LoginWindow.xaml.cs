@@ -8,14 +8,20 @@ namespace Chitalium.App.Views;
 public partial class LoginWindow : Window
 {
     private readonly UserService _users;
+    private readonly AccessControlService _access;
+    private readonly Infrastructure.IDialogService _dialogs;
 
     public User? User { get; private set; }
 
-    public LoginWindow(UserService users, AppInfo app)
+    public LoginWindow(UserService users, AccessControlService access, Infrastructure.IDialogService dialogs, AppInfo app)
     {
         InitializeComponent();
+        // Украсата се движи непрекъснато и собствената ѝ скорост не зависи от „По-малко анимации“ – затова тук се спира изрично.
+        if (Infrastructure.ThemeManager.ReducedMotion) Triggers.Clear();
         Infrastructure.ThemeManager.ScaleWindow(this);
         _users = users;
+        _access = access;
+        _dialogs = dialogs;
         VersionText.Text = "Версия " + app.Version;
         MouseLeftButtonDown += (_, e) =>
         {
@@ -24,8 +30,7 @@ public partial class LoginWindow : Window
         Loaded += async (_, _) =>
         {
             UserBox.Focus();
-            var all = await users.GetAllAsync();
-            if (all.Count == 1 && all[0].MustChangePassword && all[0].UserName == UserService.DefaultAdminName)
+            if (await users.HasOnlyDefaultAdminAsync())
             {
                 FirstRunHint.Visibility = Visibility.Visible;
                 UserBox.Text = UserService.DefaultAdminName;
@@ -63,6 +68,23 @@ public partial class LoginWindow : Window
         {
             LoginButton.IsEnabled = true;
         }
+    }
+
+    private async void OnForgotten(object sender, RoutedEventArgs e)
+    {
+        if (!await _access.HasRecoveryCodeAsync())
+        {
+            _dialogs.Info("За тази програма още не е създаден код за възстановяване.\n\n" +
+                          "Нова парола може да ви зададе друг администратор от „Потребители и права“. Ако няма друг администратор, " +
+                          "потърсете поддръжка – данните ви не са загубени.", "Забравена парола");
+            return;
+        }
+        var w = new AccessSetupWindow(_access, _dialogs, AccessSetupMode.Recover, UserBox.Text) { Owner = this };
+        w.ShowDialog();
+        if (!w.PasswordSet) return;
+        ErrorBox.Visibility = Visibility.Collapsed;
+        UserBox.Text = w.RecoveredUser ?? UserBox.Text;
+        PassBox.Focus();
     }
 
     private void ShowError(string text)

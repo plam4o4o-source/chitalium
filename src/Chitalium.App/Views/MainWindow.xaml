@@ -191,6 +191,8 @@
                                     <Button Style="{StaticResource Btn.Ghost}" HorizontalContentAlignment="Left" HorizontalAlignment="Stretch" Margin="0"
                                             ui:Ui.Icon="&#xE706;" Content="Смяна на темата" Command="{Binding ToggleThemeCommand}" />
                                     <StackPanel Visibility="{Binding LoginRequired, Converter={StaticResource BoolToVis}}">
+                                        <Button Style="{StaticResource Btn.Ghost}" HorizontalContentAlignment="Left" HorizontalAlignment="Stretch" Margin="0"
+                                                ui:Ui.Icon="&#xE785;" Content="Заключи (Ctrl+L)" Command="{Binding LockCommand}" />
                                         <Separator Margin="4,6" Background="{DynamicResource Brush.Border}" />
                                         <Button Style="{StaticResource Btn.Ghost}" HorizontalContentAlignment="Left" HorizontalAlignment="Stretch" Margin="0"
                                                 Foreground="{DynamicResource Brush.DangerText}" ui:Ui.Icon="&#xE7E8;" Content="Изход от профила" Command="{Binding LogoutCommand}" />
