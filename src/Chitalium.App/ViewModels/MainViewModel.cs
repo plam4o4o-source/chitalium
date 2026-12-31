@@ -96,6 +96,7 @@ public partial class MainViewModel : ObservableObject, IShell
     }
 
     public IDialogService Dialogs { get; }
+    public LongOperation Operation { get; } = new();
     public ICurrentUser User { get; }
     public ToastHost Toasts { get; }
     public UpdateManager Updates { get; }

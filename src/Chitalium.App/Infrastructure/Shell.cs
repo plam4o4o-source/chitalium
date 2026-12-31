@@ -49,6 +49,8 @@ public interface IShell
     void Toast(string message, ToastKind kind = ToastKind.Success);
     IDialogService Dialogs { get; }
     ICurrentUser User { get; }
+    /// <summary>Текущото дълго действие (архивиране, експорт, проверка) – едно в даден момент.</summary>
+    LongOperation Operation { get; }
 }
 
 public interface IDialogService
@@ -63,6 +65,8 @@ public interface IDialogService
     string? PickFolder(string? title = null);
     void OpenPath(string path);
     void OpenUrl(string url);
+    /// <summary>Парола за криптиран архив; с проверка – задаване на нова. null при отказ.</summary>
+    string? AskPassword(string title, string hint, Func<string, string?>? validateNew = null);
 }
 
 public sealed class DialogService : IDialogService
@@ -84,6 +88,14 @@ public sealed class DialogService : IDialogService
     public void Info(string message, string title = "CHITALIUM") => Show(title, message, DialogKind.Info, "OK", null);
     public void Warn(string message, string title = "Внимание") => Show(title, message, DialogKind.Warning, "OK", null);
     public void Error(string message, string title = "Грешка") => Show(title, message, DialogKind.Danger, "OK", null);
+
+    public string? AskPassword(string title, string hint, Func<string, string?>? validateNew = null)
+    {
+        var w = new Views.PasswordPromptWindow(title, hint, validateNew);
+        if (Owner is { IsVisible: true } owner && owner != w) w.Owner = owner;
+        else w.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        return w.ShowDialog() == true ? w.Password : null;
+    }
 
     public string? OpenFile(string filter = "Всички файлове|*.*", string? title = null)
     {
@@ -197,6 +209,33 @@ public abstract partial class ViewModelBase(IShell shell, ILogger logger) : Obse
         }
         return false;
     }
+
+    /// <summary>
+    /// Дълго действие с напредък и „Прекъсни“ в долната част на прозореца. Работата е извън нишката на интерфейса.
+    /// </summary>
+    protected async Task<bool> RunLongAsync(string title, Func<IProgress<double>, CancellationToken, Task> work, string? success = null, bool canCancel = true)
+    {
+        if (Shell.Operation.IsRunning)
+        {
+            Dialogs.Info($"В момента се изпълнява: {Shell.Operation.Title}. Изчакайте да приключи или го прекъснете.");
+            return false;
+        }
+        var cancelled = false;
+        var ok = await RunAsync(async () =>
+        {
+            try
+            {
+                await Shell.Operation.RunAsync(title, work, canCancel);
+            }
+            catch (OperationCanceledException)
+            {
+                cancelled = true;
+                throw;
+            }
+        }, success);
+        if (cancelled) Shell.Toast("Действието е прекъснато.", ToastKind.Info);
+        return ok;
+    }
 }
 
 public static class ErrorText
@@ -204,6 +243,7 @@ public static class ErrorText
     public static string Describe(Exception ex) => ex switch
     {
         FileNotFoundException f => "Файлът не е намерен: " + (f.FileName ?? f.Message),
+        ArchiveDecryptionException or DiskSpaceException or MirrorUnavailableException => ex.Message,
         UnauthorizedAccessException => "Няма достъп до файла или папката. Проверете дали файлът не е отворен в друга програма.",
         IOException io => "Грешка при работа с файл: " + io.Message,
         Microsoft.EntityFrameworkCore.DbUpdateException db => "Грешка при запис в базата данни: " + (db.InnerException?.Message ?? db.Message),

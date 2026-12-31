@@ -129,6 +129,16 @@ jobs:
             if ((Get-Content $sentinel) -ne 'CI') { throw "${step}: прикаченият файл липсва!" }
             Write-Host "✔ ${step}: данните са непокътнати"
           }
+          . ./tools/build/UiAutomation.ps1
+          # Синтетична парола само за това изпълнение.
+          $password = "Ci-$([guid]::NewGuid().ToString('N').Substring(0, 12))-7"
+          function Enter-App([string]$step) {
+            Set-AppText 'UserBox' 'admin'
+            Set-AppText 'PassBox' $password
+            Invoke-AppButton 'LoginButton'
+            Wait-AppElement 'SearchBox' 60 | Out-Null
+            Write-Host "✔ ${step}: влиза се със зададената парола"
+          }
           function Installed-Version { ([xml](Get-Content (Join-Path $root 'current\sq.version'))).package.metadata.version }
 
           # Инсталатор на версия A (vpk pack за B ще го презапише).
@@ -145,6 +155,15 @@ jobs:
           if ((Installed-Version) -ne $verA) { throw "Инсталирана е $(Installed-Version), очаква се $verA" }
           if (-not (Get-Process Chitalium -ErrorAction SilentlyContinue)) { Start-Process (Join-Path $root 'current\Chitalium.exe') }
           Wait-Until { Test-Path $db } 90 'създаване на базата данни'
+          # Нова инсталация: без зададена парола програмата не се отваря.
+          Wait-AppElement 'NewBox' 90 | Out-Null
+          if (Find-AppElement 'SearchBox' 3) { throw "Новата инсталация се отваря без парола!" }
+          Set-AppText 'NewBox' $password
+          Set-AppText 'RepeatBox' $password
+          Invoke-AppButton 'SaveButton'
+          Invoke-AppButton 'DoneButton'
+          Write-Host "✔ Нова инсталация: паролата на администратора е задължителна и се задава при първото стартиране"
+          if (Find-AppElement 'PassBox' 5) { Enter-App 'След задаване на паролата' }
           # Разпознаването на текст (Tesseract + VC++ Runtime + модел) се зарежда в инсталираната програма.
           $logs = Join-Path $data 'Logs'
           Wait-Until { Get-ChildItem $logs -Filter *.log -ErrorAction SilentlyContinue | Select-String -Pattern 'OCR \(Tesseract|OCR не е наличен' -Quiet } 90 'зареждане на OCR'
@@ -183,7 +202,8 @@ jobs:
 
           # Новата версия стартира и не пада.
           Start-Process (Join-Path $root 'current\Chitalium.exe')
-          Start-Sleep 15
+          Enter-App 'След обновяване'
+          Start-Sleep 5
           if (-not (Get-Process Chitalium -ErrorAction SilentlyContinue)) { throw "Обновената програма не работи." }
           Stop-App
           Assert-Data 'След стартиране на новата версия'

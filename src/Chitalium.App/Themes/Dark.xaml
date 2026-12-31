@@ -29,6 +29,7 @@
     <SolidColorBrush x:Key="Brush.Danger" Color="#D93A3A" />
     <SolidColorBrush x:Key="Brush.Warning" Color="#A86200" />
     <SolidColorBrush x:Key="Brush.SuccessSoft" Color="#163A26" />
+    <SolidColorBrush x:Key="Brush.DangerSoft" Color="#4A2023" />
     <SolidColorBrush x:Key="Brush.WarningSoft" Color="#3D2F12" />
     <SolidColorBrush x:Key="Brush.Purple" Color="#7B4FD6" />
     <SolidColorBrush x:Key="Brush.Teal" Color="#0F9AA8" />

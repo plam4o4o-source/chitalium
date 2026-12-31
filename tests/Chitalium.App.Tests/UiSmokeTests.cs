@@ -189,6 +189,8 @@ public partial class UiSmokeTests
                     await main.ToggleThemeCommand.ExecuteAsync(null);
                     await Task.Delay(600);
                     Check(errors, bindingErrors, dialogs, $"{theme}/смяна на темата");
+                    Step($"{theme}: дълго действие");
+                    await CheckLongOperationAsync(main, window, theme, errors);
                     Step($"{theme}: заключване");
                     await CheckLockAsync(sp, window, theme, errors);
                     Check(errors, bindingErrors, dialogs, $"{theme}/заключване");
@@ -210,6 +212,8 @@ public partial class UiSmokeTests
                                  return w;
                              },
                              () => new ChangePasswordWindow(sp.GetRequiredService<UserService>(), adminUser, forced: true),
+                             () => new PasswordPromptWindow("Криптиране на копието", "Без тази парола копието не може да бъде отворено.", BackupService.ValidateArchivePassword),
+                             () => new DatabaseRecoveryWindow(sp.GetRequiredService<BackupService>(), dialogs, missing: false),
                              () => new DialogWindow("Тест", "Съобщение", DialogKind.Question, "Да", "Не"),
                              () => new CommandPaletteWindow(new CommandPaletteViewModel(sp.GetRequiredService<MainViewModel>().BuildPaletteCommands(),
                                  _ => Task.FromResult<IReadOnlyList<SearchHit>>([]), _ => Task.CompletedTask)),
@@ -311,6 +315,35 @@ public partial class UiSmokeTests
         var outDoc = await docs.RegisterAsync(new Document { Direction = DocumentDirection.Outgoing, Subject = "Отговор", Correspondent = c.Name, RelatedDocumentId = inc.Id });
         await sp.GetRequiredService<ReceiptService>().SaveAsync(new ReturnReceipt { DocumentId = outDoc.Id, Recipient = c.Name, TrackingNumber = "RR000000001BG", SentDate = DateTime.Today });
         await sp.GetRequiredService<TaskService>().SaveAsync(new WorkTask { Title = "Подготовка на отговор", DocumentId = inc.Id, DueDate = DateTime.Today.AddDays(-1) });
+    }
+
+    /// <summary>Лентата показва напредъка, интерфейсът остава отзивчив, „Прекъсни“ спира работата и лентата изчезва.</summary>
+    private static async Task CheckLongOperationAsync(MainViewModel main, Window window, string theme, List<string> errors)
+    {
+        void Error(string text) { lock (errors) errors.Add($"[{theme}] дълго действие: {text}"); }
+        var uiThread = Environment.CurrentManagedThreadId;
+        var workThread = 0;
+        var work = main.Operation.RunAsync("Създаване на резервно копие", async (progress, ct) =>
+        {
+            workThread = Environment.CurrentManagedThreadId;
+            progress.Report(0.42);
+            await Task.Delay(Timeout.Infinite, ct);
+        }, canCancel: true);
+        await Pump();
+        await Task.Delay(300);
+        if (!main.Operation.IsRunning || main.Operation.PercentText != "42 %") Error($"напредъкът не се вижда ({main.Operation.PercentText})");
+        if (workThread == uiThread) Error("работата е в нишката на интерфейса");
+        Screenshot(window, $"{theme}-дълго-действие");
+        main.Operation.CancelCommand.Execute(null);
+        try
+        {
+            await work.WaitAsync(TimeSpan.FromSeconds(5));
+            Error("прекъсването не е отчетено");
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        if (main.Operation.IsRunning) Error("лентата остава след прекъсването");
     }
 
     /// <summary>
@@ -494,6 +527,7 @@ public partial class UiSmokeTests
         public string? PickFolder(string? title = null) => null;
         public void OpenPath(string path) { }
         public void OpenUrl(string url) { }
+        public string? AskPassword(string title, string hint, Func<string, string?>? validateNew = null) => null;
     }
 
     private sealed class PlainProtector : ISecretProtector

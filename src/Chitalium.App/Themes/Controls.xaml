@@ -1079,6 +1079,12 @@
                         <Border x:Name="PART_Track" CornerRadius="4" Background="{TemplateBinding Background}" />
                         <Border x:Name="PART_Indicator" CornerRadius="4" Background="{TemplateBinding Foreground}" HorizontalAlignment="Left" />
                     </Grid>
+                    <ControlTemplate.Triggers>
+                        <!-- Напредъкът още не е известен: бледа лента, за да не изглежда като „готово“. -->
+                        <Trigger Property="IsIndeterminate" Value="True">
+                            <Setter TargetName="PART_Indicator" Property="Opacity" Value="0.3" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

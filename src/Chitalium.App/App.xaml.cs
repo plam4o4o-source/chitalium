@@ -197,7 +197,7 @@ public partial class App : Application
         var rolledBack = false;
         try
         {
-            await sp.GetRequiredService<DatabaseInitializer>().InitializeAsync();
+            if (!await OpenDatabaseAsync(sp, dialogs)) return;
         }
         catch (DatabaseUpgradeException ex) when (ex.Restored)
         {
@@ -339,6 +339,47 @@ public partial class App : Application
         await ShowSetupWizardIfNeededAsync();
         sp.GetRequiredService<SessionLock>().Start();
         await AskForPasswordIfPendingAsync();
+    }
+
+    /// <summary>
+    /// Отваря базата. Ако е повредена или липсва: първо се пробва поправка на индексите (без загуба на записи), после
+    /// потребителят избира копие. Повредените файлове винаги се запазват. false – избран е изход.
+    /// </summary>
+    private async Task<bool> OpenDatabaseAsync(IServiceProvider sp, IDialogService dialogs)
+    {
+        var init = sp.GetRequiredService<DatabaseInitializer>();
+        var backups = sp.GetRequiredService<BackupService>();
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                await init.InitializeAsync();
+                return true;
+            }
+            catch (DatabaseDamagedException ex)
+            {
+                if (attempt == 0 && !ex.Missing && await Task.Run(backups.TryRepairIndexesAsync) is { } kept)
+                {
+                    dialogs.Info("При проверката беше открита повреда в индексите на базата данни. Те са изградени наново, а записите са цели.\n\n" +
+                                 $"Файловете отпреди поправката са запазени в:\n{kept}\n\nПовредите обикновено идват от токов удар или остаряващ диск – направете резервно копие на друг носител.", "Базата данни е поправена");
+                    continue;
+                }
+                var w = new DatabaseRecoveryWindow(backups, dialogs, ex.Missing);
+                w.ShowDialog();
+                _log!.LogWarning("Избор при повредена база: {Choice}; предишните файлове: {Kept}", w.Choice, w.KeptFolder);
+                switch (w.Choice)
+                {
+                    case RecoveryChoice.Restored when attempt < 3:
+                        continue;
+                    case RecoveryChoice.Continue:
+                        await init.InitializeAsync(acceptDamaged: true);
+                        return true;
+                    default:
+                        Shutdown(4);
+                        return false;
+                }
+            }
+        }
     }
 
     /// <summary>

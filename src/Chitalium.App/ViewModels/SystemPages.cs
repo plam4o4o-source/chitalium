@@ -584,7 +584,7 @@ public partial class BackupViewModel(IShell shell, ILogger<BackupViewModel> log,
     {
         if (Selected is not { } b) return;
         RestoreTestResult? r = null;
-        if (!await RunAsync(async () => r = await Task.Run(() => backups.TestRestoreAsync(b.FilePath))) || r is null) return;
+        if (!await RunLongAsync("Пробно възстановяване", async (_, ct) => r = await backups.TestRestoreAsync(b.FilePath, ct)) || r is null) return;
         await LoadRestoreTestAsync();
         if (r.Ok) Dialogs.Info(r.Summary + "\n\nТекущите данни не са променяни.", "Пробно възстановяване");
         else Dialogs.Warn(r.Summary, "Пробно възстановяване");
@@ -596,6 +596,8 @@ public partial class BackupViewModel(IShell shell, ILogger<BackupViewModel> log,
     [ObservableProperty] private string _mirrorStatus = "";
     [ObservableProperty] private bool _mirrorOk;
     [ObservableProperty] private bool _mirrorConfigured;
+    [ObservableProperty] private bool _mirrorEncrypted;
+    [ObservableProperty] private string _mirrorProtection = "";
     public string? MirrorWarning => mirror.Warning(MirrorFolder);
 
     partial void OnMirrorFolderChanged(string value) => OnPropertyChanged(nameof(MirrorWarning));
@@ -606,6 +608,10 @@ public partial class BackupViewModel(IShell shell, ILogger<BackupViewModel> log,
         MirrorFolder = st.Folder ?? "";
         MirrorKeep = await settings.GetIntAsync(SettingKeys.BackupMirrorKeep, 10);
         MirrorConfigured = st.Configured;
+        MirrorEncrypted = st.Encrypted;
+        MirrorProtection = st.Encrypted
+            ? "Файловете там са криптирани с парола (AES-256)."
+            : "Файловете там не са криптирани: който намери носителя, може да прочете личните данни на членовете.";
         MirrorOk = st.Configured && st.LastError is null && !st.Overdue;
         MirrorStatus = !st.Configured ? "Не е настроено. Резервните копия са само на този диск."
             : st.LastError is { } e ? e + (st.LastSuccess is { } l ? $" Последно успешно: {l:dd.MM.yyyy HH:mm}." : "")
@@ -645,28 +651,74 @@ public partial class BackupViewModel(IShell shell, ILogger<BackupViewModel> log,
     {
         if (DemoBlocked()) return;
         MirrorResult? r = null;
-        try
-        {
-            BeginBusy();
-            r = await Task.Run(() => mirror.SyncAsync());
-        }
-        catch (MirrorUnavailableException ex)
-        {
-            Dialogs.Warn(ex.Message, "Копие извън компютъра");
-        }
-        catch (Exception ex)
-        {
-            Dialogs.Error(ErrorText.Describe(ex));
-        }
-        finally
-        {
-            EndBusy();
-        }
-        if (r is not null)
+        await RunLongAsync("Копие извън компютъра", async (progress, ct) => r = await mirror.SyncAsync(ct, progress));
+        if (r is { OldPassword: > 0 })
+            Dialogs.Warn($"{r.OldPassword} файла на носителя остават с предишната парола, защото оригиналите им на този компютър липсват или са променени. " +
+                         "Пазете и предишната парола и проверете файловете от „Проверка на базата“ и „Архив“.", "Копие извън компютъра");
+        else if (r is not null)
             Shell.Toast(r.BackupsCopied + r.AttachmentsCopied == 0
                 ? "Копието извън компютъра е актуално."
                 : $"Копирани: {r.BackupsCopied} резервни копия и {r.AttachmentsCopied} прикачени файла.");
         await LoadMirrorAsync();
+    }
+
+    /// <summary>Включва криптирането на носителя или сменя паролата; после файловете се копират криптирани.</summary>
+    [RelayCommand]
+    private async Task SetMirrorPasswordAsync()
+    {
+        if (DemoBlocked()) return;
+        var password = Dialogs.AskPassword(MirrorEncrypted ? "Нова парола за копието" : "Криптиране на копието",
+            "Без тази парола копието не може да бъде отворено – нито на друг компютър, нито от нас. Запишете я и я пазете отделно от носителя. " +
+            "На този компютър тя се помни защитена от Windows и не се иска при всяко копиране.", BackupService.ValidateArchivePassword);
+        if (password is null || !await RunAsync(() => mirror.SetPasswordAsync(password))) return;
+        await SyncMirrorAsync();
+        await OfferPlainRemovalAsync();
+    }
+
+    [RelayCommand]
+    private async Task RemoveMirrorPasswordAsync()
+    {
+        if (DemoBlocked()) return;
+        if (!Dialogs.Confirm("Следващите копия ще са без парола и всеки, който намери носителя, ще може да ги прочете. Вече криптираните файлове остават криптирани – пазете паролата им.\n\nДа бъде ли изключено криптирането?",
+                "Копие извън компютъра", danger: true, yes: "Изключи")) return;
+        if (await RunAsync(() => mirror.SetPasswordAsync(null))) await SyncMirrorAsync();
+    }
+
+    /// <summary>Файловете отпреди паролата остават четими – предлага премахването им (всеки – само след проверка на криптирания).</summary>
+    private async Task OfferPlainRemovalAsync()
+    {
+        IReadOnlyList<string> plain = [];
+        if (!await RunAsync(async () => plain = await Task.Run(mirror.FindPlainAsync)) || plain.Count == 0) return;
+        if (!Dialogs.Confirm($"На носителя има {plain.Count} некриптирани файла отпреди паролата. Докато са там, данните могат да бъдат прочетени.\n\n" +
+                             "Всеки файл се изтрива само след като криптираното му копие бъде отворено и сравнено с него.\n\nДа бъдат ли премахнати от носителя?",
+                "Некриптирани файлове", danger: true, yes: "Премахни")) return;
+        (int Removed, int Kept) result = default;
+        if (await RunLongAsync("Премахване на некриптираните файлове", async (_, ct) => result = await mirror.RemovePlainAsync(ct)))
+            Shell.Toast($"Премахнати: {result.Removed}." + (result.Kept > 0 ? $" Останали (непроверени): {result.Kept}." : ""));
+    }
+
+    /// <summary>Пълно възстановяване от носителя – напр. на нов компютър: прикачените файлове и базата.</summary>
+    [RelayCommand]
+    private async Task RestoreFromMirrorAsync()
+    {
+        if (DemoBlocked() || Dialogs.PickFolder("Папката или дискът с копието на CHITALIUM") is not { } folder) return;
+        MirrorContents? contents = null;
+        if (!await RunAsync(async () => contents = await Task.Run(() => BackupMirrorService.Inspect(folder)))) return;
+        if (contents is not { Backups.Count: > 0 })
+        {
+            Dialogs.Warn($"В избраната папка няма копие на CHITALIUM. Изберете диска или папката, в която е „{BackupMirrorService.FolderName}“.");
+            return;
+        }
+        var backup = contents.Backups[0];
+        string? password = null;
+        if (backup.Encrypted && (password = Dialogs.AskPassword("Криптирано копие", "Въведете паролата, с която е криптирано копието.")) is null) return;
+        if (!Dialogs.Confirm($"Ще бъде възстановено най-новото копие: {backup.Text}.\n\n" +
+                             $"Прикачени файлове на носителя: {contents.Attachments}. Ще се върнат само липсващите тук – съществуващите не се презаписват.\n\n" +
+                             "Базата данни се заменя при рестартирането на програмата. Преди това автоматично се прави копие на текущото състояние.\n\n" +
+                             "По-старо копие може да се избере от „Възстанови от файл…“.\n\nПродължавате ли?", "Възстановяване от копие извън компютъра", true, "Възстанови")) return;
+        var restored = 0;
+        if (await RunLongAsync("Възстановяване от носителя", async (progress, ct) => restored = await mirror.RestoreAsync(contents, backup, password, progress, ct)))
+            RestartForRestore($"Върнати са {restored} прикачени файла, а копието на базата е проверено.");
     }
 
     [RelayCommand]
@@ -697,7 +749,7 @@ public partial class BackupViewModel(IShell shell, ILogger<BackupViewModel> log,
     private async Task CreateAsync()
     {
         BackupInfo? info = null;
-        if (await RunAsync(async () => info = await Task.Run(() => backups.CreateAsync(IncludeAttachments))))
+        if (await RunLongAsync("Създаване на резервно копие", async (progress, ct) => info = await backups.CreateAsync(IncludeAttachments, progress, ct)))
         {
             Load();
             Shell.Toast($"Създадено е резервно копие ({info!.SizeText}).");
@@ -710,33 +762,56 @@ public partial class BackupViewModel(IShell shell, ILogger<BackupViewModel> log,
     {
         if (Selected is not { } b) return;
         var target = Dialogs.SaveFile(b.FileName, "ZIP архив|*.zip", "Копиране на резервното копие (напр. на USB памет)");
-        if (target is null) return;
-        await RunAsync(() => Task.Run(() => File.Copy(b.FilePath, target, true)), "Копието е записано.");
+        if (target is null || string.Equals(Path.GetFullPath(target), Path.GetFullPath(b.FilePath), StringComparison.OrdinalIgnoreCase)) return;
+        await RunLongAsync("Копиране на резервното копие", (_, ct) => backups.ExportAsync(b.FilePath, target, ct), "Копието е записано и проверено.");
+    }
+
+    [RelayCommand]
+    private async Task ExportEncryptedAsync()
+    {
+        if (Selected is not { } b) return;
+        var password = Dialogs.AskPassword("Криптирано резервно копие",
+            "Копието ще може да се отвори само с тази парола – от „Възстанови от файл…“ на който и да е компютър с CHITALIUM. Подходящо е за изпращане, облак и USB памет.",
+            BackupService.ValidateArchivePassword);
+        if (password is null || Dialogs.SaveFile(b.FileName + EncryptedArchive.Extension, "Криптирано копие|*.enc", "Запис на криптирано копие") is not { } target) return;
+        await RunLongAsync("Криптиране на резервното копие", (_, ct) => backups.ExportEncryptedAsync(b.FilePath, target, password, ct), "Криптираното копие е записано и проверено.");
     }
 
     [RelayCommand]
     private async Task RestoreAsync()
     {
         if (Selected is not { } b) return;
-        await RestoreFromAsync(b.FilePath, b.Manifest.CreatedAt.ToString("dd.MM.yyyy HH:mm"));
+        await RestoreFromAsync(b.FilePath, b.Manifest.CreatedAt.ToString("dd.MM.yyyy HH:mm"), null);
     }
 
     [RelayCommand]
     private async Task RestoreFromFileAsync()
     {
-        var file = Dialogs.OpenFile("Резервно копие на CHITALIUM|*.zip", "Избор на резервно копие");
+        var file = Dialogs.OpenFile("Резервно копие на CHITALIUM|*.zip;*.zip.enc", "Избор на резервно копие");
         if (file is null) return;
+        string? password = null;
+        if (EncryptedArchive.IsEncrypted(file) && (password = Dialogs.AskPassword("Криптирано копие", "Въведете паролата, с която е криптирано копието.")) is null) return;
         BackupManifest m;
+        BeginBusy();
         try
         {
-            m = BackupService.ReadManifest(file);
+            m = await Task.Run(() => backups.ReadManifestAsync(file, password));
+        }
+        catch (ArchiveDecryptionException ex)
+        {
+            Dialogs.Warn(ex.Message, "Криптирано копие");
+            return;
         }
         catch (Exception ex)
         {
             Dialogs.Error("Файлът не е валидно резервно копие: " + ex.Message);
             return;
         }
-        await RestoreFromAsync(file, m.CreatedAt.ToString("dd.MM.yyyy HH:mm"));
+        finally
+        {
+            EndBusy();
+        }
+        await RestoreFromAsync(file, m.CreatedAt.ToString("dd.MM.yyyy HH:mm"), password);
     }
 
     /// <summary>В демонстрацията копие на USB или възстановяване биха засегнали истински носител/данни.</summary>
@@ -747,7 +822,7 @@ public partial class BackupViewModel(IShell shell, ILogger<BackupViewModel> log,
         return true;
     }
 
-    private async Task RestoreFromAsync(string file, string when)
+    private async Task RestoreFromAsync(string file, string when, string? password)
     {
         if (DemoBlocked()) return;
         if (!Dialogs.Confirm($"Текущите данни ще бъдат заменени със състоянието от {when}.\n\n" +
@@ -755,13 +830,16 @@ public partial class BackupViewModel(IShell shell, ILogger<BackupViewModel> log,
                              "Преди това автоматично ще бъде направено копие на текущото състояние.\n\n" +
                              "Настройките на този компютър (обновяване, поща, копие извън компютъра) не се променят.\n\nПродължавате ли?",
                              "Възстановяване от резервно копие", true, "Възстанови")) return;
-        if (await RunAsync(() => Task.Run(() => backups.ScheduleRestoreAsync(file))))
-        {
-            Dialogs.Info("Копието е проверено. Програмата ще се затвори и ще стартира отново, за да възстанови данните.");
-            if (Environment.ProcessPath is { } exe) Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
-            if (Application.Current.MainWindow is Views.MainWindow mw) mw.CloseWithoutPrompt();
-            Application.Current.Shutdown();
-        }
+        if (await RunLongAsync("Проверка на копието", (_, _) => backups.ScheduleRestoreAsync(file, password), canCancel: false))
+            RestartForRestore("Копието е проверено.");
+    }
+
+    private void RestartForRestore(string result)
+    {
+        Dialogs.Info(result + " Програмата ще се затвори и ще стартира отново, за да възстанови данните.");
+        if (Environment.ProcessPath is { } exe) Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
+        if (Application.Current.MainWindow is Views.MainWindow mw) mw.CloseWithoutPrompt();
+        Application.Current.Shutdown();
     }
 
     [RelayCommand]

@@ -41,10 +41,10 @@
                 <Border DockPanel.Dock="Top" CornerRadius="10" Padding="14,10" Margin="0,0,0,12" Visibility="{Binding Integrity, Converter={StaticResource BoolToVis}}">
                     <Border.Style>
                         <Style TargetType="Border">
-                            <Setter Property="Background" Value="#261E9E4A" />
+                            <Setter Property="Background" Value="{DynamicResource Brush.SuccessSoft}" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IntegrityOk}" Value="False">
-                                    <Setter Property="Background" Value="#33D93A3A" />
+                                    <Setter Property="Background" Value="{DynamicResource Brush.DangerSoft}" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -57,7 +57,7 @@
                             <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding RestoreTestOk}" Value="False">
-                                    <Setter Property="Background" Value="#33D93A3A" />
+                                    <Setter Property="Background" Value="{DynamicResource Brush.DangerSoft}" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -72,7 +72,9 @@
                             ToolTip="Проверява, че избраното копие се възстановява изцяло – без да променя текущите данни" />
                     <Button ui:Ui.Icon="&#xE777;" Content="Възстанови избраното" Command="{Binding RestoreCommand}" IsEnabled="{Binding Selected, Converter={StaticResource HasValue}}" />
                     <Button ui:Ui.Icon="&#xE8E5;" Content="Възстанови от файл…" Command="{Binding RestoreFromFileCommand}" />
-                    <Button ui:Ui.Icon="&#xEDE1;" Content="Експорт (копирай на флашка)" Command="{Binding ExportCommand}" IsEnabled="{Binding Selected, Converter={StaticResource HasValue}}" />
+                    <Button ui:Ui.Icon="&#xEDE1;" Content="Копирай на друг носител…" Command="{Binding ExportCommand}" IsEnabled="{Binding Selected, Converter={StaticResource HasValue}}" />
+                    <Button ui:Ui.Icon="&#xE72E;" Content="Запази с парола…" Command="{Binding ExportEncryptedCommand}" IsEnabled="{Binding Selected, Converter={StaticResource HasValue}}"
+                            ToolTip="Криптирано копие за изпращане, облак или USB памет" />
                     <Button Style="{StaticResource Btn.Danger}" ui:Ui.Icon="&#xE74D;" Content="Изтрий" Command="{Binding DeleteCommand}" IsEnabled="{Binding Selected, Converter={StaticResource HasValue}}" />
                 </ui:GapWrapPanel>
                 <DataGrid ItemsSource="{Binding Backups}" SelectedItem="{Binding Selected}">
@@ -135,6 +137,28 @@
                                 <Button ui:Ui.Icon="&#xE895;" Content="Синхронизирай" Command="{Binding SyncMirrorCommand}" Visibility="{Binding MirrorConfigured, Converter={StaticResource BoolToVis}}" />
                                 <Button Style="{StaticResource Btn.Primary}" ui:Ui.Icon="&#xE74E;" Content="Запази" Command="{Binding SaveMirrorCommand}" Margin="0" />
                             </ui:GapWrapPanel>
+                            <StackPanel Visibility="{Binding MirrorConfigured, Converter={StaticResource BoolToVis}}">
+                                <Border Height="1" Background="{DynamicResource Brush.Border}" Margin="0,14,0,12" />
+                                <TextBlock Text="{Binding MirrorProtection}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Brush.TextSecondary}" />
+                                <ui:GapWrapPanel Margin="0,8,0,0">
+                                    <Button ui:Ui.Icon="&#xE72E;" Command="{Binding SetMirrorPasswordCommand}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                <Setter Property="Content" Value="Криптирай с парола…" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding MirrorEncrypted}" Value="True">
+                                                        <Setter Property="Content" Value="Смени паролата…" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <Button Style="{StaticResource Btn.Ghost}" Content="Изключи криптирането" Command="{Binding RemoveMirrorPasswordCommand}"
+                                            Visibility="{Binding MirrorEncrypted, Converter={StaticResource BoolToVis}}" />
+                                </ui:GapWrapPanel>
+                            </StackPanel>
+                            <Button Content="Възстанови от копие извън компютъра…" ui:Ui.Icon="&#xE777;" Command="{Binding RestoreFromMirrorCommand}" HorizontalAlignment="Left" Margin="0,12,0,0"
+                                    ToolTip="Връща базата данни и липсващите прикачени файлове – напр. на нов компютър" />
                         </StackPanel>
                     </StackPanel>
                 </Border>
@@ -145,7 +169,7 @@
                             <TextBlock Text="Как работи" Style="{StaticResource H2}" FontSize="15" Margin="8,0,0,0" />
                         </StackPanel>
                         <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"
-                                   Text="Всяко копие съдържа контролна сума (SHA-256) и се проверява преди възстановяване. Преди всяко възстановяване и преди всяко обновяване на програмата текущото състояние се архивира автоматично. Ръчно създадените копия никога не се изтриват автоматично. За максимална сигурност пазете копие и на външен носител." />
+                                   Text="Всяко копие съдържа контролна сума (SHA-256), прочита се обратно веднага след записа и се проверява преди възстановяване. Преди всяко възстановяване и преди всяко обновяване на програмата текущото състояние се архивира автоматично. Ръчно създадените копия никога не се изтриват автоматично. Копие без парола съдържа всички лични данни – за изпращане и облак ползвайте „Запази с парола…“." />
                         <TextBlock Text="{Binding BackupFolder}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0" FontSize="11.5" />
                     </StackPanel>
                 </Border>
