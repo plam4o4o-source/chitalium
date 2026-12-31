@@ -304,6 +304,24 @@ public class UpdateDownloadAndInstallTests
     }
 
     [Fact]
+    public async Task PackageChangedAfterDownload_IsNotInstalled_AndCanBeDownloadedAgain()
+    {
+        using var env = new TestEnvironment();
+        var m = await WithAvailableAsync(env);
+        Assert.True(await m.DownloadAsync());
+        env.Backend.VerifyFailure = new UpdateIntegrityException("SHA-256 не съвпада");
+        var (ok, error) = await m.PrepareInstallAsync(() => Task.FromResult(true));
+        Assert.False(ok);
+        Assert.Contains("SHA-256", error);
+        Assert.Null(env.Backend.Applied);
+        Assert.Equal(UpdateState.Available, m.State);
+
+        env.Backend.VerifyFailure = null;
+        Assert.True(await m.DownloadAsync());
+        Assert.True((await m.PrepareInstallAsync(() => Task.FromResult(true))).Ok);
+    }
+
+    [Fact]
     public async Task Install_BacksUpDatabaseBeforeApplying()
     {
         using var env = new TestEnvironment();

@@ -192,9 +192,14 @@ public class UpdateManager(IUpdateBackend backend, SettingsService settings, ISe
             _gate.Release(); // иначе обновяването остава заключено до рестарт
             throw;
         }
+        var packageOk = false;
         try
         {
             SetState(UpdateState.Installing);
+
+            // Между изтеглянето и инсталирането може да са минали дни – пакетът се проверява отново непосредствено преди прилагане.
+            await backend.VerifyAsync(s, release, CancellationToken.None);
+            packageOk = true;
 
             var integrity = await backups.CheckIntegrityAsync();
             if (integrity != "ok")
@@ -214,7 +219,7 @@ public class UpdateManager(IUpdateBackend backend, SettingsService settings, ISe
             log.LogError(ex, "Подготовката за инсталиране е неуспешна");
             await ClearPendingAsync();
             LastError = Describe(ex);
-            SetState(UpdateState.ReadyToInstall);
+            SetState(ex is UpdateIntegrityException && !packageOk ? UpdateState.Available : UpdateState.ReadyToInstall); // отхвърленият пакет е изтрит и се тегли наново
             await AddHistoryAsync(UpdateHistoryStatus.Failed, release.Version.ToString(), release.Channel, "Инсталиране: " + LastError);
             return (false, LastError);
         }
