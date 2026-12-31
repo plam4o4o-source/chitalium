@@ -1,64 +1,82 @@
 name: Release
 
-# Публикуване на нова версия: git tag v1.2.0 && git push origin v1.2.0
+# Публикуване на нова версия в отделното публично хранилище (RELEASES_REPO).
 #   v1.2.0         -> канал stable (Latest release)
 #   v1.3.0-beta.1  -> канал beta  (Pre-release)
+#
+#   checks  – всички тестове и пробният инсталатор (ci.yml) върху същия commit;
+#   package – пакети, подпис, контролни суми, SBOM. Няма достъп до ключа за публикуване;
+#   publish – само при таг или при изрично „publish“, и само за код от main: качва чернова, сверява я и чак тогава я показва.
+# Всяка стъпка е условие за следващата: при неуспешен тест или несъвпадаща сума няма издание.
 on:
   push:
     tags: ['v*.*.*']
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Версия за публикуване от избрания клон (напр. v1.0.0)'
+        description: 'Версия (напр. v1.0.0)'
         required: true
       delta:
         description: 'Delta пакети (None = само пълен пакет; нужно, когато старите версии не могат да прилагат delta)'
         type: choice
         options: [BestSpeed, None]
         default: BestSpeed
+      publish:
+        description: 'Публикуване. Без отметка се прави всичко освен качването (проба).'
+        type: boolean
+        default: false
 
 permissions:
-  contents: read   # версиите се качват в отделното публично хранилище с RELEASES_TOKEN
+  contents: read
 
 concurrency:
   group: release
   cancel-in-progress: false
 
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  RELEASES_REPO: ${{ vars.RELEASES_REPO }}
+
 jobs:
-  release:
-    name: Публикуване в GitHub Releases
+  checks:
+    name: Задължителни проверки
+    uses: ./.github/workflows/ci.yml
+
+  package:
+    name: Пакети
+    needs: checks
     runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write      # удостоверяване на произхода (attestation) – кой поток и от кой commit е създал файловете
+      attestations: write
+    outputs:
+      tag: ${{ steps.ver.outputs.tag }}
+      version: ${{ steps.ver.outputs.version }}
+      channel: ${{ steps.ver.outputs.channel }}
+      publish: ${{ steps.ver.outputs.publish }}
     env:
-      DOTNET_NOLOGO: true
-      DOTNET_CLI_TELEMETRY_OPTOUT: true
-      VPK_VERSION: 1.2.161
-      # Публичното хранилище само за версиите (напр. plam4o4o-source/chitalium-releases) – променлива на хранилището.
-      RELEASES_REPO: ${{ vars.RELEASES_REPO }}
       # Входните данни стигат до скриптовете САМО като променливи на средата ($env:...).
       # Вмъкнати направо с ${{ }} в скрипта, те стават част от кода му – напр. версия
-      # 'v1.0.0"; Remove-Item ...' би изпълнила команда с достъп до ключа за публикуване.
-      INPUT_TAG: ${{ github.event.inputs.tag }}
+      # 'v1.0.0"; Remove-Item ...' би изпълнила команда.
+      INPUT_TAG: ${{ inputs.tag }}
       INPUT_DELTA: ${{ inputs.delta }}
+      INPUT_PUBLISH: ${{ inputs.publish }}
+      EVENT_NAME: ${{ github.event_name }}
       REF_NAME: ${{ github.ref_name }}
     steps:
-      - name: Проверка на хранилището за версии
-        shell: pwsh
-        env:
-          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-        run: |
-          if (-not $env:RELEASES_REPO) { throw "Не е зададена променливата RELEASES_REPO (Settings → Secrets and variables → Actions → Variables), напр. plam4o4o-source/chitalium-releases." }
-          if (-not $env:RELEASES_TOKEN) { throw "Не е зададен таен ключ RELEASES_TOKEN – fine-grained токен с право Contents: Read and write само за $env:RELEASES_REPO." }
-
       # При таг – кодът от тага; при ръчно стартиране – от избрания клон (тагът се създава в хранилището с версиите).
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 10.0.x
+          global-json-file: global.json
 
-      - name: Версия и канал от тага
+      - name: Версия, канал и разрешение за публикуване
         id: ver
         shell: pwsh
         run: |
@@ -72,33 +90,32 @@ jobs:
           if ($Matches.pre -and $Matches.pre -notmatch '^(beta|rc)(\.\d+)?$') { throw "Предварителните версии трябва да са beta.N или rc.N." }
           $delta = if ($env:INPUT_DELTA) { $env:INPUT_DELTA } else { 'BestSpeed' }
           if ($delta -notin @('BestSpeed', 'None')) { throw "Непозната стойност за delta: '$delta'." }
+          $publish = $env:EVENT_NAME -eq 'push' -or $env:INPUT_PUBLISH -eq 'true'
+          if ($publish) {
+            git merge-base --is-ancestor HEAD origin/main
+            if ($LASTEXITCODE -ne 0) { throw "Публикува се само код, който вече е в main. За проба пуснете потока без отметка publish." }
+          }
           "tag=$tag"         >> $env:GITHUB_OUTPUT
           "version=$version" >> $env:GITHUB_OUTPUT
           "channel=$channel" >> $env:GITHUB_OUTPUT
-          "delta=$delta"     >> $env:GITHUB_OUTPUT
-          Write-Host "Версия $version, канал $channel"
+          "publish=$("$publish".ToLower())" >> $env:GITHUB_OUTPUT
+          "VERSION=$version" >> $env:GITHUB_ENV
+          "CHANNEL=$channel" >> $env:GITHUB_ENV
+          "DELTA=$delta"     >> $env:GITHUB_ENV
+          Write-Host "Версия $version, канал $channel, публикуване: $publish"
 
-      - name: Проверка на лиценза
+      - name: Проверка на лиценза и ключа за лицензиране
         shell: pwsh
         run: |
           if (Select-String -Path LICENSE -Pattern '\[ПОПЪЛНЕТЕ' -Encoding UTF8 -Quiet) {
             throw "В LICENSE има непопълнени полета ([ПОПЪЛНЕТЕ: ...]). Попълнете притежателя и контакта преди публикуване."
           }
-
-      - name: Проверка на ключа за лицензиране
-        shell: pwsh
-        run: |
           if (Select-String -Path src/Chitalium.App/Infrastructure/Licensing.cs -Pattern 'PublicKey = "";' -Quiet) {
             throw "Не е вграден публичен ключ за лицензите (LicensingConfig.PublicKey). Изпълнете 'Chitalium.KeyGen init' и вградете публичния ключ преди публикуване."
           }
 
       - name: Бележки към версията от CHANGELOG.md
         shell: pwsh
-        env:
-          VERSION: ${{ steps.ver.outputs.version }}
-          CHANNEL: ${{ steps.ver.outputs.channel }}
-          TAG: ${{ steps.ver.outputs.tag }}
-          DELTA: ${{ steps.ver.outputs.delta }}
         run: |
           $v = $env:VERSION
           $lines = Get-Content CHANGELOG.md -Encoding UTF8
@@ -110,57 +127,43 @@ jobs:
           ($notes -join "`n").Trim() | Set-Content release-notes.md -Encoding UTF8
           Get-Content release-notes.md
 
+      - name: Възстановяване на пакетите
+        run: dotnet restore Chitalium.slnx --locked-mode
+
+      - name: Инструменти (vpk, CycloneDX)
+        run: dotnet tool restore
+
       - name: Компилиране
         shell: pwsh
-        env:
-          VERSION: ${{ steps.ver.outputs.version }}
-          CHANNEL: ${{ steps.ver.outputs.channel }}
-          TAG: ${{ steps.ver.outputs.tag }}
-          DELTA: ${{ steps.ver.outputs.delta }}
-        run: dotnet build Chitalium.slnx -c Release "-p:Version=$env:VERSION"
+        run: dotnet build Chitalium.slnx -c Release --no-restore "-p:Version=$env:VERSION"
 
-      - name: Тестове
-        run: |
-          dotnet test tests/Chitalium.Tests -c Release --no-build
-          dotnet test tests/Chitalium.App.Tests -c Release --no-build
+      # Всеки проект е в отделна стъпка: в обща стъпка се отчита само кодът на последната команда и провалът на първата се губи.
+      - name: Тестове на логиката
+        run: dotnet test tests/Chitalium.Tests -c Release --no-build
+
+      - name: Тестове на интерфейса
+        run: dotnet test tests/Chitalium.App.Tests -c Release --no-build
 
       - name: Публикуване на програмата (self-contained, win-x64)
         shell: pwsh
-        env:
-          VERSION: ${{ steps.ver.outputs.version }}
-          CHANNEL: ${{ steps.ver.outputs.channel }}
-          TAG: ${{ steps.ver.outputs.tag }}
-          DELTA: ${{ steps.ver.outputs.delta }}
-        run: dotnet publish src/Chitalium.App/Chitalium.App.csproj -c Release -r win-x64 --self-contained true "-p:Version=$env:VERSION" -o publish
+        run: dotnet publish src/Chitalium.App/Chitalium.App.csproj -c Release -r win-x64 --self-contained true -p:RestoreLockedMode=true "-p:Version=$env:VERSION" -o publish
 
       - name: Библиотеки за разпознаване на текст (OCR)
         shell: pwsh
         run: ./tools/build/Add-OcrRuntime.ps1 -PublishDir publish
 
-      - name: Инсталиране на Velopack CLI
-        shell: pwsh
-        run: dotnet tool install -g vpk --version $env:VPK_VERSION
-
       - name: Изтегляне на предишната версия (за delta пакети)
         shell: pwsh
         env:
-          VERSION: ${{ steps.ver.outputs.version }}
-          CHANNEL: ${{ steps.ver.outputs.channel }}
-          TAG: ${{ steps.ver.outputs.tag }}
-          DELTA: ${{ steps.ver.outputs.delta }}
-          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          GITHUB_READ_TOKEN: ${{ github.token }}   # само за четене; пести анонимния лимит
         run: |
           $pre = @(if ($env:CHANNEL -eq 'beta') { '--pre' })  # празен масив, а не празен аргумент
-          vpk download github --repoUrl "https://github.com/$env:RELEASES_REPO" --channel $env:CHANNEL --token $env:RELEASES_TOKEN -o Releases @pre
-          if ($LASTEXITCODE -ne 0) { Write-Host "Няма предишна версия в канала – ще се създаде само пълен пакет."; $global:LASTEXITCODE = 0 }
+          dotnet vpk download github --repoUrl "https://github.com/$env:RELEASES_REPO" --channel $env:CHANNEL --token $env:GITHUB_READ_TOKEN -o Releases @pre
+          if ($LASTEXITCODE -ne 0) { Write-Host "::warning::Няма предишна версия в канала – ще се създаде само пълен пакет."; $global:LASTEXITCODE = 0 }
 
       - name: Създаване на инсталатор и пакети за обновяване
         shell: pwsh
         env:
-          VERSION: ${{ steps.ver.outputs.version }}
-          CHANNEL: ${{ steps.ver.outputs.channel }}
-          TAG: ${{ steps.ver.outputs.tag }}
-          DELTA: ${{ steps.ver.outputs.delta }}
           SIGN_PARAMS: ${{ secrets.SIGN_PARAMS }}
         run: |
           $vpkArgs = @(
@@ -172,33 +175,130 @@ jobs:
           )
           # Подписване с Authenticode – само ако е зададен таен ключ SIGN_PARAMS (параметри за signtool).
           if ($env:SIGN_PARAMS) { $vpkArgs += @('--signParams', $env:SIGN_PARAMS) }
-          vpk @vpkArgs
+          dotnet vpk @vpkArgs
           if ($LASTEXITCODE -ne 0) { throw "vpk pack завърши с грешка." }
 
+          $setup = "Releases/Chitalium-$env:CHANNEL-Setup.exe"
+          $signature = Get-AuthenticodeSignature $setup
+          Write-Host "Подпис на инсталатора: $($signature.Status) $($signature.SignerCertificate.Subject)"
+          if ($env:SIGN_PARAMS) {
+            # Зададен е сертификат – неподписан или невалидно подписан инсталатор не се издава.
+            if ($signature.Status -ne 'Valid') { throw "Инсталаторът не е валидно подписан: $($signature.StatusMessage)" }
+          } else {
+            Write-Host "::warning::Няма сертификат (SIGN_PARAMS). Инсталаторът е без цифров подпис и Windows SmartScreen ще предупреждава – вижте SECURITY.md."
+          }
+
+      # Опис на всички включени библиотеки с точните им версии (CycloneDX) – за проверка при бъдеща уязвимост.
+      - name: SBOM
+        shell: pwsh
+        run: ./tools/build/New-Sbom.ps1 -PublishDir publish -Version $env:VERSION -OutFile "Releases/Chitalium-$env:VERSION-sbom.cdx.json"
+
+      # Само файловете, които се публикуват. releases.<канал>.json не е включен: той се обновява при самото качване.
       - name: Контролни суми (SHA-256)
         shell: pwsh
         run: |
-          Get-ChildItem Releases -File | Where-Object { $_.Name -notlike 'SHA256SUMS*' } | Sort-Object Name | ForEach-Object {
-            "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
-          } | Set-Content Releases/SHA256SUMS.txt -Encoding ascii
+          $files = @(Get-ChildItem Releases -File | Where-Object {
+            $_.Name -like "Chitalium-$env:VERSION-*" -or $_.Name -in "Chitalium-$env:CHANNEL-Setup.exe", "Chitalium-$env:CHANNEL-Portable.zip"
+          } | Sort-Object Name)
+          foreach ($required in "Chitalium-$env:VERSION-$env:CHANNEL-full.nupkg", "Chitalium-$env:CHANNEL-Setup.exe", "Chitalium-$env:CHANNEL-Portable.zip", "Chitalium-$env:VERSION-sbom.cdx.json") {
+            if ($required -notin $files.Name) { throw "Липсва $required" }
+          }
+          $files | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content Releases/SHA256SUMS.txt -Encoding ascii
           Get-Content Releases/SHA256SUMS.txt
 
-      - name: Публикуване в GitHub Releases
-        shell: pwsh
-        env:
-          VERSION: ${{ steps.ver.outputs.version }}
-          CHANNEL: ${{ steps.ver.outputs.channel }}
-          TAG: ${{ steps.ver.outputs.tag }}
-          DELTA: ${{ steps.ver.outputs.delta }}
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-        run: |
-          $pre = @(if ($env:CHANNEL -eq 'beta') { '--pre' })  # празен масив, а не празен аргумент
-          vpk upload github --repoUrl "https://github.com/$env:RELEASES_REPO" --channel $env:CHANNEL `
-            --token $env:GH_TOKEN -o Releases --publish --merge `
-            --releaseName "CHITALIUM $env:VERSION" --tag $env:TAG @pre
-          if ($LASTEXITCODE -ne 0) { throw "vpk upload завърши с грешка." }
-          gh release upload $env:TAG Releases/SHA256SUMS.txt --clobber --repo $env:RELEASES_REPO
-          gh release edit $env:TAG --notes-file release-notes.md --repo $env:RELEASES_REPO
+      - name: Удостоверяване на произхода
+        if: steps.ver.outputs.publish == 'true'
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-checksums: Releases/SHA256SUMS.txt
 
-      # Пакетите не се пазят като артефакт: те вече са публикувани в chitalium-releases,
-      # а копие тук би заемало ~340 MB от платеното място за всяка версия.
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-packages
+          path: |
+            Releases/
+            release-notes.md
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    name: Публикуване в GitHub Releases
+    needs: package
+    if: needs.package.outputs.publish == 'true'
+    runs-on: windows-latest
+    # Среда „release“: в Settings → Environments може да се зададе задължително ръчно одобрение преди публикуване.
+    environment: release
+    env:
+      TAG: ${{ needs.package.outputs.tag }}
+      VERSION: ${{ needs.package.outputs.version }}
+      CHANNEL: ${{ needs.package.outputs.channel }}
+      GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+    steps:
+      - name: Проверка на хранилището за версии
+        shell: pwsh
+        run: |
+          if (-not $env:RELEASES_REPO) { throw "Не е зададена променливата RELEASES_REPO (Settings → Secrets and variables → Actions → Variables), напр. plam4o4o-source/chitalium-releases." }
+          if (-not $env:GH_TOKEN) { throw "Не е зададен таен ключ RELEASES_TOKEN – fine-grained токен с право Contents: Read and write само за $env:RELEASES_REPO." }
+
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            dotnet-tools.json
+            global.json
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - run: dotnet tool restore
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-packages
+
+      - name: Качване като чернова
+        shell: pwsh
+        run: |
+          $existing = gh api "repos/$env:RELEASES_REPO/releases?per_page=100" | ConvertFrom-Json | Where-Object tag_name -eq $env:TAG
+          if ($LASTEXITCODE -ne 0) { throw "Списъкът с версии не може да бъде прочетен." }
+          if ($existing | Where-Object { -not $_.draft }) { throw "Версия $env:TAG вече е публикувана. Публикувана версия не се презаписва – увеличете номера." }
+
+          $pre = @(if ($env:CHANNEL -eq 'beta') { '--pre' })
+          # Без --publish: черновата не се вижда от програмите, докато не бъде сверена.
+          dotnet vpk upload github --repoUrl "https://github.com/$env:RELEASES_REPO" --channel $env:CHANNEL `
+            --token $env:GH_TOKEN -o Releases --merge --releaseName "CHITALIUM $env:VERSION" --tag $env:TAG @pre
+          if ($LASTEXITCODE -ne 0) { throw "vpk upload завърши с грешка." }
+          gh release upload $env:TAG Releases/SHA256SUMS.txt "Releases/Chitalium-$env:VERSION-sbom.cdx.json" --clobber --repo $env:RELEASES_REPO
+          if ($LASTEXITCODE -ne 0) { throw "Контролните суми и SBOM не са качени." }
+
+      - name: Сверяване на качените файлове
+        shell: pwsh
+        run: |
+          $release = gh api "repos/$env:RELEASES_REPO/releases?per_page=100" | ConvertFrom-Json | Where-Object tag_name -eq $env:TAG
+          if (@($release).Count -ne 1) { throw "Очаква се една чернова $env:TAG, намерени са $(@($release).Count)." }
+          $uploaded = @{}
+          foreach ($a in $release.assets) { $uploaded[$a.name] = $a.digest }
+          foreach ($line in Get-Content Releases/SHA256SUMS.txt) {
+            $hash, $name = $line -split '  ', 2
+            if ($uploaded[$name] -ne "sha256:$hash") { throw "Каченият файл $name се различава от създадения ($($uploaded[$name]) вместо $hash)." }
+          }
+          # Описът за обновяване трябва да сочи точно тези пакети.
+          $feedId = ($release.assets | Where-Object name -eq "releases.$env:CHANNEL.json").id
+          if (-not $feedId) { throw "Липсва releases.$env:CHANNEL.json." }
+          $feed = (gh api "repos/$env:RELEASES_REPO/releases/assets/$feedId" -H 'Accept: application/octet-stream') -join "`n" | ConvertFrom-Json
+          $current = @($feed.Assets | Where-Object Version -eq $env:VERSION)
+          if (-not ($current | Where-Object Type -eq 'Full')) { throw "Описът за обновяване не съдържа пълен пакет за $env:VERSION." }
+          foreach ($a in $current) {
+            if (-not $a.SHA256 -or $uploaded[$a.FileName] -ne "sha256:$($a.SHA256.ToLower())") { throw "Контролната сума на $($a.FileName) в описа за обновяване не съвпада с качения файл." }
+          }
+          Write-Host "Сверени са $((Get-Content Releases/SHA256SUMS.txt).Count) файла."
+
+      - name: Публикуване
+        shell: pwsh
+        run: |
+          $latest = @(if ($env:CHANNEL -eq 'stable') { '--latest' } else { '--prerelease' })
+          gh release edit $env:TAG --notes-file release-notes.md --draft=false @latest --repo $env:RELEASES_REPO
+          if ($LASTEXITCODE -ne 0) { throw "Черновата е качена и сверена, но не е публикувана. Публикувайте я ръчно от GitHub." }
+          Write-Host "::notice::Публикувана е версия $env:VERSION."

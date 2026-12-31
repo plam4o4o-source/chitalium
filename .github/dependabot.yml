@@ -1,0 +1,37 @@
+# Dependabot само предлага промени (Pull Request); нищо не се слива само.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      # Малките обновявания – заедно; големите (нова основна версия) – поотделно, за да се преценят една по една.
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # .NET 10 е с дългосрочна поддръжка до ноември 2028 г.; преходът към следващ .NET се прави съзнателно, за всички наведнъж.
+      - dependency-name: 'Microsoft.EntityFrameworkCore*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'Microsoft.Extensions.*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'System.*'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: dotnet-sdk
+    directory: /
+    schedule:
+      interval: monthly
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+
+  # Действията са закачени към commit; Dependabot обновява и commit-а, и версията в коментара.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

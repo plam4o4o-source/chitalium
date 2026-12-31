@@ -4,9 +4,17 @@
   "tools": {
     "dotnet-ef": {
       "version": "10.0.16",
-      "commands": [
-        "dotnet-ef"
-      ],
+      "commands": ["dotnet-ef"],
+      "rollForward": false
+    },
+    "vpk": {
+      "version": "1.2.161",
+      "commands": ["vpk"],
+      "rollForward": false
+    },
+    "cyclonedx": {
+      "version": "6.3.2",
+      "commands": ["dotnet-CycloneDX"],
       "rollForward": false
     }
   }

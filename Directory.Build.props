@@ -6,6 +6,13 @@
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- Точните версии и контролни суми на всички библиотеки (и преките, и косвените) са в packages.lock.json.
+         След промяна в Directory.Packages.props се обновяват според CONTRIBUTING.md -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <!-- Еднакъв изходен код дава еднакви библиотеки, без значение в коя папка е компилиран. -->
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
     <!-- Версията се задава от CI (-p:Version=...) при публикуване; тази стойност е за локални компилации. -->
     <Version>2.5.1</Version>
     <Product>CHITALIUM</Product>

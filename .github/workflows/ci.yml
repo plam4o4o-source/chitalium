@@ -6,12 +6,15 @@ on:
   pull_request:
     branches: [main, develop]
   workflow_dispatch:
+  # Същите проверки са задължителни и преди издание (release.yml ги изчаква).
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # С името на извикващия поток: издание и обикновена проверка на един клон не се прекъсват взаимно.
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -22,14 +25,21 @@ jobs:
       DOTNET_NOLOGO: true
       DOTNET_CLI_TELEMETRY_OPTOUT: true
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v6
         with:
-          dotnet-version: 10.0.x
+          persist-credentials: false
 
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      # --locked-mode: точно версиите и контролните суми от packages.lock.json; различие е грешка.
       - name: Възстановяване на пакетите
-        run: dotnet restore Chitalium.slnx
+        run: dotnet restore Chitalium.slnx --locked-mode
+
+      - name: Известни уязвимости в библиотеките
+        shell: pwsh
+        run: ./tools/build/Test-Vulnerabilities.ps1
 
       - name: Компилиране
         run: dotnet build Chitalium.slnx -c Release --no-restore
@@ -56,7 +66,7 @@ jobs:
       # Пазят се при неуспех (за разбиране на грешката) и при ръчно пускане (за преглед на изгледа).
       - name: Резултати от тестовете и снимки на екраните
         if: failure() || github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         continue-on-error: true  # изчерпана квота за артефакти не бива да проваля проверката или изданието
         with:
           name: test-results
@@ -71,16 +81,17 @@ jobs:
     env:
       DOTNET_NOLOGO: true
       DOTNET_CLI_TELEMETRY_OPTOUT: true
-      VPK_VERSION: 1.2.161
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v6
         with:
-          dotnet-version: 10.0.x
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
 
       - name: Публикуване на програмата
-        run: dotnet publish src/Chitalium.App/Chitalium.App.csproj -c Release -r win-x64 --self-contained true -p:Version=1.0.0-ci.${{ github.run_number }} -o publish
+        run: dotnet publish src/Chitalium.App/Chitalium.App.csproj -c Release -r win-x64 --self-contained true -p:RestoreLockedMode=true -p:Version=1.0.0-ci.${{ github.run_number }} -o publish
 
       - name: Библиотеки за разпознаване на текст (OCR)
         shell: pwsh
@@ -89,9 +100,9 @@ jobs:
       - name: Velopack пакет
         shell: pwsh
         run: |
-          dotnet tool install -g vpk --version $env:VPK_VERSION
+          dotnet tool restore
           "Пробна компилация от CI ($env:GITHUB_SHA)." | Set-Content notes.md -Encoding UTF8
-          vpk pack --packId Chitalium --packVersion 1.0.0-ci.${{ github.run_number }} --packDir publish --mainExe Chitalium.exe `
+          dotnet vpk pack --packId Chitalium --packVersion 1.0.0-ci.${{ github.run_number }} --packDir publish --mainExe Chitalium.exe `
             --packTitle CHITALIUM --packAuthors 'Пламен Христов' --icon src/Chitalium.App/Assets/chitalium.ico --channel beta --releaseNotes notes.md -o Releases
           if ($LASTEXITCODE -ne 0) { throw "vpk pack завърши с грешка." }
           Get-ChildItem Releases | Format-Table Name, Length
@@ -122,8 +133,9 @@ jobs:
 
           # Инсталатор на версия A (vpk pack за B ще го презапише).
           Copy-Item Releases\Chitalium-beta-Setup.exe setupA.exe
+          Copy-Item Releases\Chitalium-beta-Portable.zip portableA.zip
           "Пробна версия B." | Set-Content notesB.md -Encoding UTF8
-          vpk pack --packId Chitalium --packVersion $verB --packDir publish --mainExe Chitalium.exe `
+          dotnet vpk pack --packId Chitalium --packVersion $verB --packDir publish --mainExe Chitalium.exe `
             --packTitle CHITALIUM --packAuthors 'Пламен Христов' --icon src/Chitalium.App/Assets/chitalium.ico --channel beta --releaseNotes notesB.md -o Releases
           if ($LASTEXITCODE -ne 0) { throw "vpk pack (B) завърши с грешка." }
           if (-not (Get-ChildItem Releases -Filter "*$verB*-delta.nupkg")) { throw "Не е създаден delta пакет." }
@@ -146,7 +158,23 @@ jobs:
           'CI' | Set-Content $sentinel
           Assert-Data 'След инсталиране'
 
-          # 2. Обновяване A → B от самата програма (delta пакет + проверката от клиента).
+          # 2а. Подменени пакети: променен е по един байт в средата на всеки nupkg. Обновяването трябва да се откаже,
+          #     а инсталираната версия да остане същата и да работи.
+          Copy-Item Releases Tampered -Recurse
+          Get-ChildItem Tampered -Filter "*$verB*.nupkg" | ForEach-Object {
+            $f = [IO.File]::Open($_.FullName, 'Open', 'ReadWrite')
+            $f.Position = [long]($f.Length / 2); $b = $f.ReadByte(); $f.Position -= 1; $f.WriteByte($b -bxor 0xFF); $f.Dispose()
+          }
+          $p = Start-Process (Join-Path $root 'current\Chitalium.exe') -ArgumentList '--self-test-update', (Resolve-Path Tampered), 'beta', "$pwd\tampered.log" -Wait -PassThru
+          Get-Content tampered.log
+          if ($p.ExitCode -eq 0) { throw "Подмененият пакет е приет!" }
+          Start-Sleep 5
+          if ((Installed-Version) -ne $verA) { throw "Подмененият пакет е инсталиран!" }
+          if (Get-ChildItem (Join-Path $root 'packages') -Filter "*$verB*-full.nupkg" -ErrorAction SilentlyContinue) { throw "Подмененият пакет е останал на диска." }
+          Write-Host "✔ Подмененият пакет е отказан; инсталирана е $(Installed-Version)"
+          Assert-Data 'След отказано обновяване'
+
+          # 2б. Обновяване A → B от самата програма (delta пакет + проверката от клиента).
           $p = Start-Process (Join-Path $root 'current\Chitalium.exe') -ArgumentList '--self-test-update', (Resolve-Path Releases), 'beta', "$pwd\selftest.log" -Wait -PassThru
           Get-Content selftest.log
           if ($p.ExitCode -ne 0) { throw "Самотестът на обновяването завърши с код $($p.ExitCode)" }
@@ -172,13 +200,26 @@ jobs:
           if (Test-Path (Join-Path $root 'current\Chitalium.exe')) { throw "Програмата не е деинсталирана." }
           Assert-Data 'След деинсталиране'
 
+          # 5. Преносимата версия (zip) се обновява на мястото си и ползва същите данни.
+          Expand-Archive portableA.zip portable
+          $portable = (Resolve-Path portable).Path
+          $p = Start-Process "$portable\current\Chitalium.exe" -ArgumentList '--self-test-update', (Resolve-Path Releases), 'beta', "$pwd\portable.log" -Wait -PassThru
+          Get-Content portable.log
+          if ($p.ExitCode -ne 0) { throw "Обновяването на преносимата версия завърши с код $($p.ExitCode)" }
+          Wait-Until { ([xml](Get-Content "$portable\current\sq.version")).package.metadata.version -eq $verB } 120 "обновяване на преносимата версия до $verB"
+          Start-Process "$portable\current\Chitalium.exe"
+          Start-Sleep 10
+          if (-not (Get-Process Chitalium -ErrorAction SilentlyContinue)) { throw "Обновената преносима версия не работи." }
+          Stop-App
+          Assert-Data 'След обновяване на преносимата версия'
+
       # Инструментът за издаване на ключове – САМО за издателя, отделно от инсталатора на програмата.
       # Качват се само за main (след издаване) или при ръчно пускане, за да не се трупат от всяко изпращане.
       - name: CHITALIUM KeyGen
         if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         run: dotnet publish tools/Chitalium.KeyGen/Chitalium.KeyGen.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o keygen
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         continue-on-error: true  # изчерпана квота за артефакти не бива да проваля проверката или изданието
         with:
@@ -186,7 +227,7 @@ jobs:
           path: keygen/Chitalium.KeyGen.exe
           retention-days: 7
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         continue-on-error: true  # изчерпана квота за артефакти не бива да проваля проверката или изданието
         with:
