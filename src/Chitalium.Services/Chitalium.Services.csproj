@@ -7,4 +7,8 @@
     <ProjectReference Include="..\Chitalium.Data\Chitalium.Data.csproj" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Chitalium.Tests" />
+  </ItemGroup>
+
 </Project>

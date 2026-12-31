@@ -345,15 +345,22 @@ public class AttachmentService(IDbFactory dbFactory, IAppPaths paths, ICurrentUs
         var fileName = Path.GetFileName(sourceFile);
         var stored = Path.Combine(folder, $"{Guid.NewGuid():N}{Path.GetExtension(fileName)}");
         var target = Path.Combine(paths.AttachmentsDir, stored);
-        await using (var src = File.OpenRead(sourceFile))
-        await using (var dst = File.Create(target))
-            await src.CopyToAsync(dst);
-
-        var sha = await Hashing.Sha256FileAsync(target);
-        if (sha != await Hashing.Sha256FileAsync(sourceFile))
+        SafeStorage.EnsureSpace(paths.AttachmentsDir, new FileInfo(sourceFile).Length, "прикачения файл");
+        var partial = target + ".partial";
+        string sha;
+        try
         {
-            File.Delete(target);
-            throw new IOException("Копието на файла не съвпада с оригинала. Опитайте отново.");
+            await using (var src = File.OpenRead(sourceFile))
+            await using (var dst = File.Create(partial))
+                await src.CopyToAsync(dst);
+            sha = await Hashing.Sha256FileAsync(partial);
+            if (sha != await Hashing.Sha256FileAsync(sourceFile))
+                throw new IOException("Копието на файла не съвпада с оригинала. Опитайте отново.");
+            SafeStorage.Commit(partial, target, overwrite: false);
+        }
+        finally
+        {
+            if (File.Exists(partial)) File.Delete(partial);
         }
 
         var att = new Attachment
@@ -369,7 +376,15 @@ public class AttachmentService(IDbFactory dbFactory, IAppPaths paths, ICurrentUs
         // Снимка или сканиран PDF: разпознаването (секунди на страница) става във фонов режим – файлът остава „чакащ“.
         if (att.ContentText is "" && extractor.CanOcr && extractor.IsOcrCandidate(fileName)) att.ContentText = null;
         db.Attachments.Add(att);
-        await db.SaveChangesAsync();
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch
+        {
+            File.Delete(target); // без запис в базата файлът би останал в архива, без да се вижда никъде
+            throw;
+        }
         await audit.LogAsync("Прикачен файл", "Document", documentId, $"{doc.RegIndex}: {fileName}");
         return att;
     }

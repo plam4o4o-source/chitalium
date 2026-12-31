@@ -45,6 +45,11 @@ public static class SettingKeys
     public const string BackupMirrorKeep = "backup.mirror.keep";
     public const string BackupMirrorLast = "backup.mirror.last";
     public const string BackupMirrorError = "backup.mirror.error";
+    /// <summary>Паролата за криптиране на копието извън компютъра – само защитена с Windows DPAPI.</summary>
+    public const string BackupMirrorPassword = "backup.mirror.password";
+    public const string BackupMirrorSalt = "backup.mirror.salt";
+    /// <summary>Паролата е сменена и файловете на носителя още не са криптирани наново.</summary>
+    public const string BackupMirrorRekey = "backup.mirror.rekey";
     public const string UpdateOwner = "update.owner";
     public const string UpdateRepo = "update.repo";
     public const string UpdateChannel = "update.channel";
@@ -75,6 +80,7 @@ public class SettingsService(IDbFactory dbFactory, ICurrentUser currentUser)
     private static readonly HashSet<string> AdminKeys =
     [
         SettingKeys.BackupAuto, SettingKeys.BackupIntervalDays, SettingKeys.BackupKeep, SettingKeys.BackupMirrorDir, SettingKeys.BackupMirrorKeep,
+        SettingKeys.BackupMirrorPassword, SettingKeys.BackupMirrorSalt,
         SettingKeys.UpdateOwner, SettingKeys.UpdateRepo, SettingKeys.UpdateChannel, SettingKeys.UpdateAutoCheck, SettingKeys.UpdateIntervalHours,
         SettingKeys.UpdateAutoDownload, SettingKeys.UpdateAutoInstall, SettingKeys.UpdateToken,
         MemberCardKeys.Enabled, MemberCardKeys.Url, MemberCardKeys.UploadKey, MemberCardKeys.Activation, MemberCardKeys.Iban,

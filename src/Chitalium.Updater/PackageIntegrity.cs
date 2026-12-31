@@ -49,26 +49,6 @@ public static class PackageIntegrity
         return Convert.ToHexString(await SHA256.HashDataAsync(s, ct)).Equals(expected, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>Прочита всички файлове и сверява CRC-32 – .NET не го прави сам при разархивиране.</summary>
-    private static async Task CheckContentAsync(ZipArchive zip, CancellationToken ct)
-    {
-        var buffer = new byte[128 * 1024];
-        foreach (var e in zip.Entries)
-        {
-            await using var s = e.Open();
-            uint crc = 0;
-            long length = 0;
-            int n;
-            while ((n = await s.ReadAsync(buffer, ct)) > 0)
-            {
-                crc = Core.Crc32.Append(crc, buffer.AsSpan(0, n));
-                length += n;
-            }
-            if (crc != e.Crc32 || length != e.Length)
-                throw new UpdateIntegrityException($"Файлът „{e.FullName}“ в сглобения пакет е повреден.");
-        }
-    }
-
     /// <summary>Пакетът трябва да е четим zip с файлове на програмата (lib/…).</summary>
     private static async Task EnsureValidPackageAsync(string package, string? expectedVersion, bool checkContent, CancellationToken ct)
     {
@@ -77,7 +57,8 @@ public static class PackageIntegrity
             using var zip = ZipFile.OpenRead(package);
             if (!zip.Entries.Any(e => e.FullName.StartsWith("lib/", StringComparison.OrdinalIgnoreCase) && e.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)))
                 throw new UpdateIntegrityException("Пакетът не съдържа файловете на програмата.");
-            if (checkContent) await CheckContentAsync(zip, ct);
+            if (checkContent && await Core.ZipIntegrity.FindDamagedAsync(zip, ct) is { } damaged)
+                throw new UpdateIntegrityException($"Файлът „{damaged}“ в сглобения пакет е повреден.");
             if (expectedVersion is null) return;
             var nuspec = zip.Entries.FirstOrDefault(e => !e.FullName.Contains('/') && e.Name.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase))
                          ?? throw new UpdateIntegrityException("Пакетът няма описание (.nuspec).");
