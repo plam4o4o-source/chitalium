@@ -134,7 +134,8 @@ public partial class UiSmokeTests
                         Screenshot(window, $"{theme}-{main.NavItems.IndexOf(nav):00}");
                         Check(errors, bindingErrors, dialogs, $"{theme}/{nav.Title}");
                         if (theme == ThemeManager.Light) CheckNames(window, nav.Title, errors);
-                        CheckColumns(window.PageHost, $"{theme}/{nav.Title}", fits: true, errors);
+                        // На екран под 1366 точки прозорецът остава по-тесен и превъртането е правилно (виж tools/build/Set-Screen.ps1).
+                        CheckColumns(window.PageHost, $"{theme}/{nav.Title}", fits: window.ActualWidth >= 1365, errors);
                         if (theme == ThemeManager.Dark)
                             foreach (var text in BlackTexts(window).Take(5))
                                 lock (errors) errors.Add($"[{theme}/{nav.Title}] черен текст на тъмен фон: „{text}“");
@@ -608,15 +609,14 @@ public partial class UiSmokeTests
                     lock (errors) errors.Add($"[{where}] колоната „{c.Header}“ е {c.ActualWidth:F0} точки вместо поне {least:F0} и текстът се реже");
             }
             // Номер, дата и сума в колона с постоянна ширина се виждат целите: „31.12.20…“ не е дата.
-            if (fits)
-                foreach (var cell in Visuals(grid).OfType<DataGridCell>().Where(c => c.Column is DataGridTextColumn { Width.IsAbsolute: true }))
-                    foreach (var text in Visuals(cell).OfType<TextBlock>().Where(t => t.Text.Length > 0 && t.TextWrapping == TextWrapping.NoWrap))
-                    {
-                        var probe = new TextBlock { Text = text.Text, FontFamily = text.FontFamily, FontSize = text.FontSize, FontWeight = text.FontWeight, FontStyle = text.FontStyle };
-                        probe.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-                        if (probe.DesiredSize.Width > text.ActualWidth + 1)
-                            lock (errors) errors.Add($"[{where}] „{text.Text}“ в колоната „{cell.Column.Header}“ се реже: {probe.DesiredSize.Width:F0} точки в {text.ActualWidth:F0}");
-                    }
+            foreach (var cell in Visuals(grid).OfType<DataGridCell>().Where(c => c.Column is DataGridTextColumn { Width.IsAbsolute: true }))
+                foreach (var text in Visuals(cell).OfType<TextBlock>().Where(t => t.Text.Length > 0 && t.TextWrapping == TextWrapping.NoWrap))
+                {
+                    var probe = new TextBlock { Text = text.Text, FontFamily = text.FontFamily, FontSize = text.FontSize, FontWeight = text.FontWeight, FontStyle = text.FontStyle };
+                    probe.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                    if (probe.DesiredSize.Width > text.ActualWidth + 1)
+                        lock (errors) errors.Add($"[{where}] „{text.Text}“ в колоната „{cell.Column.Header}“ се реже: {probe.DesiredSize.Width:F0} точки в {text.ActualWidth:F0}");
+                }
             // Прегледът на справка е с толкова колони, колкото има самата справка – той се превърта по замисъл.
             if (grid.AutoGenerateColumns) continue;
             var scroll = Visuals(grid).OfType<ScrollViewer>().FirstOrDefault();

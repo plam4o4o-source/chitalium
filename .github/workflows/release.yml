@@ -141,6 +141,11 @@ jobs:
       - name: Тестове на логиката
         run: dotnet test tests/Chitalium.Tests -c Release --no-build
 
+      - name: Екран за тестовете на интерфейса
+        continue-on-error: true
+        shell: pwsh
+        run: ./tools/build/Set-Screen.ps1
+
       - name: Тестове на интерфейса
         run: dotnet test tests/Chitalium.App.Tests -c Release --no-build
 
