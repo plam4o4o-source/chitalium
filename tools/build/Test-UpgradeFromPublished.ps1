@@ -65,13 +65,16 @@ Stop-App
 $demo = @(Get-ChildItem $env:TEMP -Directory -Filter 'ChitaliumDemo-*')
 if ($demo.Count -ne 1) { throw "Очаква се една демонстрационна папка, намерени са $($demo.Count)." }
 Copy-Item $demo[0].FullName $data -Recurse
+$attachments = Join-Path $data 'Attachments'
+New-Item -ItemType Directory -Force (Join-Path $attachments '2026') | Out-Null
+1..3 | ForEach-Object { "Синтетичен файл $_" | Set-Content (Join-Path $attachments "2026\проба-$_.txt") -Encoding UTF8 }
 Start-App '2.5.1'
 Assert-Opened '2.5.1 отваря данните без парола'
 Start-Sleep 20   # автоматичното копие и фоновите задачи
 Stop-App
 Invoke-Snapshot save $db (Join-Path $work 'before.db')
-$attachments = Join-Path $data 'Attachments'
 $filesBefore = @(Get-ChildItem $attachments -Recurse -File -ErrorAction SilentlyContinue | Get-FileHash)
+if ($filesBefore.Count -lt 3) { throw "2.5.1 е изтрила прикачени файлове: останали са $($filesBefore.Count)." }
 
 # 3. Обновяване от кода на 2.5.1.
 'Проверка на обновяването.' | Set-Content (Join-Path $work 'notes.md') -Encoding UTF8
