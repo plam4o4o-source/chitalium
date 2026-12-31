@@ -125,6 +125,7 @@ public sealed class FakeUpdateBackend : IUpdateBackend
     public Exception? ApplyFailure { get; set; }
     public int CheckCalls { get; private set; }
     public int DownloadCalls { get; private set; }
+    public IProgress<int>? LastProgress { get; private set; }
     public ReleaseInfo? Applied { get; private set; }
     public UpdateSettings? LastSettings { get; private set; }
 
@@ -141,6 +142,7 @@ public sealed class FakeUpdateBackend : IUpdateBackend
     public Task DownloadAsync(UpdateSettings settings, ReleaseInfo release, IProgress<int> progress, CancellationToken ct)
     {
         DownloadCalls++;
+        LastProgress = progress;
         if (DownloadFailures.Count > 0) throw DownloadFailures.Dequeue();
         progress.Report(50);
         progress.Report(100);

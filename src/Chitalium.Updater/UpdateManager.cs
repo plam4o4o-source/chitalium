@@ -23,6 +23,7 @@ public class UpdateManager(IUpdateBackend backend, SettingsService settings, ISe
     public UpdateState State { get; private set; } = UpdateState.Idle;
     public ReleaseInfo? Available { get; private set; }
     public int Progress { get; private set; }
+    private readonly Lock _progressLock = new();
     public string? LastError { get; private set; }
     public SemVersion CurrentVersion => backend.CurrentVersion;
     public bool IsInstalled => backend.IsInstalled;
@@ -134,9 +135,14 @@ public class UpdateManager(IUpdateBackend backend, SettingsService settings, ISe
         {
             Progress = 0;
             SetState(UpdateState.Downloading);
+            // Progress<T> съобщава със закъснение и без ред: остаряла стойност не бива да върне лентата назад или да смени готовото 100 %.
             var progress = new Progress<int>(p =>
             {
-                Progress = p;
+                lock (_progressLock)
+                {
+                    if (State != UpdateState.Downloading || p <= Progress) return;
+                    Progress = p;
+                }
                 Changed?.Invoke();
             });
             await WithRetryAsync(async () =>
@@ -145,7 +151,7 @@ public class UpdateManager(IUpdateBackend backend, SettingsService settings, ISe
                 return true;
             }, RetryDelays.Length, ct);
             await backend.VerifyAsync(s, release, ct);
-            Progress = 100;
+            lock (_progressLock) Progress = 100;
             LastError = null;
             SetState(UpdateState.ReadyToInstall);
             await AddHistoryAsync(UpdateHistoryStatus.Downloaded, release.Version.ToString(), release.Channel, "Пакетът е изтеглен и проверен.");

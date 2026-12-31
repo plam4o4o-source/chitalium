@@ -250,6 +250,21 @@ public class UpdateDownloadAndInstallTests
         Assert.Contains(await m.GetHistoryAsync(), h => h.Status == UpdateHistoryStatus.Downloaded);
     }
 
+    /// <summary>Закъсняло съобщение за напредък не връща лентата назад, след като пакетът е изтеглен и проверен.</summary>
+    [Fact]
+    public async Task LateProgress_DoesNotOverwriteFinishedDownload()
+    {
+        using var env = new TestEnvironment();
+        var m = await WithAvailableAsync(env);
+        Assert.True(await m.DownloadAsync());
+
+        for (var i = 0; i < 20; i++) env.Backend.LastProgress!.Report(50);
+        await Task.Delay(300);
+
+        Assert.Equal(100, m.Progress);
+        Assert.Equal(UpdateState.ReadyToInstall, m.State);
+    }
+
     [Fact]
     public async Task Download_SurvivesTemporaryNetworkErrors()
     {
