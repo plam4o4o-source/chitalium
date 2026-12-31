@@ -78,6 +78,40 @@ jobs:
           retention-days: 5
           if-no-files-found: ignore
 
+  # Най-важното за хората с програмата: истинската публикувана версия се обновява сама, данните остават, никой не остава без достъп.
+  upgrade:
+    name: Обновяване от публикуваната 2.5.1
+    runs-on: windows-latest
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+
+      - name: Публикуване на програмата
+        run: dotnet publish src/Chitalium.App/Chitalium.App.csproj -c Release -r win-x64 --self-contained true -p:RestoreLockedMode=true -p:Version=2.6.0-ci.${{ github.run_number }} -o publish
+
+      - name: Библиотеки за разпознаване на текст (OCR)
+        shell: pwsh
+        run: ./tools/build/Add-OcrRuntime.ps1 -PublishDir publish
+
+      - run: dotnet tool restore
+
+      - name: 2.5.1 → тази версия със синтетични данни
+        shell: pwsh
+        run: ./tools/build/Test-UpgradeFromPublished.ps1 -PublishDir publish -Version 2.6.0-ci.${{ github.run_number }}
+
+      - name: Дневник на програмата
+        if: failure()
+        shell: pwsh
+        run: Get-ChildItem (Join-Path $env:LOCALAPPDATA 'ChitaliumData\Logs') -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName -Tail 150 }
+
   installer:
     name: Пробен инсталатор (без публикуване)
     needs: build-and-test
