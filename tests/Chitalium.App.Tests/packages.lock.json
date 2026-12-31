@@ -13,12 +13,12 @@
       },
       "Microsoft.NET.Test.Sdk": {
         "type": "Direct",
-        "requested": "[17.14.1, )",
-        "resolved": "17.14.1",
-        "contentHash": "HJKqKOE+vshXra2aEHpi2TlxYX7Z9VFYkr+E5rwEvHC8eIXiyO+K9kNm8vmNom3e2rA56WqxU+/N9NJlLGXsJQ==",
+        "requested": "[18.13.0, )",
+        "resolved": "18.13.0",
+        "contentHash": "YuUKyZeUpli+YIYAHEEp4G4LzAAL5YtiQtIk6ZugaGIq0T1VHC/kMlu/gCsP3+bIPR9nGy9tRCyLrcx3BhR/hQ==",
         "dependencies": {
-          "Microsoft.CodeCoverage": "17.14.1",
-          "Microsoft.TestPlatform.TestHost": "17.14.1"
+          "Microsoft.CodeCoverage": "18.13.0",
+          "Microsoft.TestPlatform.TestHost": "18.13.0"
         }
       },
       "xunit": {
@@ -55,8 +55,8 @@
       },
       "Microsoft.CodeCoverage": {
         "type": "Transitive",
-        "resolved": "17.14.1",
-        "contentHash": "pmTrhfFIoplzFVbhVwUquT+77CbGH+h4/3mBpdmIlYtBi9nAB+kKI6dN3A/nV4DFi3wLLx/BlHIPK+MkbQ6Tpg=="
+        "resolved": "18.13.0",
+        "contentHash": "O8AU4DCcO3P0PTkdW5lmXLwvYhF0Kv9EyDZTmNRxhlZuRUEcZxVlvOIlASW9zSMiQT6UPgsqdKFqo+pcKIMRfg=="
       },
       "Microsoft.Data.Sqlite.Core": {
         "type": "Transitive",
@@ -166,27 +166,21 @@
       },
       "Microsoft.TestPlatform.ObjectModel": {
         "type": "Transitive",
-        "resolved": "17.14.1",
-        "contentHash": "xTP1W6Mi6SWmuxd3a+jj9G9UoC850WGwZUps1Wah9r1ZxgXhdJfj1QqDLJkFjHDCvN42qDL2Ps5KjQYWUU0zcQ=="
+        "resolved": "18.13.0",
+        "contentHash": "frrT68FSqHP+wHDF6AoOflZwmfCstO2psxu6qhvY3K4F5ewvf02OrQ+Yy25kBQGy4SPQ/d24kVOZxy9i/9/NtQ=="
       },
       "Microsoft.TestPlatform.TestHost": {
         "type": "Transitive",
-        "resolved": "17.14.1",
-        "contentHash": "d78LPzGKkJwsJXAQwsbJJ7LE7D1wB+rAyhHHAaODF+RDSQ0NgMjDFkSA1Djw18VrxO76GlKAjRUhl+H8NL8Z+Q==",
+        "resolved": "18.13.0",
+        "contentHash": "XvZpGSw5K8plUz7/FtT9VBb3BKuIr7bvJDLch7ADaG1wuQD4B309zC1sFulSbfYyYXKG9MLqM9ZgL1ForYorAw==",
         "dependencies": {
-          "Microsoft.TestPlatform.ObjectModel": "17.14.1",
-          "Newtonsoft.Json": "13.0.3"
+          "Microsoft.TestPlatform.ObjectModel": "18.13.0"
         }
       },
       "MimeKit.Core": {
         "type": "Transitive",
         "resolved": "5.0.0",
         "contentHash": "0RLaVyex/BjUGqiw9xtGwzyCMaBcsu33Rth61bDCeVeQaaQK7tjcy4TA+nHKTqwUdp4OGd+gnhuq2fuR+c20qA=="
-      },
-      "Newtonsoft.Json": {
-        "type": "Transitive",
-        "resolved": "13.0.3",
-        "contentHash": "HrC5BXdl00IP9zeV+0Z848QWPAoCr9P3bDEZguI+gkLcBKAOxix/tLEAAHC+UvDNPv4a2d18lOReHMOagPa+zQ=="
       },
       "RBush.Signed": {
         "type": "Transitive",
@@ -273,14 +267,13 @@
       "Chitalium": {
         "type": "Project",
         "dependencies": {
-          "Chitalium.Reports": "[2.5.1, )",
-          "Chitalium.Updater": "[2.5.1, )",
+          "Chitalium.Reports": "[2.6.0, )",
+          "Chitalium.Updater": "[2.6.0, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
           "Microsoft.Extensions.DependencyInjection": "[10.0.16, )",
           "Microsoft.Extensions.Logging": "[10.0.16, )",
           "Serilog.Extensions.Logging": "[10.0.0, )",
           "Serilog.Sinks.File": "[7.0.0, )",
-          "System.Security.Cryptography.ProtectedData": "[10.0.16, )",
           "Velopack": "[1.2.161, )"
         }
       },
@@ -290,38 +283,37 @@
       "chitalium.data": {
         "type": "Project",
         "dependencies": {
-          "Chitalium.Core": "[2.5.1, )",
+          "Chitalium.Core": "[2.6.0, )",
           "Microsoft.EntityFrameworkCore.Sqlite": "[10.0.16, )"
         }
       },
       "chitalium.reports": {
         "type": "Project",
         "dependencies": {
-          "Chitalium.Core": "[2.5.1, )",
-          "Chitalium.Data": "[2.5.1, )",
-          "Chitalium.Services": "[2.5.1, )",
+          "Chitalium.Core": "[2.6.0, )",
+          "Chitalium.Data": "[2.6.0, )",
+          "Chitalium.Services": "[2.6.0, )",
           "ClosedXML": "[0.105.0, )",
           "DocumentFormat.OpenXml": "[3.3.0, )",
           "MailKit": "[5.0.0, )",
           "PDFsharp": "[6.2.4, )",
           "PdfPig": "[0.1.16, )",
-          "System.Security.Cryptography.Pkcs": "[10.0.16, )",
           "Tesseract": "[5.2.0, )"
         }
       },
       "chitalium.services": {
         "type": "Project",
         "dependencies": {
-          "Chitalium.Core": "[2.5.1, )",
-          "Chitalium.Data": "[2.5.1, )",
+          "Chitalium.Core": "[2.6.0, )",
+          "Chitalium.Data": "[2.6.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.16, )"
         }
       },
       "chitalium.updater": {
         "type": "Project",
         "dependencies": {
-          "Chitalium.Core": "[2.5.1, )",
-          "Chitalium.Services": "[2.5.1, )",
+          "Chitalium.Core": "[2.6.0, )",
+          "Chitalium.Services": "[2.6.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.16, )",
           "Velopack": "[1.2.161, )"
         }
@@ -432,18 +424,6 @@
           "Serilog": "4.2.0"
         }
       },
-      "System.Security.Cryptography.Pkcs": {
-        "type": "CentralTransitive",
-        "requested": "[10.0.16, )",
-        "resolved": "10.0.16",
-        "contentHash": "gRnExUQuTqqhqKjmluyrH+oALicoAA+2wXWgT4zEIwOdLkNdcZwnUh4nEjyNh1HjhFEQLDwA2fCibQaNbMPKag=="
-      },
-      "System.Security.Cryptography.ProtectedData": {
-        "type": "CentralTransitive",
-        "requested": "[10.0.16, )",
-        "resolved": "10.0.16",
-        "contentHash": "OQ//5KAkMYVd4qboo5sUKfYZW+BDprAgx7wzLNBkNXB1+hmh8u0GIglDwakZ2rEDUHpczbIipqlIfNscAPV2tw=="
-      },
       "Tesseract": {
         "type": "CentralTransitive",
         "requested": "[5.2.0, )",
@@ -462,12 +442,6 @@
         "type": "Transitive",
         "resolved": "2.1.14",
         "contentHash": "h32f78UhMGzr3l2kO8t1+qp7ItqfbmyAFTLjBHqL13/kNeKOR6K6FhOQe/gOzlHnUSFAYNUt3JoVPAEjFRIB9g=="
-      },
-      "System.Security.Cryptography.Pkcs": {
-        "type": "CentralTransitive",
-        "requested": "[10.0.16, )",
-        "resolved": "10.0.16",
-        "contentHash": "gRnExUQuTqqhqKjmluyrH+oALicoAA+2wXWgT4zEIwOdLkNdcZwnUh4nEjyNh1HjhFEQLDwA2fCibQaNbMPKag=="
       }
     }
   }
