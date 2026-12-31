@@ -113,6 +113,8 @@ jobs:
           if (Select-String -Path src/Chitalium.App/Infrastructure/Licensing.cs -Pattern 'PublicKey = "";' -Quiet) {
             throw "Не е вграден публичен ключ за лицензите (LicensingConfig.PublicKey). Изпълнете 'Chitalium.KeyGen init' и вградете публичния ключ преди публикуване."
           }
+          # Ползва се чак след публикуването, затова липсата му се проверява тук – и при проба.
+          if (-not (Test-Path docs/releases/README.md)) { throw "Липсва docs/releases/README.md – описанието на хранилището с версиите." }
 
       - name: Бележки към версията от CHANGELOG.md
         shell: pwsh
