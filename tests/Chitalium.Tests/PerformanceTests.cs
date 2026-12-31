@@ -6,6 +6,7 @@ using Chitalium.Services;
 using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Chitalium.Tests;
 
@@ -207,16 +208,29 @@ public class PerformanceTests
         Assert.Equal(1, await files.PendingCountAsync()); // преди: записваше се само първата страница и файлът не се обработваше повече
     }
 
-    /// <summary>Въпросът „работи ли OCR“ идва от прозореца и не бива да чака края на разпознаването.</summary>
+    /// <summary>
+    /// Въпросът „работи ли OCR“ идва от прозореца и не бива да чака края на разпознаването. Ключалката на разпознаването се държи
+    /// направо от теста: така резултатът не зависи от скоростта на компютъра и от това дали OCR библиотеките са налични.
+    /// </summary>
     [Fact]
-    public async Task OcrAvailability_DoesNotWaitForRecognition()
+    public void OcrAvailability_DoesNotWaitForRecognition()
     {
-        if (!SharedOcr.Instance.IsAvailable) return; // на Windows наличието му се изисква от OcrTests
-        var image = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "ocr-bg.jpg"));
-        var ocr = Task.Run(() => SharedOcr.Instance.Recognize(image));
-        await Task.Delay(100);
-        Assert.True(await Task.Run(() => SharedOcr.Instance.IsAvailable));
-        Assert.False(ocr.IsCompleted, "Отговорът дойде чак след края на разпознаването.");
-        await ocr;
+        using var ocr = new TesseractOcr(NullLogger<TesseractOcr>.Instance, Path.Combine(AppContext.BaseDirectory, "няма-такава-папка"));
+        var gate = (Lock)typeof(TesseractOcr).GetField("_gate", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(ocr)!;
+        var answered = false;
+        var window = new Thread(() =>
+        {
+            _ = ocr.IsAvailable;
+            _ = ocr.Problem;
+            answered = true;
+        }) { IsBackground = true };
+        lock (gate)
+        {
+            window.Start();
+            Assert.True(window.Join(TimeSpan.FromSeconds(20)), "Отговорът чака края на разпознаването.");
+        }
+        Assert.True(answered);
+        Assert.False(ocr.IsAvailable);
+        Assert.Contains("tessdata", ocr.Problem);
     }
 }
