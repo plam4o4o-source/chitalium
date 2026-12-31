@@ -13,6 +13,19 @@ namespace Chitalium.Services;
 /// </summary>
 public static partial class ErrorMessage
 {
+    /// <summary>
+    /// Запис в дневника; задава се при стартиране. Текстът, който обещава подробности в дневника, ги записва сам –
+    /// иначе обещанието зависи от това дали всеки екран се е сетил да го направи.
+    /// </summary>
+    public static Action<Exception>? Log { get; set; }
+
+    private static string Logged(Exception ex)
+    {
+        if (Log is null) return "";
+        Log(ex);
+        return " Подробностите са записани в дневника на програмата.";
+    }
+
     public static string Describe(Exception ex)
     {
         // Съобщенията на програмата са написани за потребителя и се показват дословно.
@@ -30,7 +43,8 @@ public static partial class ErrorMessage
             TimeoutException or TaskCanceledException => "Действието не завърши навреме. Опитайте отново.",
             OutOfMemoryException => "Паметта на компютъра не достига. Затворете други програми и опитайте отново.",
             AggregateException { InnerExceptions: [{ } single] } => Describe(single),
-            _ => $"Неочаквана грешка ({ex.GetType().Name}). Подробностите са записани в дневника на програмата."
+            // Без текста на грешката човекът не може да каже какво се е случило, когато потърси помощ.
+            _ => $"Неочаквана грешка: {ex.Message.Trim().TrimEnd('.')}.{Logged(ex)}"
         };
     }
 
@@ -49,7 +63,7 @@ public static partial class ErrorMessage
         13 => DiskFull,
         14 => "Базата данни не може да бъде отворена. Проверете дали папката с данните е достъпна.",
         19 => "Записът противоречи на вече съществуващ (напр. същия номер) или се ползва другаде, затова не е направен.",
-        _ => $"Грешка в базата данни (код {ex.SqliteErrorCode}). Подробностите са записани в дневника на програмата."
+        _ => $"Грешка в базата данни (код {ex.SqliteErrorCode}).{Logged(ex)}"
     };
 
     private static string Disk(IOException ex) => Win32(ex) switch
@@ -60,7 +74,7 @@ public static partial class ErrorMessage
         0x15 or 0x35 or 0x37 or 0x40 or 0x43 or 0x79 or 0x48F => "Дискът или мрежовата папка не е достъпна. Проверете дали е включена и опитайте отново.",
         0x17 or 0x1E or 0x1D or 0x45D => "Дискът не може да бъде прочетен или записан – възможно е да е повреден. Направете резервно копие на друг носител.",
         0x50 or 0xB7 => $"{File(ex)} вече съществува.",
-        _ => $"{File(ex)} не може да бъде прочетен или записан. Подробностите са записани в дневника на програмата."
+        _ => $"{File(ex)} не може да бъде прочетен или записан.{Logged(ex)}"
     };
 
     /// <summary>Кодът на Windows (FACILITY_WIN32); 0 – друга грешка.</summary>

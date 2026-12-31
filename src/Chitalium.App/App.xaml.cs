@@ -157,6 +157,7 @@ public partial class App : Application
 
         _services = BuildServices(paths);
         _log = _services.GetRequiredService<ILogger<App>>();
+        ErrorMessage.Log = ex => _log.LogError(ex, "Грешка, показана на потребителя");
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += (_, a) => _log.LogCritical(a.ExceptionObject as Exception, "Необработена грешка");
         TaskScheduler.UnobservedTaskException += (_, a) =>

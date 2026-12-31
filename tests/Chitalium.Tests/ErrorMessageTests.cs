@@ -34,7 +34,7 @@ public class ErrorMessageTests
             (new HttpRequestException("No such host is known."), "интернет"),
             (new SocketException(10061), "интернет"),
             (new AggregateException(Io(0x70)), "свободно място"),
-            (new NullReferenceException("Object reference not set to an instance of an object."), "дневника")
+            (new NullReferenceException("Object reference not set to an instance of an object."), "Object reference")
         ];
         foreach (var (error, expected) in cases)
         {
@@ -42,6 +42,32 @@ public class ErrorMessageTests
             Assert.Contains(expected, text);
             Assert.True(text[0] is >= 'А' and <= 'я' or '„', text);
             Assert.DoesNotContain("The ", text);
+        }
+    }
+
+    /// <summary>Текстът обещава подробности в дневника само когато наистина ги е записал.</summary>
+    [Fact]
+    public void Details_ArePromisedOnlyWhenLogged()
+    {
+        var unknown = new InvalidOperationException("Update.exe не е намерен");
+        Assert.Equal("Неочаквана грешка: Update.exe не е намерен.", ErrorMessage.Describe(unknown));
+
+        var logged = new List<Exception>();
+        ErrorMessage.Log = ex => { lock (logged) logged.Add(ex); };
+        try
+        {
+            foreach (var e in new Exception[] { unknown, new SqliteException("x", 1), Io(0x9999, "Weird") })
+            {
+                Assert.EndsWith("дневника на програмата.", ErrorMessage.Describe(e));
+                lock (logged) Assert.Contains(e, logged);
+            }
+            var explained = Io(0x70);
+            Assert.DoesNotContain("дневника", ErrorMessage.Describe(explained));
+            lock (logged) Assert.DoesNotContain(explained, logged);
+        }
+        finally
+        {
+            ErrorMessage.Log = null;
         }
     }
 
