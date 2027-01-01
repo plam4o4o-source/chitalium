@@ -67,12 +67,12 @@ jobs:
       REF_NAME: ${{ github.ref_name }}
     steps:
       # При таг – кодът от тага; при ръчно стартиране – от избрания клон (тагът се създава в хранилището с версиите).
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
@@ -215,11 +215,11 @@ jobs:
 
       - name: Удостоверяване на произхода
         if: steps.ver.outputs.publish == 'true'
-        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-checksums: Releases/SHA256SUMS.txt
 
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-packages
           path: |
@@ -247,7 +247,7 @@ jobs:
           if (-not $env:RELEASES_REPO) { throw "Не е зададена променливата RELEASES_REPO (Settings → Secrets and variables → Actions → Variables), напр. plam4o4o-source/chitalium-releases." }
           if (-not $env:GH_TOKEN) { throw "Не е зададен таен ключ RELEASES_TOKEN – fine-grained токен с право Contents: Read and write само за $env:RELEASES_REPO." }
 
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: |
@@ -257,13 +257,13 @@ jobs:
             tools/build/Sync-ReleasesReadme.ps1
           sparse-checkout-cone-mode: false
 
-      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
       - run: dotnet tool restore
 
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-packages
 
