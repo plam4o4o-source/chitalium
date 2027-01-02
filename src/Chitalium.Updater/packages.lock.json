@@ -156,15 +156,15 @@
       "chitalium.data": {
         "type": "Project",
         "dependencies": {
-          "Chitalium.Core": "[2.5.1, )",
+          "Chitalium.Core": "[2.6.0, )",
           "Microsoft.EntityFrameworkCore.Sqlite": "[10.0.16, )"
         }
       },
       "chitalium.services": {
         "type": "Project",
         "dependencies": {
-          "Chitalium.Core": "[2.5.1, )",
-          "Chitalium.Data": "[2.5.1, )",
+          "Chitalium.Core": "[2.6.0, )",
+          "Chitalium.Data": "[2.6.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.16, )"
         }
       },
@@ -185,7 +185,7 @@
       },
       "Microsoft.Extensions.DependencyInjection": {
         "type": "CentralTransitive",
-        "requested": "[10.0.16, )",
+        "requested": "[11.0.0, )",
         "resolved": "10.0.16",
         "contentHash": "lsWeN69Zagl5ohY+2dPJ+QgdAuDGwqPpYQmGgVKZ+o+FHrIB7YaUc9TpmnH+2HFJwtt0sZBTxPRRVr+z4HTbhQ==",
         "dependencies": {
@@ -194,7 +194,7 @@
       },
       "Microsoft.Extensions.Logging": {
         "type": "CentralTransitive",
-        "requested": "[10.0.16, )",
+        "requested": "[11.0.0, )",
         "resolved": "10.0.16",
         "contentHash": "uMFk9H4DVkDNlZi8lbiNNOw6mir3fj26opNHe0xYU86pbw4LAtwuCYGqlQehgUtk6xDhNloOudhy0H2lxW4Vmg==",
         "dependencies": {
